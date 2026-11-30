@@ -587,6 +587,22 @@ entry records the rules and the reasons, not the numbers.
   split; few-shot runs are compared with the full-data B0. "IID not below OOD by more
   than noise": a run pair fails when the upper end of its gap interval is below zero.
 
+### The D1 run (2026-11-30)
+
+- All 175 D1 baseline runs were made from the clean commit `0f376e2` and scored. D2 and
+  D3 have only their B0 runs; they wait for MJ's go-ahead.
+- **The runs were made in two concurrent streams** (B1, B2, B3 in one; B4, B5 in the
+  other), so the recorded timings include some contention between two processes.
+- **One sanity check failed and is not resolved.** "Every baseline beats B0" fails for B2
+  (PCA + kNN) at k=5 on the OOD split: one of five seeds scores below B0, and B2 is far
+  below the other baselines at k=5 and k=10 (`make score` prints the table). The cause was
+  not established. A candidate explanation, not verified: the number of neighbours
+  selected at full data is large relative to 5 cells per class, and the PCA is fitted on
+  very few cells. Nothing was changed; it is reported to MJ.
+- **Observed, not explained:** at full data the OOD macro-F1 of B1, B2 and B3 is below
+  their own scores at k=25 to 100. Few-shot subsets are class-balanced and the full
+  training set is not, which may matter under the technology shift; this was not tested.
+
 ### Deviations from the plan
 
 - B5's input is the raw counts of 2000 highly variable genes, not of every gene (plan
