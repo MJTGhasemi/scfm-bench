@@ -21,50 +21,7 @@ from scfm_bench.splits.report import ood_table, render_report, small_test_classe
 from scfm_bench.splits.spec import SplitsConfig
 from scfm_bench.splits.split import SplitError
 
-NAME = "fixture"
-
-
-def splits_config(tmp_path: Path, val_donor: str = "donor_3") -> SplitsConfig:
-    ood = {
-        "description": "Hold out donor_4.",
-        "test": {"col": DONOR_COL, "groups": ["donor_4"]},
-        "val": {"col": DONOR_COL, "groups": [val_donor]},
-        "report_test_by": "batch",
-    }
-    alternative = {**ood, "test": {"col": DONOR_COL, "groups": ["donor_0"]}}
-    return SplitsConfig.model_validate(
-        {
-            "processed_dir": tmp_path,
-            "manifest_path": tmp_path / "manifest.json",
-            "splits_dir": tmp_path / "splits",
-            "docs_path": tmp_path / "splits.md",
-            "iid": {"val_fraction": 0.1, "test_fraction": 0.2, "seed": 0},
-            "fewshot": {"ks": [5, 10, 100], "seeds": [0, 1]},
-            "min_train_cells_per_class": 10,
-            "small_test_class": 20,
-            "datasets": [{"name": NAME, "ood": ood, "alternatives": {"other": alternative}}],
-        }
-    )
-
-
-@pytest.fixture
-def frozen(adata: AnnData, tmp_path: Path) -> tuple[RunConfig, SplitsConfig, Path]:
-    """The synthetic fixture written as an h5ad with frozen splits, plus a run config."""
-    config = splits_config(tmp_path)
-    plan = plan_dataset(config, config.datasets[0], adata.obs, adata_sha256(adata))
-    directory = config.splits_dir / NAME
-    assert write_frozen(directory, plan_files(config, plan))
-    path = tmp_path / f"{NAME}.h5ad"
-    adata.write_h5ad(path)
-    run_config = RunConfig.model_validate(
-        {
-            "dataset": {"name": NAME, "kind": "h5ad", "path": path, "splits_dir": directory},
-            "model": {"name": "majority", "kind": "majority"},
-            "split": "ood",
-            "regime": "scratch",
-        }
-    )
-    return run_config, config, directory
+from .conftest import NAME, splits_config
 
 
 def test_frozen_files_round_trip(
@@ -163,8 +120,8 @@ def test_runner_uses_frozen_splits(
     ).n_test == len(read_split(directory, "iid").test)
 
 
-def test_runner_few_shot_trains_on_the_k_subset_only(
-    frozen: tuple[RunConfig, SplitsConfig, Path], tmp_path: Path
+def test_runner_few_shot_loads_the_k_subset_and_its_pool(
+    frozen: tuple[RunConfig, SplitsConfig, Path],
 ) -> None:
     run_config, _, directory = frozen
     few = run_config.model_copy(update={"k": 5})
@@ -172,11 +129,8 @@ def test_runner_few_shot_trains_on_the_k_subset_only(
     assert loaded.split.train == read_fewshot_train(directory, 5, seed=1)
     assert loaded.split.test == read_split(directory, "ood").test
     assert loaded.adata.obs.loc[list(loaded.split.train), LABEL_COL].value_counts().max() == 5
-    record = RunRecord.model_validate_json(
-        (runner.run(few, 1, tmp_path / "runs").run_dir / runner.RUN_RECORD_FILE).read_text()
-    )
-    assert record.n_train == len(loaded.split.train)
-    assert record.k == 5
+    assert loaded.train_pool == read_split(directory, "ood").train
+    assert runner.load_dataset(run_config, seed=1).train_pool is None
 
     with pytest.raises(ValueError, match="'ood' train side only"):
         runner.load_dataset(few.model_copy(update={"split": "iid"}), seed=1)

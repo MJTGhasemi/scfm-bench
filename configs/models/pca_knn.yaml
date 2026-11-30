@@ -1,0 +1,10 @@
+# B2: PCA(50) on scaled log1p CP10k of the top 2000 highly variable genes, then kNN.
+# Grid (6 candidates), selected on validation macro-F1.
+name: pca-knn
+kind: pca_knn
+params:
+  n_top_genes: 2000
+  n_components: 50
+  grid:
+    n_neighbors: [5, 15, 30]
+    weights: [uniform, distance]

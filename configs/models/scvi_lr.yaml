@@ -1,0 +1,21 @@
+# B5: scVI latent space on raw counts of the top 2000 highly variable genes, then L2
+# logistic regression. scVI uses the scvi-tools default architecture and is not tuned;
+# max_epochs null is the scvi-tools heuristic, which depends only on the number of
+# training cells. No batch covariate: the OOD test batches are unseen in training.
+# Grid (3 candidates) over the logistic regression strength, selected on validation macro-F1.
+# The trained scVI model and its latent vectors are cached under cache_dir.
+name: scvi-lr
+kind: scvi_lr
+params:
+  n_top_genes: 2000
+  target_sum: 10000
+  n_latent: 10
+  n_hidden: 128
+  n_layers: 1
+  max_epochs: null
+  batch_size: 128
+  accelerator: cpu
+  max_iter_lbfgs: 1000
+  cache_dir: results/cache/scvi
+  grid:
+    C: [0.1, 1.0, 10.0]

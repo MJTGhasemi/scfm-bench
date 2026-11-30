@@ -9,7 +9,8 @@ and rebuilds the summary table. Scoring rules (docs/DECISIONS.md):
   - Group scores (D1: per technology) average over the classes with enough test cells in
     the group. The group of a test cell is joined from the dataset by barcode.
   - IID runs get a second row averaged over the classes scored in the same dataset's OOD
-    test set, so the robustness gap compares the same classes.
+    test set, so the robustness gap compares the same classes. The gap's interval
+    resamples the IID and the OOD test cells independently.
 """
 
 from __future__ import annotations
@@ -27,10 +28,12 @@ import pandas as pd
 
 from scfm_bench.eval import metrics
 from scfm_bench.eval.bootstrap import (
-    PairedDifference,
+    Difference,
     Statistic,
     bootstrap_ci,
     paired_bootstrap,
+    paired_gap_difference,
+    unpaired_difference,
 )
 from scfm_bench.eval.metrics import IntArray
 from scfm_bench.eval.spec import GroupScoreSpec, ScoringConfig, load_scoring_config
@@ -235,6 +238,8 @@ def score_scope(run: RunPredictions, scope: Scope, config: ScoringConfig) -> dic
         "regime": record.regime,
         "k": record.k,
         "seed": record.seed,
+        "n_train": record.n_train,
+        "n_unlabelled": record.n_unlabelled,
         "scope": scope.kind,
         "group": scope.group,
         "n_cells": len(scope.cells),
@@ -250,8 +255,13 @@ def score_scope(run: RunPredictions, scope: Scope, config: ScoringConfig) -> dic
         "classes": list(scope.classes),
         "class_f1": metrics.class_f1(cm)[codes].tolist(),
         "class_support": metrics.support(cm)[codes].tolist(),
+        "gap": None,
+        "gap_ci_low": None,
+        "gap_ci_high": None,
+        "gap_ood_run_id": None,
         "fit_s": record.timings.fit_s,
         "predict_s": record.timings.predict_s,
+        "total_s": record.timings.total_s,
         "git_sha": record.git_sha,
         "git_dirty": record.git_dirty,
         "config_sha256": record.config_sha256,
@@ -259,17 +269,70 @@ def score_scope(run: RunPredictions, scope: Scope, config: ScoringConfig) -> dic
     }
 
 
+def macro_f1_statistic(run: RunPredictions, classes: Sequence[str]) -> Statistic:
+    """Macro-F1 of `run` over `classes`, as a function of resampled test-cell positions."""
+    codes, n_labels = _codes(run, classes), len(run.labels)
+
+    def statistic(idx: IntArray) -> float:
+        cm = metrics.confusion_matrix(run.y_true[idx], run.y_pred[idx], n_labels)
+        return metrics.macro_f1(cm, codes)
+
+    return statistic
+
+
+def gap_interval(
+    iid: RunPredictions, ood: RunPredictions, classes: Sequence[str], config: ScoringConfig
+) -> Difference:
+    """The robustness gap, IID minus OOD macro-F1 over `classes`, with its interval.
+
+    The two test sets hold different cells, so they are resampled independently.
+    """
+    return unpaired_difference(
+        macro_f1_statistic(iid, classes),
+        len(iid.barcodes),
+        macro_f1_statistic(ood, classes),
+        len(ood.barcodes),
+        n_resamples=config.bootstrap.n_resamples,
+        confidence=config.bootstrap.confidence,
+        seed=config.bootstrap.seed,
+    )
+
+
 def score_run(
-    run_dir: Path, config: ScoringConfig, ood_classes: tuple[str, ...] | None = None
+    run_dir: Path,
+    config: ScoringConfig,
+    ood_classes: tuple[str, ...] | None = None,
+    ood_pair: Path | None = None,
 ) -> list[dict[str, Any]]:
     """Score one run directory into its summary rows.
+
+    Args:
+        ood_classes: the classes scored in this dataset's OOD test set, if known.
+        ood_pair: for an IID run, the OOD run of the same dataset, model, regime and seed;
+            the robustness gap is then added to the run's `ood_classes` row.
 
     Raises:
         ScoringError: see `load_run`, `load_groups` and `scopes_for`.
     """
     run = load_run(run_dir)
     group_spec = config.group_spec(run.record.dataset, run.record.split)
-    return [score_scope(run, s, config) for s in scopes_for(run, group_spec, ood_classes)]
+    rows = [score_scope(run, s, config) for s in scopes_for(run, group_spec, ood_classes)]
+    if ood_pair is not None and ood_classes is not None and run.record.split == "iid":
+        ood = load_run(ood_pair)
+        gap = gap_interval(run, ood, ood_classes, config)
+        for row in rows:
+            if row["scope"] == SCOPE_OOD_CLASSES:
+                row.update(
+                    gap=gap.difference,
+                    gap_ci_low=gap.low,
+                    gap_ci_high=gap.high,
+                    gap_ood_run_id=ood.record.run_id,
+                )
+    return rows
+
+
+def _pair_key(record: RunRecord) -> tuple[str, str, str, int]:
+    return (record.dataset, record.model, record.regime, record.seed)
 
 
 def ood_scored_classes(run_dirs: Sequence[Path]) -> dict[str, tuple[str, ...]]:
@@ -304,17 +367,65 @@ def build_summary(config: ScoringConfig) -> pd.DataFrame:
                 f"{unclean}. Rerun them from a commit (deleting results needs approval)."
             )
     ood_classes = ood_scored_classes(run_dirs)
+    records = {run_dir: read_record(run_dir) for run_dir in run_dirs}
+    full_ood = {
+        _pair_key(r): run_dir for run_dir, r in records.items() if r.split == "ood" and r.k is None
+    }
     rows: list[dict[str, Any]] = []
-    for run_dir in run_dirs:
-        dataset = read_record(run_dir).dataset
-        if dataset not in ood_classes:
-            logger.warning("no OOD run of %s: %s gets no ood_classes row", dataset, run_dir.name)
-        rows.extend(score_run(run_dir, config, ood_classes.get(dataset)))
+    for run_dir, record in records.items():
+        if record.dataset not in ood_classes:
+            logger.warning(
+                "no OOD run of %s: %s gets no ood_classes row", record.dataset, run_dir.name
+            )
+        pair = (
+            full_ood.get(_pair_key(record)) if record.split == "iid" and record.k is None else None
+        )
+        rows.extend(score_run(run_dir, config, ood_classes.get(record.dataset), pair))
         logger.info("scored %s", run_dir.name)
     return to_frame(rows)
 
 
-def compare_runs(run_dir_a: Path, run_dir_b: Path, config: ScoringConfig) -> PairedDifference:
+def _check_same_cells(a: RunPredictions, b: RunPredictions) -> None:
+    if a.barcodes != b.barcodes:
+        raise ScoringError(
+            f"{a.record.run_id} and {b.record.run_id} did not predict the same test cells "
+            "in the same order"
+        )
+    if [a.labels[i] for i in a.y_true] != [b.labels[i] for i in b.y_true]:
+        raise ScoringError(f"{a.record.run_id} and {b.record.run_id} disagree on the true labels")
+
+
+def compare_gaps(
+    iid_a: Path, ood_a: Path, iid_b: Path, ood_b: Path, config: ScoringConfig
+) -> Difference:
+    """Robustness gap of model A minus that of model B, with a bootstrap interval.
+
+    Both gaps are macro-F1 over the classes with OOD test support. The IID and the OOD
+    test sets are resampled independently, and on each side both models are scored on the
+    same resampled cells.
+
+    Raises:
+        ScoringError: if the two models did not predict the same cells on either side.
+    """
+    runs = [load_run(d) for d in (iid_a, ood_a, iid_b, ood_b)]
+    run_iid_a, run_ood_a, run_iid_b, run_ood_b = runs
+    _check_same_cells(run_iid_a, run_iid_b)
+    _check_same_cells(run_ood_a, run_ood_b)
+    classes = run_ood_a.supported(np.arange(len(run_ood_a.barcodes), dtype=np.int64))
+    return paired_gap_difference(
+        macro_f1_statistic(run_iid_a, classes),
+        macro_f1_statistic(run_ood_a, classes),
+        macro_f1_statistic(run_iid_b, classes),
+        macro_f1_statistic(run_ood_b, classes),
+        len(run_iid_a.barcodes),
+        len(run_ood_a.barcodes),
+        n_resamples=config.bootstrap.n_resamples,
+        confidence=config.bootstrap.confidence,
+        seed=config.bootstrap.seed,
+    )
+
+
+def compare_runs(run_dir_a: Path, run_dir_b: Path, config: ScoringConfig) -> Difference:
     """Paired bootstrap of macro-F1, run A minus run B, over their shared test set.
 
     Macro-F1 is averaged over the classes with test support, as in the `test` scope.
@@ -323,29 +434,11 @@ def compare_runs(run_dir_a: Path, run_dir_b: Path, config: ScoringConfig) -> Pai
         ScoringError: if the two runs did not predict the same cells with the same labels.
     """
     a, b = load_run(run_dir_a), load_run(run_dir_b)
-    if a.barcodes != b.barcodes:
-        raise ScoringError(
-            f"{a.record.run_id} and {b.record.run_id} did not predict the same test cells "
-            "in the same order"
-        )
-    true_names = [a.labels[i] for i in a.y_true]
-    if true_names != [b.labels[i] for i in b.y_true]:
-        raise ScoringError(f"{a.record.run_id} and {b.record.run_id} disagree on the true labels")
-    everything = np.arange(len(a.barcodes), dtype=np.int64)
-    classes = a.supported(everything)
-
-    def macro_f1_of(run: RunPredictions) -> Statistic:
-        codes, n_labels = _codes(run, classes), len(run.labels)
-
-        def statistic(idx: IntArray) -> float:
-            cm = metrics.confusion_matrix(run.y_true[idx], run.y_pred[idx], n_labels)
-            return metrics.macro_f1(cm, codes)
-
-        return statistic
-
+    _check_same_cells(a, b)
+    classes = a.supported(np.arange(len(a.barcodes), dtype=np.int64))
     return paired_bootstrap(
-        macro_f1_of(a),
-        macro_f1_of(b),
+        macro_f1_statistic(a, classes),
+        macro_f1_statistic(b, classes),
         len(a.barcodes),
         n_resamples=config.bootstrap.n_resamples,
         confidence=config.bootstrap.confidence,

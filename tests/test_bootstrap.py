@@ -3,6 +3,7 @@ import math
 import numpy as np
 import pytest
 
+from scfm_bench.eval import bootstrap
 from scfm_bench.eval.bootstrap import (
     Statistic,
     bootstrap_ci,
@@ -97,3 +98,71 @@ def test_paired_difference_can_favour_b() -> None:
 def test_invalid_settings_are_rejected(n: int, n_resamples: int, confidence: float) -> None:
     with pytest.raises(ValueError, match=r"expected positive|confidence must be"):
         bootstrap_ci(lambda idx: 0.0, n, n_resamples=n_resamples, confidence=confidence, seed=0)
+
+
+def test_streams_are_independent_and_stream_zero_is_the_per_run_stream() -> None:
+    default = list(bootstrap.resample_indices(50, 3, seed=7))
+    zero = list(bootstrap.resample_indices(50, 3, seed=7, stream=0))
+    iid = list(bootstrap.resample_indices(50, 3, seed=7, stream=bootstrap.IID_STREAM))
+    ood = list(bootstrap.resample_indices(50, 3, seed=7, stream=bootstrap.OOD_STREAM))
+    for a, b in zip(default, zero, strict=True):
+        np.testing.assert_array_equal(a, b)
+    assert not np.array_equal(default[0], iid[0])
+    assert not np.array_equal(iid[0], ood[0])
+
+
+def test_unpaired_difference_matches_the_known_answer_for_two_proportions() -> None:
+    rng = np.random.default_rng(0)
+    a = (rng.random(4000) < 0.8).astype(float)
+    b = (rng.random(2500) < 0.6).astype(float)
+
+    found = bootstrap.unpaired_difference(
+        _mean_of(a), len(a), _mean_of(b), len(b), n_resamples=2000, confidence=0.95, seed=1
+    )
+
+    # Normal approximation for a difference of two independent proportions.
+    standard_error = np.sqrt(a.var() / len(a) + b.var() / len(b))
+    assert found.difference == pytest.approx(a.mean() - b.mean())
+    assert found.low == pytest.approx(found.difference - 1.96 * standard_error, abs=0.003)
+    assert found.high == pytest.approx(found.difference + 1.96 * standard_error, abs=0.003)
+    assert found.excludes_zero
+
+
+def test_unpaired_difference_of_equal_sized_sets_is_not_a_paired_difference() -> None:
+    # With equal sizes a shared stream would resample both sides with the same positions
+    # and the difference of a statistic with itself would have zero width.
+    rng = np.random.default_rng(2)
+    values = rng.random(500)
+    found = bootstrap.unpaired_difference(
+        _mean_of(values), 500, _mean_of(values), 500, n_resamples=500, confidence=0.95, seed=0
+    )
+    assert found.difference == 0
+    assert found.high - found.low > 0.05
+    assert not found.excludes_zero
+
+
+def test_paired_gap_difference_scores_both_models_on_the_same_cells_of_each_side() -> None:
+    rng = np.random.default_rng(3)
+    iid_a = (rng.random(3000) < 0.9).astype(float)
+    ood_a = (rng.random(2000) < 0.7).astype(float)
+    # Model B agrees with A except on a few cells: it is 0.01 worse IID and 0.03 worse OOD.
+    iid_b, ood_b = iid_a.copy(), ood_a.copy()
+    iid_b[np.flatnonzero(iid_a)[:30]] = 0
+    ood_b[np.flatnonzero(ood_a)[:60]] = 0
+    args = {"n_resamples": 1000, "confidence": 0.95, "seed": 0}
+
+    same = bootstrap.paired_gap_difference(
+        _mean_of(iid_a), _mean_of(ood_a), _mean_of(iid_a), _mean_of(ood_a), 3000, 2000, **args
+    )
+    assert (same.difference, same.low, same.high) == (0, 0, 0)
+
+    found = bootstrap.paired_gap_difference(
+        _mean_of(iid_a), _mean_of(ood_a), _mean_of(iid_b), _mean_of(ood_b), 3000, 2000, **args
+    )
+    # (0.9 - 0.7) - (0.89 - 0.67) = -0.02 on these cells, exactly.
+    assert found.difference == pytest.approx(-0.02)
+    assert found.excludes_zero
+
+    # Treating the two models' gaps as independent would not detect it.
+    gap_a = bootstrap.unpaired_difference(_mean_of(iid_a), 3000, _mean_of(ood_a), 2000, **args)
+    assert found.high - found.low < 0.5 * (gap_a.high - gap_a.low)

@@ -1,10 +1,21 @@
-.PHONY: setup test lint format typecheck check smoke data splits splits-proposal majority baselines fm score report
+.PHONY: setup test lint format typecheck check smoke data splits splits-proposal majority baselines fm score sanity report
+
+# The scvi extra (scvi-tools, PyTorch) is needed by baseline B5 only. CI installs without
+# it (`make setup EXTRAS=`) and skips the B5 tests.
+EXTRAS ?= --extra scvi
 
 setup:
-	uv sync --locked
+	uv sync --locked $(EXTRAS)
 
+# The B5 tests run in a second process: on macOS, PyTorch and LightGBM crash when loaded
+# into one process (docs/DECISIONS.md, Stage 4). They are skipped without the scvi extra.
 test:
 	uv run pytest
+	@if uv run python -c "import importlib.util, sys; sys.exit(importlib.util.find_spec('scvi') is None)"; then \
+		uv run pytest -m scvi; \
+	else \
+		echo "scvi extra not installed: B5 tests skipped"; \
+	fi
 
 lint:
 	uv run ruff check .
@@ -55,8 +66,17 @@ score:
 	uv run python -m scfm_bench.eval.score --config configs/scoring.yaml
 	uv run python -m scfm_bench.report.tables --summary results/summary.parquet
 
-baselines:
-	@echo "make baselines: not implemented until Stage 4 (docs/PLAN.md)" >&2; exit 1
+# B0 (above), then B1 to B5 over the grid of configs/experiment.yaml: both splits at full
+# data and the few-shot subsets, every seed, one process per run. Complete runs are
+# skipped. `make baselines DATASET=d1-pancreas` restricts it to one dataset. Needs a clean
+# git tree, because `make score` refuses runs made from uncommitted code.
+baselines: majority
+	uv run python -m scfm_bench.grid --config configs/experiment.yaml $(if $(DATASET),--dataset $(DATASET))
+
+# Exit with status 1 if a baseline does not beat the majority class or scores below its
+# OOD score on IID data by more than noise. The same checks are printed by `make score`.
+sanity:
+	uv run python -m scfm_bench.report.sanity --summary results/summary.parquet
 
 fm:
 	@echo "make fm: not implemented until Stage 5 (docs/PLAN.md)" >&2; exit 1

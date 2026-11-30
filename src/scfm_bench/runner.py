@@ -25,15 +25,18 @@ from pydantic import ValidationError
 
 from scfm_bench.config import (
     H5adDatasetConfig,
+    ModelConfig,
     RunConfig,
     SplitName,
     SyntheticDatasetConfig,
+    compose_run_config,
     load_run_config,
 )
 from scfm_bench.data.schema import LABEL_COL, validate_adata
 from scfm_bench.data.synthetic import make_synthetic_adata, make_synthetic_ood_split
 from scfm_bench.models.base import CellTypeModel, FloatArray
-from scfm_bench.models.registry import build_model
+from scfm_bench.models.registry import build_model, model_class
+from scfm_bench.models.selection import single_candidate_params
 from scfm_bench.provenance import (
     RunRecord,
     Timings,
@@ -89,6 +92,8 @@ class LoadedData:
     adata: AnnData
     split: Split
     data_sha256: str
+    # Few-shot runs only: the whole train side that `split.train` was drawn from.
+    train_pool: tuple[str, ...] | None = None
 
 
 def _load_synthetic(config: RunConfig, dataset: SyntheticDatasetConfig) -> tuple[AnnData, Split]:
@@ -102,10 +107,13 @@ def _load_synthetic(config: RunConfig, dataset: SyntheticDatasetConfig) -> tuple
     return adata, make_synthetic_ood_split(adata)
 
 
-def _load_h5ad(config: RunConfig, dataset: H5adDatasetConfig, seed: int) -> tuple[AnnData, Split]:
+def _load_h5ad(
+    config: RunConfig, dataset: H5adDatasetConfig, seed: int
+) -> tuple[AnnData, Split, tuple[str, ...] | None]:
     if not dataset.path.is_file():
         raise ValueError(f"dataset file not found: {dataset.path}; run `make data`")
     split = read_split(dataset.splits_dir, config.split)
+    train_pool = None
     if config.k is not None:
         if config.split != "ood":
             raise ValueError(
@@ -113,10 +121,11 @@ def _load_h5ad(config: RunConfig, dataset: H5adDatasetConfig, seed: int) -> tupl
                 f"found split {config.split!r} with k={config.k}"
             )
         train = read_fewshot_train(dataset.splits_dir, config.k, seed)
+        train_pool = split.train
         split = Split(
             name=f"ood-k{config.k}-seed{seed}", train=train, val=split.val, test=split.test
         )
-    return ad.read_h5ad(dataset.path), split
+    return ad.read_h5ad(dataset.path), split, train_pool
 
 
 def load_dataset(config: RunConfig, seed: int) -> LoadedData:
@@ -134,9 +143,10 @@ def load_dataset(config: RunConfig, seed: int) -> LoadedData:
     dataset = config.dataset
     if isinstance(dataset, SyntheticDatasetConfig):
         adata, split = _load_synthetic(config, dataset)
+        train_pool = None
         data_sha256 = adata_sha256(adata)
     else:
-        adata, split = _load_h5ad(config, dataset, seed)
+        adata, split, train_pool = _load_h5ad(config, dataset, seed)
         validate_adata(adata)
         data_sha256 = adata_sha256(adata)
         frozen_on = read_meta(dataset.splits_dir).data_sha256
@@ -147,7 +157,7 @@ def load_dataset(config: RunConfig, seed: int) -> LoadedData:
             )
     check_barcodes_known(adata.obs, split)
     check_labels_in_train(adata.obs, split)
-    return LoadedData(adata, split, data_sha256)
+    return LoadedData(adata, split, data_sha256, train_pool)
 
 
 def strip_labels(adata: AnnData) -> AnnData:
@@ -191,18 +201,71 @@ def build_predictions(
     return table
 
 
+def few_shot_model_config(
+    config: RunConfig, seed: int, results_dir: Path
+) -> tuple[ModelConfig, str | None]:
+    """The model config of a few-shot run, and the full-data run its hyperparameters come from.
+
+    A few-shot run receives no validation labels (docs/DECISIONS.md, Stage 2), so it cannot
+    select hyperparameters. Its grid is replaced by the single candidate that the
+    full-data run of the same model, dataset, split and seed selected. A model without a
+    grid is returned unchanged.
+
+    Raises:
+        ValueError: if the model runs on full data only, or the full-data run is not
+            complete or recorded no selected hyperparameters.
+    """
+    if not model_class(config.model).supports_few_shot:
+        raise ValueError(
+            f"model kind {config.model.kind!r} runs on full training data only, found k={config.k}"
+        )
+    if not config.model.params.get("grid"):
+        return config.model, None
+    full_id = make_run_id(config.model_copy(update={"k": None}), seed)
+    full_dir = results_dir / full_id
+    if not is_complete(full_dir):
+        raise ValueError(
+            f"a few-shot run takes its hyperparameters from the full-data run {full_id}, "
+            f"which is not complete under {results_dir}; run it first"
+        )
+    record = RunRecord.model_validate_json((full_dir / RUN_RECORD_FILE).read_text())
+    if record.selected_params is None:
+        raise ValueError(f"{full_dir / RUN_RECORD_FILE} records no selected hyperparameters")
+    params = single_candidate_params(config.model.params, record.selected_params)
+    return config.model.model_copy(update={"params": params}), full_id
+
+
+@dataclass(frozen=True)
+class FitOutcome:
+    predictions: pd.DataFrame
+    fit_s: float
+    predict_s: float
+    val_labels_given: bool
+    n_unlabelled: int
+
+
 def _fit_and_predict(
-    model: CellTypeModel, adata: AnnData, split: Split
-) -> tuple[pd.DataFrame, float, float]:
+    model: CellTypeModel, adata: AnnData, split: Split, train_pool: tuple[str, ...] | None
+) -> FitOutcome:
+    """Fit on the train side and predict the label-stripped test side.
+
+    With `train_pool` set the run is few-shot: the model gets no validation set, and only
+    a semi-supervised model gets the pool, without labels.
+    """
+    few_shot = train_pool is not None
     train = adata[list(split.train)].copy()
-    val = adata[list(split.val)].copy()
+    val = None if few_shot else adata[list(split.val)].copy()
+    unlabelled = None
+    if train_pool is not None and model.uses_unlabelled:
+        unlabelled = strip_labels(adata[list(train_pool)])
+        validate_adata(unlabelled, require_labels=False)
     test = adata[list(split.test)].copy()
     y_true = test.obs[LABEL_COL].astype(str).tolist()
     unlabelled_test = strip_labels(test)
     validate_adata(unlabelled_test, require_labels=False)
 
     start = time.perf_counter()
-    model.fit(train, val)
+    model.fit(train, val, unlabelled)
     fit_s = time.perf_counter() - start
 
     start = time.perf_counter()
@@ -210,7 +273,13 @@ def _fit_and_predict(
     predict_s = time.perf_counter() - start
 
     predictions = build_predictions(list(test.obs_names), y_true, model.classes_, proba)
-    return predictions, fit_s, predict_s
+    return FitOutcome(
+        predictions=predictions,
+        fit_s=fit_s,
+        predict_s=predict_s,
+        val_labels_given=val is not None,
+        n_unlabelled=0 if unlabelled is None else unlabelled.n_obs,
+    )
 
 
 def run(config: RunConfig, seed: int, results_dir: Path = DEFAULT_RESULTS_DIR) -> RunOutcome:
@@ -220,7 +289,8 @@ def run(config: RunConfig, seed: int, results_dir: Path = DEFAULT_RESULTS_DIR) -
     interrupted run never leaves a directory that looks complete.
 
     Raises:
-        ValueError: on an invalid dataset, split, model kind or model output.
+        ValueError: on an invalid dataset, split, model kind or model output, or a
+            few-shot run whose full-data run is missing (see `few_shot_model_config`).
     """
     run_id = make_run_id(config, seed)
     run_dir = results_dir / run_id
@@ -228,14 +298,19 @@ def run(config: RunConfig, seed: int, results_dir: Path = DEFAULT_RESULTS_DIR) -
         logger.info("skip %s: already complete", run_id)
         return RunOutcome(run_dir, skipped=True)
 
+    model_config, hyperparameters_from = config.model, None
+    if config.k is not None:
+        model_config, hyperparameters_from = few_shot_model_config(config, seed, results_dir)
+
     started_at = datetime.now(UTC).isoformat(timespec="seconds")
     total_start = time.perf_counter()
     loaded = load_dataset(config, seed)
     adata, split = loaded.adata, loaded.split
     load_data_s = time.perf_counter() - total_start
 
-    model = build_model(config.model, seed)
-    predictions, fit_s, predict_s = _fit_and_predict(model, adata, split)
+    model = build_model(model_config, seed)
+    fitted = _fit_and_predict(model, adata, split, loaded.train_pool)
+    predictions = fitted.predictions
 
     results_dir.mkdir(parents=True, exist_ok=True)
     tmp_dir = Path(tempfile.mkdtemp(prefix=f".tmp-{run_id}-", dir=results_dir))
@@ -261,17 +336,23 @@ def run(config: RunConfig, seed: int, results_dir: Path = DEFAULT_RESULTS_DIR) -
             git_sha=git_sha,
             git_dirty=git_dirty,
             n_train=len(split.train),
-            n_val=len(split.val),
+            n_val=len(split.val) if fitted.val_labels_given else 0,
             n_test=len(split.test),
             classes=list(model.classes_),
             packages=package_versions(),
             hardware=hardware(),
             timings=Timings(
                 load_data_s=load_data_s,
-                fit_s=fit_s,
-                predict_s=predict_s,
+                fit_s=fitted.fit_s,
+                predict_s=fitted.predict_s,
                 total_s=time.perf_counter() - total_start,
             ),
+            selected_params=model.selected_params_ or None,
+            selection=model.selection_ or None,
+            hyperparameters_from=hyperparameters_from,
+            val_labels_given=fitted.val_labels_given,
+            n_unlabelled=fitted.n_unlabelled,
+            fit_info=model.fit_info_,
         )
         (tmp_dir / RUN_RECORD_FILE).write_text(json.dumps(record.model_dump(), indent=2) + "\n")
         if run_dir.exists():
@@ -287,7 +368,10 @@ def run(config: RunConfig, seed: int, results_dir: Path = DEFAULT_RESULTS_DIR) -
 
 def main(argv: Sequence[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="Run one benchmark cell and save its outputs.")
-    parser.add_argument("--config", type=Path, required=True, help="run config YAML")
+    parser.add_argument("--config", type=Path, help="run config YAML")
+    parser.add_argument("--dataset", type=Path, help="dataset YAML, with --model and --regime")
+    parser.add_argument("--model", type=Path, help="model YAML, with --dataset and --regime")
+    parser.add_argument("--regime", help="with --dataset and --model")
     parser.add_argument("--seed", type=int, required=True)
     parser.add_argument("--results-dir", type=Path, default=DEFAULT_RESULTS_DIR)
     parser.add_argument("--split", choices=get_args(SplitName), help="override the config")
@@ -297,7 +381,13 @@ def main(argv: Sequence[str] | None = None) -> None:
     logging.basicConfig(
         level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s"
     )
-    config = load_run_config(args.config)
+    parts = (args.dataset, args.model, args.regime)
+    if args.config is not None and not any(parts):
+        config = load_run_config(args.config)
+    elif args.config is None and all(parts) and args.split is not None:
+        config = compose_run_config(args.dataset, args.model, split=args.split, regime=args.regime)
+    else:
+        parser.error("give either --config, or all of --dataset, --model, --regime and --split")
     overrides = {"split": args.split, "k": args.k}
     # Validated again so an override cannot bypass the config rules; it changes the hash.
     config = RunConfig.model_validate(

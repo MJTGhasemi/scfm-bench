@@ -43,13 +43,17 @@ def make_run(
     barcodes: Sequence[str] | None = None,
     dataset_path: Path | None = None,
     git_dirty: bool | None = False,
+    seed: int = 0,
+    k: int | None = None,
+    n_unlabelled: int = 0,
 ) -> Path:
     """Write a run directory holding the given predictions, as the runner would."""
     barcodes = [f"cell{i}" for i in range(len(y_true))] if barcodes is None else barcodes
     classes = sorted(set(y_true) | set(y_pred))
     proba = np.full((len(y_true), len(classes)), (1 - CONFIDENCE) / (len(classes) - 1))
     proba[np.arange(len(y_true)), [classes.index(c) for c in y_pred]] = CONFIDENCE
-    run_dir = runs_dir / f"{dataset}__{split}__{model}"
+    suffix = ("" if k is None else f"__k{k}") + ("" if seed == 0 else f"__seed{seed}")
+    run_dir = runs_dir / f"{dataset}__{split}__{model}{suffix}"
     run_dir.mkdir(parents=True)
     predictions = runner.build_predictions(barcodes, y_true, classes, proba)
     predictions.to_parquet(run_dir / runner.PREDICTIONS_FILE, index=False)
@@ -61,8 +65,8 @@ def make_run(
         split=split,
         model=model,
         regime="scratch",
-        k=None,
-        seed=0,
+        k=k,
+        seed=seed,
         config={"dataset": {"name": dataset, "path": str(dataset_path)}},
         config_sha256="c" * 64,
         data_sha256="d" * 64,
@@ -77,6 +81,7 @@ def make_run(
         packages={},
         hardware={},
         timings=Timings(load_data_s=0.0, fit_s=1.5, predict_s=0.5, total_s=2.0),
+        n_unlabelled=n_unlabelled,
     )
     (run_dir / runner.RUN_RECORD_FILE).write_text(json.dumps(record.model_dump()))
     return run_dir
@@ -275,3 +280,75 @@ def test_compare_runs_needs_the_same_test_cells(tmp_path: Path) -> None:
     run_b = make_run(tmp_path, ["a", "b"], ["a", "a"], model="two", barcodes=["x", "y"])
     with pytest.raises(score.ScoringError, match="same test cells"):
         score.compare_runs(run_a, run_b, scoring_config(tmp_path))
+
+
+def test_gap_is_stored_on_the_iid_row_with_an_interval_from_independent_resamples(
+    tmp_path: Path,
+) -> None:
+    ood_true, ood_pred = random_labels(seed=3, n=400)
+    iid_true, _ = random_labels(seed=4, n=250)
+    iid_pred = list(iid_true)
+    iid_pred[:25] = ["d"] * 25  # a strong IID model with a few misses
+    ood_dir = make_run(tmp_path, ood_true, ood_pred, split="ood")
+    iid_dir = make_run(tmp_path, [*iid_true, "e"], [*iid_pred, "a"], split="iid")
+    make_run(tmp_path, ood_true, ood_pred, split="ood", k=5)  # few-shot: never paired
+    make_run(tmp_path, ood_true, ood_true, split="ood", seed=1)  # another seed: not its pair
+    config = scoring_config(tmp_path)
+
+    summary = score.build_summary(config)
+
+    with_gap = summary[summary["gap"].notna()]
+    [row] = with_gap.to_dict("records")
+    assert (row["split"], row["scope"], row["seed"]) == ("iid", "ood_classes", 0)
+    assert row["gap_ood_run_id"] == ood_dir.name
+    ood_row = summary[(summary["run_id"] == ood_dir.name) & (summary["scope"] == "test")].iloc[0]
+    assert row["gap"] == pytest.approx(row["macro_f1"] - ood_row["macro_f1"])
+    assert row["gap_ci_low"] < row["gap"] < row["gap_ci_high"]
+    assert row["gap_ci_low"] > 0
+
+    # The interval is the unpaired one: wider than either side's own interval.
+    iid_run, ood_run = score.load_run(iid_dir), score.load_run(ood_dir)
+    direct = score.gap_interval(iid_run, ood_run, ("a", "b", "c"), config)
+    assert (direct.difference, direct.low, direct.high) == pytest.approx(
+        (row["gap"], row["gap_ci_low"], row["gap_ci_high"])
+    )
+    side_widths = [r["macro_f1_ci_high"] - r["macro_f1_ci_low"] for r in (row, ood_row)]
+    assert row["gap_ci_high"] - row["gap_ci_low"] > max(side_widths)
+
+
+def test_summary_records_training_cells_and_unlabelled_cells(tmp_path: Path) -> None:
+    y_true, y_pred = random_labels(seed=5)
+    make_run(tmp_path, y_true, y_pred, k=5, n_unlabelled=900)
+    [row] = score.build_summary(scoring_config(tmp_path)).to_dict("records")
+    assert (row["n_train"], row["n_unlabelled"], row["k"]) == (1, 900, 5)
+    assert row["total_s"] == 2.0
+    assert pd.isna(row["gap"])
+
+
+def test_compare_gaps_pairs_the_models_on_each_side(tmp_path: Path) -> None:
+    ood_true, ood_a = random_labels(seed=6, n=400)
+    iid_true, iid_a = random_labels(seed=7, n=300)
+    ood_b = list(ood_a)
+    for i in [i for i, (t, p) in enumerate(zip(ood_true, ood_a, strict=True)) if t != p][:60]:
+        ood_b[i] = ood_true[i]  # B fixes 60 of A's OOD errors, so B's gap is smaller
+    dirs = {
+        "iid_a": make_run(tmp_path, iid_true, iid_a, split="iid", model="a"),
+        "ood_a": make_run(tmp_path, ood_true, ood_a, split="ood", model="a"),
+        "iid_b": make_run(tmp_path, iid_true, iid_a, split="iid", model="b"),
+        "ood_b": make_run(tmp_path, ood_true, ood_b, split="ood", model="b"),
+    }
+    config = scoring_config(tmp_path)
+
+    same = score.compare_gaps(dirs["iid_a"], dirs["ood_a"], dirs["iid_a"], dirs["ood_a"], config)
+    assert (same.difference, same.low, same.high) == (0, 0, 0)
+
+    found = score.compare_gaps(dirs["iid_a"], dirs["ood_a"], dirs["iid_b"], dirs["ood_b"], config)
+    summary = score.build_summary(config)
+    gaps = summary[summary["gap"].notna()].set_index("model")["gap"]
+    assert found.difference == pytest.approx(gaps["a"] - gaps["b"])
+    assert found.difference > 0
+    assert found.excludes_zero
+
+    other_cells = make_run(tmp_path, ood_true[:-1], ood_b[:-1], split="ood", model="c")
+    with pytest.raises(score.ScoringError, match="did not predict the same test cells"):
+        score.compare_gaps(dirs["iid_a"], dirs["ood_a"], dirs["iid_b"], other_cells, config)

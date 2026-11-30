@@ -1,0 +1,21 @@
+# The baseline grid (`make baselines`): B1 to B5 on every dataset, both splits at full
+# training data, and few-shot subsets of the OOD train side. B0 (majority class) runs at
+# full data only, through `make majority`. Each model's hyperparameter grid is in its
+# model file and was committed before any run. Paths are relative to the repo root.
+results_dir: results/runs
+regime: scratch
+datasets:
+  - configs/runs/d1-pancreas.dataset.yaml
+  - configs/runs/d2-immune.dataset.yaml
+  - configs/runs/d3-ms.dataset.yaml
+models:
+  - configs/models/lr.yaml
+  - configs/models/pca_knn.yaml
+  - configs/models/mlp.yaml
+  - configs/models/lightgbm.yaml
+  - configs/models/scvi_lr.yaml
+seeds: [0, 1, 2, 3, 4]
+splits: [ood, iid]
+fewshot:
+  split: ood
+  ks: [5, 10, 25, 50, 100]

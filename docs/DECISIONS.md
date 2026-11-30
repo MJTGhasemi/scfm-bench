@@ -461,3 +461,148 @@ records the rules and the reasons, not the numbers.
   noise" should not be applied to B0.
 - Stage 4: on a few-shot subset the majority baseline's classes tie, and the tie resolves
   to the first class by name. Decide whether B0 is reported at all in the few-shot curves.
+
+## 2026-11-30: Stage 4 (baselines)
+
+Scores and timings are in `results/summary.parquet` and are printed by `make score`. This
+entry records the rules and the reasons, not the numbers.
+
+### Verified facts
+
+- **Package versions**, as `uv add` resolved them on 2026-11-30 (`uv.lock`): scikit-learn
+  1.9.1 (now a runtime dependency; it was a development dependency), lightgbm 4.7.0,
+  scanpy 1.11.5, and in the optional `scvi` extra scvi-tools 1.4.2 with torch 2.15.0.
+- **scikit-learn 1.9.1 `LogisticRegression`** (read from the installed docstring): the
+  `penalty` argument is deprecated since 1.8; the penalty is set with `l1_ratio` (0 is L2,
+  1 is L1) and `C`. For three or more classes every solver except liblinear fits the
+  multinomial loss. An L1 penalty needs the saga solver.
+- **LightGBM and XGBoost both need a system OpenMP runtime on macOS.** Importing either
+  from its wheel failed with "Library not loaded: @rpath/libomp.dylib". `libomp` 23.1.6 (`brew list --versions libomp`)
+  was installed with Homebrew (`brew install libomp`), as `uv` was in Stage 0. Linux
+  wheels need nothing extra, so CI is unaffected.
+- **LightGBM and PyTorch crash when loaded into one process on this Mac.** Reproduced with
+  a ten-line script: importing lightgbm and then training scVI on CPU ends in a
+  segmentation fault; the same script without the lightgbm import, or with scikit-learn
+  imported, runs. The cause is two OpenMP runtimes in one process (Homebrew's for
+  LightGBM, the one bundled in the torch wheel). Consequences are under "Choices".
+- **scVI on the Apple GPU is not faster here.** 20 epochs on the D1 OOD training cells
+  took about the same time on `cpu` and on `mps`, so B5 trains on CPU, which is also the
+  reproducible choice.
+
+### Decisions by MJ (2026-11-30)
+
+1. **B0 runs at full data only.** The stray D3 few-shot majority run (k=25, seed 2) was
+   deleted from `results/runs/`, so it is no longer in the summary. The runner now refuses
+   `k` for the majority model. This closes the two Stage 3 follow-ups on B0 in few-shot.
+2. **Robustness-gap interval.** The IID and the OOD test cells are bootstrapped
+   independently and the interval is on the difference. To compare the gaps of two
+   models, both models are scored on the same resampled cells on each side
+   (`eval/score.py`, `compare_gaps`).
+3. **Few-shot training data.** B1 to B4 train only on the k labelled cells per class,
+   including their gene selection, scaling and PCA. B5 trains scVI on all OOD-train cells
+   without labels and fits its logistic regression on the k labelled cells; B5 is marked
+   semi-supervised in every table where that happened. The scVI model and its latent
+   vectors are cached per dataset, split and seed.
+4. **Few-shot runs receive no validation labels** (the Stage 2 rule, now enforced by the
+   runner and tested). Hyperparameters come from the full-data run and training length is
+   fixed.
+5. **Hyperparameter grids are in `configs/models/*.yaml`** and were committed before any
+   run. Selection uses validation macro-F1 only.
+6. **Tests check that preprocessing (gene selection, scaling, PCA, scVI) is fitted on
+   training cells only.**
+7. **The sanity check "IID is not below OOD" does not apply to B0.**
+
+### Choices made while building
+
+- **One base class for B1 to B5** (`models/selection.py`). It fits the feature pipeline on
+  the training cells, fits one classifier per grid candidate, scores each on validation
+  macro-F1 and keeps the best; a tie keeps the first candidate in grid order. The
+  selected model is the one fitted on train. It is not refitted on train plus validation.
+  Validation macro-F1 follows the scorer's rule (classes with validation support).
+  scikit-learn's `GridSearchCV` was not used: it cross-validates inside train and would
+  ignore the frozen validation group.
+- **How a few-shot run gets its hyperparameters.** The runner reads `selected_params` from
+  the `run.json` of the full-data run with the same model, dataset, split and seed, and
+  replaces the grid by that one candidate. A model with one candidate needs no validation
+  set; a model with several and no validation set raises an error. The few-shot run's id
+  and config hash are those of the grid config. If the full-data run is missing the
+  few-shot run fails; it does not fall back to another seed. Few-shot runs record
+  `hyperparameters_from`, `val_labels_given: false` and `n_val: 0`.
+- **Fixed training length, in every run and not only few-shot.** Nothing is stopped early
+  on validation data. B1: iteration caps (1000 for lbfgs, 200 for saga; saga reaches its
+  cap, so the L1 fits are not fully converged). B3: a fixed number of gradient steps, from
+  which the epoch count is derived, so the length is the same at every training-set size.
+  B4: a fixed number of boosting rounds. B5: the scvi-tools epoch heuristic, which depends
+  only on the number of training cells, with `train_size=1.0`.
+- **Preprocessing for B1 to B4** (`models/preprocess.py`): log1p of counts scaled to
+  10,000 per cell over all genes; the top 2000 highly variable genes by scanpy's
+  `highly_variable_genes(flavor="seurat")` on the log-normalised training cells, after
+  removing genes with no count in those cells; then z-scoring with training means and
+  standard deviations, clipped at 10 (not for B4). The `seurat_v3` flavor was not used: its
+  loess fit is unreliable on the 50 to 100 cells of the smallest few-shot subsets.
+- **B1** is multinomial logistic regression, lbfgs for L2 and saga for L1.
+  **B2** caps the PCA rank and the number of neighbours by the number of training cells.
+  **B3** is scikit-learn's `MLPClassifier` with hidden layers of 256 and 128 units.
+  **B4** is LightGBM, with `min_child_samples: 5` so a tree can split when a class has 5
+  labelled cells; that value was chosen for this reason before any run.
+- **B5** uses raw counts of the top 2000 highly variable genes (selected as above on the
+  cells scVI is trained on), the scvi-tools default architecture, and no batch covariate:
+  the OOD test batches do not occur in training. scVI is not tuned; the grid is over the
+  strength of the L2 logistic regression fitted on the standardised latent means. In a
+  full-data run scVI is trained on the training cells, so B5 is semi-supervised only in
+  few-shot runs.
+- **The scVI cache** (`results/cache/scvi/`, not in git) is keyed by the training
+  barcodes, the selected genes, the scVI settings, the seed and the scvi-tools and torch
+  versions. A full-data OOD run and the few-shot runs of the same seed therefore share
+  one scVI model, and a few-shot B5 run's `fit_s` is small because of the cache hit
+  (`fit_info.scvi_cache_hit` in `run.json`). The time to train scVI is in the full-data
+  run's `fit_s`.
+- **Only a model flagged `uses_unlabelled` is handed the unlabelled pool**, and the pool
+  has its label column removed. B1 to B4 raise an error if they are given one.
+- **scvi-tools is an optional extra** (`uv sync --extra scvi`, which `make setup` does).
+  CI installs without it, because the default Linux torch wheel is very large, so the B5
+  tests run locally and are skipped in CI.
+- **Never LightGBM and PyTorch in one process** (the crash above). Both are imported on
+  first use, not at module import. The grid (`grid.py`, `make baselines`) starts one
+  runner process per run, which is also what the plan asks for ("every run is one CLI
+  call") and keeps one run's timing independent of the previous run. The B5 tests carry
+  the `scvi` marker and run as a second pytest process (`make test`).
+- **The grid** is `configs/experiment.yaml` (the file the plan calls the full grid). Per
+  dataset: 5 models x 5 seeds x (2 splits at full data + 5 values of k on OOD) = 175 runs.
+  The grid refuses to start from a git tree with uncommitted changes, and stops at the
+  first failed run.
+- **Seeds and deterministic models.** The seed sets the few-shot subset and every random
+  state. At full data B1 with the L2 penalty and B2 are deterministic, so their five
+  seeds give identical predictions; they are run anyway because the plan asks for 5 seeds.
+- **Gap interval in the summary.** The IID run's `ood_classes` row holds `gap`,
+  `gap_ci_low`, `gap_ci_high` and `gap_ood_run_id` for its OOD partner (same dataset,
+  model, regime and seed, full data). The two sides use separate resampling streams;
+  per-run intervals keep the stream they had in Stage 3, so earlier numbers are unchanged.
+  New summary columns: `n_train`, `n_unlabelled`, `total_s` and the four gap columns.
+- **Tables aggregate over seeds** (`report/tables.py`): mean, standard deviation over
+  seeds, and the mean of the per-seed interval bounds, labelled as such. `--per-run`
+  prints one row per run as before.
+- **Sanity checks** (`report/sanity.py`, also printed by `make score`; `make sanity` exits
+  1 on failure). "Beats B0": every run's macro-F1 is above B0's on the same dataset and
+  split; few-shot runs are compared with the full-data B0. "IID not below OOD by more
+  than noise": a run pair fails when the upper end of its gap interval is below zero.
+
+### Deviations from the plan
+
+- B5's input is the raw counts of 2000 highly variable genes, not of every gene (plan
+  section 5 says "raw counts"). Training scVI on every gene on CPU would cost far more
+  for no expected gain, and 2000 genes is the usual scVI setting.
+- B0 has one seed and no few-shot runs (decision 1).
+
+### Follow-ups
+
+- Stage 7: an interval for a mean over seeds. The tables show the mean of per-seed
+  interval bounds, which is not an interval of the mean. The verdicts on H1 to H3 need a
+  bootstrap that averages the seeds within each resample.
+- Stage 7: `compare_gaps` compares one run pair per model. Decide how seeds are combined
+  for the H3 verdict.
+- Stage 5 and 6: a foundation-model process must not import lightgbm. Their environments
+  are separate, so this should hold; check it.
+- `make score` still rescores every run. It was left as it is.
+- Stage 8: the README limitations should say that the L1 logistic regression stops at an
+  iteration cap, and that few-shot hyperparameters are those selected at full data.

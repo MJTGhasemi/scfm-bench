@@ -42,7 +42,9 @@ def test_majority_has_no_embeddings() -> None:
 
 def test_predict_rejects_wrong_probability_shape() -> None:
     class WrongShape(CellTypeModel):
-        def fit(self, train: AnnData, val: AnnData | None = None) -> None:
+        def fit(
+            self, train: AnnData, val: AnnData | None = None, unlabelled: AnnData | None = None
+        ) -> None:
             self.classes_ = ["a", "b"]
 
         def predict_proba(self, adata: AnnData) -> FloatArray:

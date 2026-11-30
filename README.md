@@ -1,9 +1,10 @@
 # scfm-bench
 
-**Status: Stage 3 (scoring harness). No benchmark results exist yet.** The three datasets
-build from their public sources, their splits are frozen, and saved predictions are scored
-into `results/summary.parquet`. The only model so far is the majority-class baseline, which
-is a floor and not a result.
+**Status: Stage 4 (baselines), in progress. No foundation model has been run yet.** The
+three datasets build from their public sources, their splits are frozen, the baselines B0
+to B5 are implemented, and saved predictions are scored into `results/summary.parquet`.
+Which baseline runs exist is whatever `make score` prints; there is no comparison with a
+foundation model until Stages 5 and 6.
 
 ## The question
 
@@ -42,15 +43,43 @@ make smoke      # dummy model end to end on the synthetic fixture
 make data       # download and preprocess the three datasets, then check them
 make splits     # write the split files (only if absent) and docs/splits.md, then check them
 make majority   # majority-class baseline on the three datasets, both splits
+make baselines  # B0, then B1 to B5 over configs/experiment.yaml (DATASET=d1-pancreas for one)
 make score      # score every saved run into results/summary.parquet and print the tables
+make sanity     # exit 1 if a baseline fails a sanity check
 ```
 
 `make smoke` writes `results/smoke/<run_id>/predictions.parquet` and `run.json`.
 `make data` downloads about 3.4 GB into `data/raw/`, writes `data/processed/*.h5ad`,
 `data/manifest.json` and the data cards, and skips anything already built
 (`make data FORCE=1` rebuilds). The split files under `data/splits/` are committed and
-frozen: `make splits` fails if a build would change them. The targets `baselines`, `fm`
-and `report` are stubs that fail with the stage that will implement them.
+frozen: `make splits` fails if a build would change them. The targets `fm` and `report`
+are stubs that fail with the stage that will implement them.
+
+On macOS, LightGBM needs the OpenMP runtime: `brew install libomp`. `make setup` installs
+the `scvi` extra (scvi-tools and PyTorch) for baseline B5; `make setup EXTRAS=` skips it.
+
+## Baselines
+
+| ID | Model | Input |
+|---|---|---|
+| B0 | Majority class (full data only) | none |
+| B1 | Logistic regression, L1 or L2 | log1p CP10k, top 2000 highly variable genes, scaled |
+| B2 | PCA(50) + kNN | same |
+| B3 | MLP, two hidden layers | same |
+| B4 | LightGBM | same, unscaled |
+| B5 | scVI latent + logistic regression | raw counts of the top 2000 highly variable genes |
+
+- Each model has a small hyperparameter grid in `configs/models/`, committed before any
+  run and selected on validation macro-F1 only. Training length is fixed; nothing is
+  stopped early.
+- Gene selection, scaling, PCA and scVI are fitted on training cells only (tested).
+- Few-shot runs get k labelled cells per class and no validation labels; their
+  hyperparameters are the ones selected by the full-data run of the same seed.
+- In few-shot runs B5 trains scVI on all training cells without labels and its classifier
+  on the k labelled cells. It is marked semi-supervised in the tables; B1 to B4 see only
+  the k cells.
+- `make baselines` runs one process per run, skips complete runs, and needs a clean git
+  tree.
 
 ## Scoring
 

@@ -1,0 +1,15 @@
+# B4: LightGBM on log1p CP10k of the top 2000 highly variable genes.
+# Fixed number of boosting rounds (no early stopping). min_child_samples is 5 so that a
+# tree can split when a class has 5 labelled cells. Grid (4 candidates), selected on
+# validation macro-F1.
+name: lightgbm
+kind: lightgbm
+params:
+  n_top_genes: 2000
+  n_estimators: 200
+  min_child_samples: 5
+  colsample_bytree: 0.5
+  n_jobs: 8
+  grid:
+    learning_rate: [0.05, 0.1]
+    num_leaves: [15, 31]

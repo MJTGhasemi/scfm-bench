@@ -6,12 +6,20 @@ readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
     "anndata>=0.12.19",
+    "lightgbm>=4.7.0",
     "numpy>=2.4.6",
     "pandas>=2.3.3",
     "pyarrow>=26.0.1",
     "pydantic>=2.14.4",
     "pyyaml>=6.0.4",
+    "scanpy>=1.11.5",
+    "scikit-learn>=1.9.1",
     "scipy>=1.17.1",
+]
+
+[project.optional-dependencies]
+scvi = [
+    "scvi-tools>=1.4.2",
 ]
 
 [build-system]
@@ -27,7 +35,6 @@ dev = [
     "pandas-stubs>=3.1.0.261029",
     "pytest>=9.2.0",
     "ruff>=0.17.6",
-    "scikit-learn>=1.9.1",
     "scipy-stubs>=1.17.1.5",
     "types-pyyaml>=6.0.12.20261122",
 ]
@@ -40,21 +47,23 @@ src = ["src", "tests"]
 select = ["E", "F", "W", "I", "UP", "B", "SIM", "N", "RUF", "PT", "BLE"]
 
 [tool.ruff.lint.pep8-naming]
-# X is the conventional name for a cells-by-genes matrix.
-ignore-names = ["X"]
+# X is the conventional name for a cells-by-genes matrix; C is scikit-learn's name for the
+# inverse regularisation strength.
+ignore-names = ["X", "X_*", "C"]
 
 [tool.mypy]
 files = ["src"]
 strict = true
 
 [[tool.mypy.overrides]]
-# anndata ships no py.typed marker.
-module = ["anndata", "anndata.*"]
+# These ship no py.typed marker. scvi is an optional extra and may be absent.
+module = ["anndata", "anndata.*", "sklearn.*", "lightgbm", "scanpy", "scvi"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-ra --strict-markers -m 'not realdata'"
+addopts = "-ra --strict-markers -m 'not realdata and not scvi'"
 markers = [
     "realdata: checks the downloaded datasets under data/; run by `make data`, not by CI",
+    "scvi: needs the scvi extra and its own process (`pytest -m scvi`, run by `make test`)",
 ]

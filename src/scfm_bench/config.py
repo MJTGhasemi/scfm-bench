@@ -92,6 +92,27 @@ def read_yaml_mapping(path: Path) -> dict[str, Any]:
     return loaded
 
 
+def compose_run_config(
+    dataset_path: Path, model_path: Path, *, split: str, regime: str, k: int | None = None
+) -> RunConfig:
+    """Build a run config from a dataset file, a model file and the grid coordinates.
+
+    Raises:
+        ConfigError: if a file is missing, is not a YAML mapping, or fails validation.
+    """
+    raw = {
+        "dataset": read_yaml_mapping(dataset_path),
+        "model": read_yaml_mapping(model_path),
+        "split": split,
+        "regime": regime,
+        "k": k,
+    }
+    try:
+        return RunConfig.model_validate(raw)
+    except ValidationError as exc:
+        raise ConfigError(f"{dataset_path} with {model_path} failed validation:\n{exc}") from exc
+
+
 def load_run_config(path: Path) -> RunConfig:
     """Load a run config, resolving its `dataset` and `model` file references.
 

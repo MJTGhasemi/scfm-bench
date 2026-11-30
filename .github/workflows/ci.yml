@@ -14,7 +14,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.4.0
-      - run: make setup
+      # Without the scvi extra (PyTorch): the B5 tests are skipped in CI and run locally.
+      - run: make setup EXTRAS=
       - run: make lint
       - run: make typecheck
       - run: make test

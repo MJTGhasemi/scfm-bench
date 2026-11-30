@@ -1,0 +1,96 @@
+from pathlib import Path
+
+import pytest
+import yaml
+
+from scfm_bench import grid, runner
+from scfm_bench.config import ConfigError, RunConfig
+from scfm_bench.provenance import RunRecord
+from scfm_bench.splits.spec import SplitsConfig
+
+from .conftest import REPO_ROOT
+from .test_baselines import PARAMS
+
+
+def _experiment(tmp_path: Path, frozen: tuple[RunConfig, SplitsConfig, Path]) -> Path:
+    dataset = frozen[0].dataset.model_dump(mode="json")
+    (tmp_path / "dataset.yaml").write_text(yaml.safe_dump(dataset))
+    for name, kind in (("pca-knn", "pca_knn"), ("lr", "lr")):
+        model = {"name": name, "kind": kind, "params": PARAMS[kind]}
+        (tmp_path / f"{name}.yaml").write_text(yaml.safe_dump(model))
+    experiment = {
+        "results_dir": str(tmp_path / "runs"),
+        "regime": "scratch",
+        "datasets": [str(tmp_path / "dataset.yaml")],
+        "models": [str(tmp_path / "pca-knn.yaml"), str(tmp_path / "lr.yaml")],
+        "seeds": [0, 1],
+        "splits": ["ood", "iid"],
+        "fewshot": {"split": "ood", "ks": [5, 10]},
+    }
+    path = tmp_path / "experiment.yaml"
+    path.write_text(yaml.safe_dump(experiment))
+    return path
+
+
+def test_plan_lists_the_whole_grid_with_full_data_runs_first(
+    tmp_path: Path, frozen: tuple[RunConfig, SplitsConfig, Path]
+) -> None:
+    experiment = grid.load_experiment(_experiment(tmp_path, frozen))
+    runs = grid.plan_runs(experiment)
+
+    # 2 models x 2 seeds x (2 full-data splits + 2 few-shot k).
+    assert len(runs) == 16
+    assert len({runner.make_run_id(r.config, r.seed) for r in runs}) == 16
+    first_model_seed = [(r.config.split, r.config.k) for r in runs[:4]]
+    assert first_model_seed == [("ood", None), ("iid", None), ("ood", 5), ("ood", 10)]
+    assert all(r.config.split == "ood" for r in runs if r.config.k is not None)
+
+    only = grid.plan_runs(experiment, models=["lr"])
+    assert len(only) == 8
+    assert {r.config.model.name for r in only} == {"lr"}
+    with pytest.raises(ConfigError, match=r"unknown model \['nope'\]"):
+        grid.plan_runs(experiment, models=["nope"])
+    with pytest.raises(ConfigError, match=r"unknown dataset \['d9'\]"):
+        grid.plan_runs(experiment, datasets=["d9"])
+
+
+def test_the_real_experiment_config_plans_the_stage_4_grid(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.chdir(REPO_ROOT)  # the experiment's paths are relative to the repo root
+    experiment = grid.load_experiment(Path("configs/experiment.yaml"))
+    # Planning reads only YAML files, so this needs no data.
+    runs = grid.plan_runs(experiment, datasets=["d1-pancreas"])
+    # 5 models x 5 seeds x (2 full-data splits + 5 few-shot k) for one dataset.
+    assert len(runs) == 175
+    assert len(grid.plan_runs(experiment)) == 3 * 175
+    assert {r.config.model.name for r in runs} == {"lr", "pca-knn", "mlp", "lightgbm", "scvi-lr"}
+    assert experiment.seeds == [0, 1, 2, 3, 4]
+    assert experiment.fewshot.ks == [5, 10, 25, 50, 100]
+
+
+def test_grid_runs_each_cell_in_its_own_process_and_resumes(
+    tmp_path: Path, frozen: tuple[RunConfig, SplitsConfig, Path]
+) -> None:
+    experiment = grid.load_experiment(_experiment(tmp_path, frozen))
+    runs = [r for r in grid.plan_runs(experiment, models=["pca-knn"]) if r.seed == 0][:3]
+
+    assert grid.run_grid(runs, experiment.results_dir) == (3, 0)
+    assert grid.run_grid(runs, experiment.results_dir) == (0, 3)
+
+    few_shot = experiment.results_dir / runner.make_run_id(runs[2].config, 0)
+    record = RunRecord.model_validate_json((few_shot / runner.RUN_RECORD_FILE).read_text())
+    assert record.k == 5
+    assert record.hyperparameters_from == runner.make_run_id(runs[0].config, 0)
+
+
+def test_grid_stops_at_the_first_failed_run(
+    tmp_path: Path, frozen: tuple[RunConfig, SplitsConfig, Path]
+) -> None:
+    experiment = grid.load_experiment(_experiment(tmp_path, frozen))
+    runs = [r for r in grid.plan_runs(experiment, models=["pca-knn"]) if r.seed == 0]
+    few_shot_first = [runs[2], runs[0]]  # the few-shot run has no full-data run to read
+
+    with pytest.raises(RuntimeError, match="failed with exit code 1; the grid stops here"):
+        grid.run_grid(few_shot_first, experiment.results_dir)
+    assert not experiment.results_dir.exists() or not list(experiment.results_dir.iterdir())

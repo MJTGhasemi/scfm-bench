@@ -110,7 +110,9 @@ def test_model_never_sees_test_labels(
     seen: dict[str, list[str]] = {}
 
     class Spy(CellTypeModel):
-        def fit(self, train: AnnData, val: AnnData | None = None) -> None:
+        def fit(
+            self, train: AnnData, val: AnnData | None = None, unlabelled: AnnData | None = None
+        ) -> None:
             assert val is not None
             seen["fit"] = [*train.obs.columns, *val.obs.columns]
             self.classes_ = sorted(train.obs[LABEL_COL].unique())
@@ -130,7 +132,9 @@ def test_failed_run_leaves_no_output(
     smoke_config: RunConfig, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     class Unnormalised(CellTypeModel):
-        def fit(self, train: AnnData, val: AnnData | None = None) -> None:
+        def fit(
+            self, train: AnnData, val: AnnData | None = None, unlabelled: AnnData | None = None
+        ) -> None:
             self.classes_ = ["a", "b"]
 
         def predict_proba(self, adata: AnnData) -> FloatArray:

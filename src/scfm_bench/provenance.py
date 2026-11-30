@@ -20,7 +20,20 @@ from scfm_bench.data.schema import COUNTS_LAYER, LABEL_COL
 
 logger = logging.getLogger(__name__)
 
-TRACKED_PACKAGES = ("scfm-bench", "anndata", "numpy", "pandas", "pyarrow", "pydantic", "scipy")
+TRACKED_PACKAGES = (
+    "scfm-bench",
+    "anndata",
+    "numpy",
+    "pandas",
+    "pyarrow",
+    "pydantic",
+    "scipy",
+    "scikit-learn",
+    "scanpy",
+    "lightgbm",
+)
+# Installed only with an extra (`uv sync --extra scvi`); recorded when present.
+OPTIONAL_PACKAGES = ("scvi-tools", "torch")
 _REPO_DIR = Path(__file__).resolve().parent
 
 
@@ -61,6 +74,17 @@ class RunRecord(BaseModel):
     packages: dict[str, str]
     hardware: dict[str, Any]
     timings: Timings
+    # Added in Stage 4; the defaults describe the runs written before it.
+    # Hyperparameters in use, and the validation score of every candidate tried.
+    selected_params: dict[str, Any] | None = None
+    selection: list[dict[str, Any]] | None = None
+    # Few-shot runs: the full-data run the hyperparameters were taken from.
+    hyperparameters_from: str | None = None
+    # False for few-shot runs, which receive no validation labels.
+    val_labels_given: bool = True
+    # Cells given without labels to a semi-supervised model (few-shot B5).
+    n_unlabelled: int = 0
+    fit_info: dict[str, Any] = {}
 
 
 def _git(*args: str) -> str | None:
@@ -90,6 +114,11 @@ def package_versions() -> dict[str, str]:
     """Installed versions of Python and the packages that can change a result."""
     versions = {"python": platform.python_version()}
     versions.update({name: metadata.version(name) for name in TRACKED_PACKAGES})
+    for name in OPTIONAL_PACKAGES:
+        try:
+            versions[name] = metadata.version(name)
+        except metadata.PackageNotFoundError:
+            continue
     return versions
 
 

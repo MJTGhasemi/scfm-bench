@@ -4,7 +4,7 @@ import pandas as pd
 import pytest
 
 from scfm_bench.eval import score
-from scfm_bench.report import tables
+from scfm_bench.report import sanity, tables
 
 from .test_score import make_run, random_labels, scoring_config
 
@@ -14,6 +14,26 @@ def _summary(tmp_path: Path) -> pd.DataFrame:
     iid_true, iid_pred = random_labels(seed=4)
     make_run(tmp_path, ood_true, ood_pred, split="ood")
     make_run(tmp_path, [*iid_true, "e"], [*iid_pred, "a"], split="iid")
+    return score.build_summary(scoring_config(tmp_path))
+
+
+def _grid_summary(tmp_path: Path) -> pd.DataFrame:
+    """Majority plus two models, two seeds, full data on both splits and one few-shot k."""
+    ood_true, _ = random_labels(seed=1, n=300)
+    iid_true, _ = random_labels(seed=2, n=300)
+    make_run(tmp_path, ood_true, ["a"] * 300, split="ood", model="majority")
+    make_run(tmp_path, iid_true, ["a"] * 300, split="iid", model="majority")
+    for seed in (0, 1):
+        for model, ood_errors, iid_errors in (("lr", 30 + 6 * seed, 6), ("scvi-lr", 60, 9)):
+            ood_pred = ["d"] * ood_errors + ood_true[ood_errors:]
+            iid_pred = ["d"] * iid_errors + iid_true[iid_errors:]
+            few_pred = ["d"] * (ood_errors + 60) + ood_true[ood_errors + 60 :]
+            unlabelled = 900 if model == "scvi-lr" else 0
+            make_run(tmp_path, ood_true, ood_pred, split="ood", model=model, seed=seed)
+            make_run(tmp_path, iid_true, iid_pred, split="iid", model=model, seed=seed)
+            make_run(
+                tmp_path, ood_true, few_pred, model=model, seed=seed, k=5, n_unlabelled=unlabelled
+            )
     return score.build_summary(scoring_config(tmp_path))
 
 
@@ -29,8 +49,12 @@ def test_robustness_gap_uses_the_ood_classes_and_reports_their_count(tmp_path: P
     assert iid_all["n_classes"] == 4
     assert gap["IID macro-F1"] == pytest.approx(iid_matched["macro_f1"], abs=1e-4)
     assert gap["IID macro-F1"] != pytest.approx(iid_all["macro_f1"], abs=1e-4)
+    assert gap["OOD macro-F1"] == pytest.approx(ood["macro_f1"], abs=1e-4)
     assert gap["gap (IID - OOD)"] == pytest.approx(
         iid_matched["macro_f1"] - ood["macro_f1"], abs=1e-4
+    )
+    assert gap["gap 95% CI"] == (
+        f"[{iid_matched['gap_ci_low']:.4f}, {iid_matched['gap_ci_high']:.4f}]"
     )
 
 
@@ -42,14 +66,14 @@ def test_robustness_gap_refuses_mismatched_classes(tmp_path: Path) -> None:
         tables.robustness_gap(summary)
 
 
-def test_render_has_every_section_and_headline_row(tmp_path: Path) -> None:
+def test_per_run_render_has_every_section_and_headline_row(tmp_path: Path) -> None:
     summary = _summary(tmp_path)
 
-    text = tables.render(summary)
+    text = tables.render(summary, per_run=True)
     scores = tables.scores_table(summary)
 
-    assert "## Scores on the whole test set" in text
-    assert "## Robustness gap on matching classes" in text
+    assert "## Scores on the whole test set, per run" in text
+    assert "## Robustness gap on matching classes, per run" in text
     assert "(no rows)" in text  # no group scores in this summary
     assert scores["split"].tolist() == ["iid", "ood"]
     assert scores["k"].tolist() == ["full", "full"]
@@ -59,3 +83,161 @@ def test_few_shot_k_is_shown_as_an_integer(tmp_path: Path) -> None:
     summary = _summary(tmp_path)
     summary["k"] = pd.array([None, None, 25], dtype="Int64")  # the OOD run
     assert sorted(tables.scores_table(summary)["k"]) == ["25", "full"]
+
+
+def test_results_table_aggregates_over_seeds(tmp_path: Path) -> None:
+    summary = _grid_summary(tmp_path)
+
+    table = tables.results_table(summary)
+
+    lr = table[(table["model"] == "lr") & (table["split"] == "ood") & (table["k"] == "full")]
+    [row] = lr.to_dict("records")
+    runs = summary[
+        (summary["model"] == "lr")
+        & (summary["split"] == "ood")
+        & summary["k"].isna()
+        & (summary["scope"] == "test")
+    ]
+    assert len(runs) == 2
+    assert row["seeds"] == 2
+    assert row["macro-F1 mean"] == pytest.approx(runs["macro_f1"].mean(), abs=1e-4)
+    assert row["std over seeds"] == pytest.approx(runs["macro_f1"].std(ddof=1), abs=1e-4)
+    assert row["std over seeds"] > 0
+    assert row["mean per-seed 95% CI"] == (
+        f"[{runs['macro_f1_ci_low'].mean():.4f}, {runs['macro_f1_ci_high'].mean():.4f}]"
+    )
+    assert row["fit s / run"] == 1.5
+
+    # One seed: the spread is shown as missing, not as zero.
+    majority = table[table["model"] == "majority"]
+    assert majority["seeds"].tolist() == [1, 1]
+    assert majority["std over seeds"].isna().all()
+    assert "| - |" in tables.to_markdown(majority)
+    # Few-shot rows come before full data within a dataset and split.
+    assert table[table["split"] == "ood"]["k"].tolist()[0] == "5"
+
+
+def test_semi_supervised_runs_are_marked_in_every_table(tmp_path: Path) -> None:
+    summary = _grid_summary(tmp_path)
+
+    results = tables.results_table(summary)
+    few = results[results["k"] == "5"]["model"].tolist()
+    full = results[results["k"] == "full"]["model"].tolist()
+    assert sorted(few) == ["lr", "scvi-lr (semi-supervised)"]
+    assert "scvi-lr" in full
+    assert "scvi-lr (semi-supervised)" not in full
+
+    curve = tables.label_efficiency_table(summary)
+    assert curve["model"].tolist() == [
+        "lr",
+        "majority",
+        "scvi-lr (semi-supervised at k < full)",
+    ]
+    per_run = tables.scores_table(summary)
+    marked = per_run[per_run["model"].str.contains("semi-supervised")]
+    assert set(marked["k"]) == {"5"}
+    assert len(marked) == 2
+    text = tables.render(summary)
+    assert text.count("scvi-lr (semi-supervised)") >= 1
+    assert "scvi-lr (semi-supervised at k < full)" in text
+
+
+def test_label_efficiency_has_one_column_per_budget_in_order(tmp_path: Path) -> None:
+    summary = _grid_summary(tmp_path)
+    curve = tables.label_efficiency_table(summary)
+
+    assert curve.columns.tolist() == ["dataset", "model", "k=5", "k=full"]
+    lr = curve[curve["model"] == "lr"].iloc[0]
+    runs = summary[(summary["model"] == "lr") & (summary["k"] == 5)]
+    assert lr["k=5"] == (
+        f"{runs['macro_f1'].mean():.4f} ± {runs['macro_f1'].std(ddof=1):.4f} (n=2)"
+    )
+    majority = curve[curve["model"] == "majority"].iloc[0]
+    assert majority["k=5"] == "-"  # B0 runs on full data only
+    assert majority["k=full"].endswith("(n=1)")
+    assert "±" not in majority["k=full"]
+
+
+def test_robustness_gap_results_average_the_per_seed_gaps(tmp_path: Path) -> None:
+    summary = _grid_summary(tmp_path)
+
+    table = tables.robustness_gap_results(summary)
+
+    assert table["model"].tolist() == ["lr", "majority", "scvi-lr"]
+    [lr] = table[table["model"] == "lr"].to_dict("records")
+    gaps = summary[(summary["model"] == "lr") & summary["gap"].notna()]
+    assert lr["seeds"] == 2
+    assert lr["gap mean"] == pytest.approx(gaps["gap"].mean(), abs=1e-4)
+    assert lr["gap std over seeds"] == pytest.approx(gaps["gap"].std(ddof=1), abs=1e-4)
+    assert lr["IID macro-F1 mean"] - lr["OOD macro-F1 mean"] == pytest.approx(
+        lr["gap mean"], abs=2e-4
+    )
+    assert lr["mean per-seed gap 95% CI"] == (
+        f"[{gaps['gap_ci_low'].mean():.4f}, {gaps['gap_ci_high'].mean():.4f}]"
+    )
+
+
+def test_default_render_has_the_aggregated_sections_and_the_sanity_checks(tmp_path: Path) -> None:
+    text = tables.render(_grid_summary(tmp_path))
+    for title in (
+        "## Results on the whole test set, over seeds",
+        "## Label efficiency: OOD macro-F1 by labelled cells per class",
+        "## Robustness gap on matching classes (full training data)",
+        "## Sanity check: every baseline beats the majority class",
+        "## Sanity check: IID is not below OOD by more than noise",
+    ):
+        assert title in text
+
+
+def test_sanity_checks_pass_on_models_that_beat_the_majority(tmp_path: Path) -> None:
+    summary = _grid_summary(tmp_path)
+
+    beats = sanity.beats_majority(summary)
+    gaps = sanity.iid_not_below_ood(summary)
+
+    assert set(beats["model"]) == {"lr", "scvi-lr"}
+    assert set(beats["k"]) == {"5", "full"}
+    assert (beats["check"] == "pass").all()
+    assert (beats["runs above B0"] == beats["runs"]).all()
+    # The IID check does not apply to the majority baseline.
+    assert gaps["model"].tolist() == ["lr", "scvi-lr"]
+    assert (gaps["check"] == "pass").all()
+    assert sanity.failures(summary) == []
+
+
+def test_sanity_checks_fail_on_a_model_at_the_floor_or_with_iid_below_ood(tmp_path: Path) -> None:
+    ood_true, _ = random_labels(seed=1, n=300)
+    iid_true, _ = random_labels(seed=2, n=300)
+    make_run(tmp_path, ood_true, ["a"] * 300, split="ood", model="majority")
+    make_run(tmp_path, iid_true, ["a"] * 300, split="iid", model="majority")
+    # "floor" predicts the majority class too; "inverted" is far worse IID than OOD.
+    make_run(tmp_path, ood_true, ["a"] * 300, split="ood", model="floor")
+    make_run(tmp_path, iid_true, ["a"] * 300, split="iid", model="floor")
+    make_run(tmp_path, ood_true, ood_true, split="ood", model="inverted")
+    make_run(tmp_path, iid_true, ["d"] * 150 + iid_true[150:], split="iid", model="inverted")
+    summary = score.build_summary(scoring_config(tmp_path))
+
+    beats = sanity.beats_majority(summary).set_index(["model", "split"])["check"]
+    gaps = sanity.iid_not_below_ood(summary).set_index("model")
+
+    assert beats[("floor", "ood")] == "FAIL"
+    assert beats[("floor", "iid")] == "FAIL"
+    assert beats[("inverted", "ood")] == "pass"
+    assert gaps.loc["inverted", "check"] == "FAIL"
+    assert gaps.loc["inverted", "pairs below noise"] == 1
+    assert "majority" not in gaps.index
+    found = sanity.failures(summary)
+    assert len(found) == 3
+    summary_path = tmp_path.parent / "summary-for-sanity.parquet"
+    summary.to_parquet(summary_path)
+    with pytest.raises(SystemExit):
+        sanity.main(["--summary", str(summary_path)])
+
+
+def test_sanity_check_fails_when_the_majority_baseline_was_not_run(tmp_path: Path) -> None:
+    y_true, y_pred = random_labels(seed=1)
+    make_run(tmp_path, y_true, y_pred, model="lr")
+    summary = score.build_summary(scoring_config(tmp_path))
+    [row] = sanity.beats_majority(summary).to_dict("records")
+    assert row["check"] == "FAIL"
+    assert pd.isna(row["B0 macro-F1"])

@@ -5,7 +5,10 @@ Scopes of a run:
   group        the test cells of one group (D1: one technology); classes with enough
                test cells in that group.
   ood_classes  IID runs only: every test cell, averaged over the classes scored in the
-               same dataset's OOD test set. The IID side of the robustness gap.
+               same dataset's OOD test set. The IID side of the robustness gap. When the
+               OOD run of the same dataset, model, regime and seed exists (full data),
+               the row also holds the gap (IID minus OOD macro-F1), its bootstrap interval
+               from independent resamples of the two test sets, and that run's id.
 """
 
 from __future__ import annotations
@@ -36,6 +39,8 @@ SUMMARY_COLUMNS = (
     "regime",
     "k",
     "seed",
+    "n_train",
+    "n_unlabelled",
     "scope",
     "group",
     "n_cells",
@@ -49,8 +54,13 @@ SUMMARY_COLUMNS = (
     "classes",
     "class_f1",
     "class_support",
+    "gap",
+    "gap_ci_low",
+    "gap_ci_high",
+    "gap_ood_run_id",
     "fit_s",
     "predict_s",
+    "total_s",
     "git_sha",
     "git_dirty",
     "config_sha256",
@@ -92,7 +102,19 @@ def to_frame(rows: Sequence[dict[str, Any]]) -> pd.DataFrame:
                 f"summary row has columns {sorted(row)}, expected {sorted(SUMMARY_COLUMNS)}"
             )
     frame = pd.DataFrame(list(rows), columns=list(SUMMARY_COLUMNS))
-    frame = frame.astype({"k": "Int64", "seed": "int64", "n_cells": "int64", "n_classes": "int64"})
+    frame = frame.astype(
+        {
+            "k": "Int64",
+            "seed": "int64",
+            "n_train": "int64",
+            "n_unlabelled": "int64",
+            "n_cells": "int64",
+            "n_classes": "int64",
+            "gap": "float64",
+            "gap_ci_low": "float64",
+            "gap_ci_high": "float64",
+        }
+    )
     frame = frame.sort_values(list(KEY_COLUMNS), na_position="first").reset_index(drop=True)
     if frame.duplicated(list(KEY_COLUMNS)).any():
         raise ValueError("summary rows repeat a (run_id, scope, group) key")

@@ -1,0 +1,13 @@
+# B3: MLP with two hidden layers on scaled log1p CP10k of the top 2000 highly variable genes.
+# Training length is a fixed number of gradient steps (no early stopping).
+# Grid (4 candidates), selected on validation macro-F1.
+name: mlp
+kind: mlp
+params:
+  n_top_genes: 2000
+  hidden_layer_sizes: [256, 128]
+  batch_size: 128
+  n_steps: 2000
+  grid:
+    learning_rate_init: [0.001, 0.0003]
+    alpha: [0.0001, 0.01]

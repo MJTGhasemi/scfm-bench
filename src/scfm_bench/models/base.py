@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from collections.abc import Mapping
-from typing import Any
+from typing import Any, ClassVar
 
 import numpy as np
 import numpy.typing as npt
@@ -20,18 +20,36 @@ class CellTypeModel(ABC):
     `layers["counts"]`, gene symbols and Ensembl IDs in `var`. Each model does its own
     preprocessing inside `fit`, on the cells it is given, so nothing is fitted on
     validation or test cells. The runner removes the label column before `predict_proba`.
+
+    Class flags read by the runner:
+      supports_few_shot  False for a model that only runs on full training data (B0).
+      uses_unlabelled    True for a semi-supervised model. Only such a model is handed
+                         the unlabelled training pool in a few-shot run.
+    After `fit`, `selected_params_` holds the hyperparameters in use, `selection_` the
+    validation score of every candidate tried, and `fit_info_` free-form facts about the
+    fit (for example whether a cache was hit).
     """
+
+    supports_few_shot: ClassVar[bool] = True
+    uses_unlabelled: ClassVar[bool] = False
 
     def __init__(self, params: Mapping[str, Any], seed: int) -> None:
         self.params = dict(params)
         self.seed = seed
         self.classes_: list[str] = []
+        self.selected_params_: dict[str, Any] = {}
+        self.selection_: list[dict[str, Any]] = []
+        self.fit_info_: dict[str, Any] = {}
 
     @abstractmethod
-    def fit(self, train: AnnData, val: AnnData | None = None) -> None:
+    def fit(
+        self, train: AnnData, val: AnnData | None = None, unlabelled: AnnData | None = None
+    ) -> None:
         """Train on labelled `train` cells and set `classes_`.
 
-        `val` (labelled) may be used for model selection and early stopping only.
+        `val` (labelled) may be used for model selection only; it is None in few-shot
+        runs. `unlabelled` (no label column) is the training pool a semi-supervised model
+        may learn a representation from; it is None for every other model and run.
         """
 
     @abstractmethod

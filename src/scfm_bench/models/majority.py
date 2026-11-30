@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import ClassVar
+
 import numpy as np
 from anndata import AnnData
 
@@ -10,9 +12,16 @@ from scfm_bench.models.base import CellTypeModel, FloatArray
 
 
 class MajorityClassModel(CellTypeModel):
-    """Ignores expression. The predicted label is the most frequent training class."""
+    """Ignores expression. The predicted label is the most frequent training class.
 
-    def fit(self, train: AnnData, val: AnnData | None = None) -> None:
+    Full training data only: on a k-per-class subset every class ties.
+    """
+
+    supports_few_shot: ClassVar[bool] = False
+
+    def fit(
+        self, train: AnnData, val: AnnData | None = None, unlabelled: AnnData | None = None
+    ) -> None:
         counts = train.obs[LABEL_COL].astype(str).value_counts()
         # Sorted by name so that ties resolve the same way on every run.
         self.classes_ = sorted(counts.index)
