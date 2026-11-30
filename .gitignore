@@ -14,5 +14,6 @@ data/*
 !data/manifest.json
 !data/splits/
 
-# Run outputs are rebuilt by code.
-results/
+# Run outputs stay out of git; the summary table that every reported number comes from stays in.
+results/*
+!results/summary.parquet

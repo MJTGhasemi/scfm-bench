@@ -363,3 +363,101 @@ This entry records the rules and the reasons, not the numbers.
 - Stage 7: sensitivity analysis that excludes the D3 labels ending in "?".
 - Stage 7: sensitivity analysis with the classes removed by the 10-training-cell rule
   kept (D3 T cell and oligodendrocyte B).
+
+## 2026-11-30: Stage 3 (scoring harness)
+
+Scores are in `results/summary.parquet` and are printed by `make score`. This entry
+records the rules and the reasons, not the numbers.
+
+### Verified facts
+
+- scikit-learn 1.9.1 is the version `uv add --dev scikit-learn` resolved on 2026-11-30
+  (`uv.lock`). It is a development dependency: the tests use it as the reference
+  implementation, the scorer does not import it.
+
+### Decisions by MJ (2026-11-30)
+
+- **The majority-baseline runs written from a dirty working tree were deleted and rerun.**
+  All eight directories under `results/runs/` were such runs (the six full-data runs on
+  the real datasets, one few-shot run on D3 with k=25 and seed 2, and the synthetic smoke
+  run). The seven real-data runs were rerun from the clean Stage 2 commit `112d923`
+  before any Stage 3 file was edited; their `run.json` records that commit and a clean
+  tree. Each rerun has the same predictions hash as the run it replaced, as expected of a
+  deterministic baseline. The synthetic run was not rerun into `results/runs/` (see
+  "Choices").
+- **The robustness gap (IID minus OOD macro-F1) is computed on matching classes.** The
+  IID macro-F1 is averaged over the classes that are scored in the same dataset's OOD test
+  set, and the number of classes is reported next to each gap. This closes the Stage 4
+  follow-up from the Stage 2 entry.
+- **`results/summary.parquet` is committed; `results/runs/` stays out of git.** This
+  closes the Stage 0 follow-up.
+- **The two scoring rules of the Stage 2 entry are applied**: macro-F1 over the classes
+  with test support, and for D1 the pooled test set as headline with per-technology
+  scores over the classes with at least 20 test cells in that technology.
+
+### Choices made while building
+
+- **Metrics are computed from a confusion matrix with numpy**, not by calling
+  scikit-learn, so a bootstrap resample costs one `bincount`. The tests check them against
+  scikit-learn on fixed inputs and against hand-computed cases.
+- **"Matching classes" changes the average, not the cells.** The IID row over the OOD
+  classes is computed on every IID test cell; per-class F1 is unchanged and only the
+  classes averaged differ. The same holds for the per-technology rows: a cell of a class
+  below the threshold stays in the technology's test cells, and predicting it wrongly
+  still costs the class it was assigned to.
+- **The OOD class set comes from saved predictions**: the true labels of the dataset's
+  first OOD run. Every other OOD run of the dataset must have the same classes with test
+  support, and an IID test set that lacks one of them is an error, not a silent
+  intersection.
+- **Summary layout.** One row per run and scope. Scope `test` is the headline (every test
+  cell, classes with support). Scope `group` is one row per technology for D1 OOD. Scope
+  `ood_classes` exists for IID runs and is the IID side of the gap. Each row stores the
+  classes it averaged over, their F1 and their support as list columns, so per-class
+  results need no second file.
+- **The technology of a D1 test cell is joined from the processed dataset by barcode**
+  (`obs` only), as the Stage 2 follow-up said. Scoring D1 therefore needs `make data`.
+  The join checks that every barcode is known; it does not rehash the dataset (the runner
+  already refuses data that differs from the data the splits were frozen on).
+- **Bootstrap.** Percentile intervals over test cells, 1000 resamples, 95%
+  (`configs/scoring.yaml`). The resamples depend only on the number of cells and the
+  seed, so every model is scored on the same resamples of a test set. Within a resample,
+  a class of the averaged set that drew no cell is left out of that resample's average,
+  the same rule as for the point estimate. Only macro-F1 gets an interval.
+- **Paired bootstrap** (`eval/score.py`, `compare_runs`) requires the two runs to hold the
+  same barcodes in the same order with the same true labels, and reports the difference
+  with its interval and whether the interval excludes zero.
+- **Expected calibration error** uses 15 equal-width bins on the top predicted
+  probability (`ece_bins`). scikit-learn has no implementation, so it is tested against
+  hand-computed cases only.
+- **`make score` refuses runs that were not made from a clean git tree**
+  (`require_clean_runs: true`), so the problem behind MJ's first decision cannot recur
+  unnoticed. Not asked for; set it to false to turn it off.
+- **`make smoke` now writes to `results/smoke/`**, not `results/runs/`. Otherwise the
+  synthetic run would be scored into the committed summary.
+- **`make majority` runs both splits** (it ran only OOD before).
+- **The scorer verifies each predictions file against the hash in `run.json`** and
+  refuses a file that changed after the run.
+- **`report/tables.py` exists from this stage**, earlier than the plan's layout implies,
+  because numbers may only be shown through it. It prints one row per run; aggregation
+  over seeds is Stage 4.
+- **The summary is rebuilt from scratch on every `make score`.** It is not incremental.
+
+### Deviations from the plan
+
+- The D3 few-shot majority run (k=25, seed 2) is in the summary because the deleted runs
+  were rerun as they were. It is one cell of the Stage 4 grid, not a result.
+
+### Follow-ups
+
+- Stage 4: the robustness gap has no interval yet. IID and OOD test sets are different
+  cells, so it needs independent bootstrap replicates of both sides (or the spread over
+  seeds). H3 compares gaps between models and will need this.
+- Stage 4: aggregate over seeds in `report/tables.py` (mean and standard deviation).
+- Stage 4: `make score` rescoring every run each time will get slow with the full grid;
+  make it skip runs whose predictions hash is already in the summary if it matters.
+- Stage 4: the majority baseline's gap is not meaningful (it only reflects how the share
+  of the predicted class differs between the two test sets) and is negative on two
+  datasets. The Stage 4 sanity check "iid score is not below ood score by more than
+  noise" should not be applied to B0.
+- Stage 4: on a few-shot subset the majority baseline's classes tie, and the tie resolves
+  to the first class by name. Decide whether B0 is reported at all in the few-shot curves.

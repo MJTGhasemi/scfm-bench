@@ -27,6 +27,7 @@ dev = [
     "pandas-stubs>=3.1.0.261029",
     "pytest>=9.2.0",
     "ruff>=0.17.6",
+    "scikit-learn>=1.9.1",
     "scipy-stubs>=1.17.1.5",
     "types-pyyaml>=6.0.12.20261122",
 ]

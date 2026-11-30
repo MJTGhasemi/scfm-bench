@@ -19,9 +19,10 @@ typecheck:
 
 check: lint typecheck test
 
-# Dummy model end to end on the synthetic fixture.
+# Dummy model end to end on the synthetic fixture. Written to results/smoke/, apart from
+# results/runs/, so the synthetic run is never scored into results/summary.parquet.
 smoke:
-	uv run python -m scfm_bench.runner --config configs/smoke.yaml --seed 0
+	uv run python -m scfm_bench.runner --config configs/smoke.yaml --seed 0 --results-dir results/smoke
 
 # Pipeline targets from docs/PLAN.md. The stubs fail until their stage is built.
 # Download, preprocess and check the three datasets; writes data/manifest.json and
@@ -41,14 +42,18 @@ splits:
 splits-proposal:
 	uv run python -m scfm_bench.splits.build --config configs/splits.yaml --propose $(OUT)
 
-# B0 (majority class) on the three real datasets, OOD split: the end-to-end check.
+# B0 (majority class) on the three real datasets, both splits: the end-to-end check.
+# Complete runs are skipped. Run it from a clean git tree, or `make score` refuses the runs.
 majority:
-	for d in d1-pancreas d2-immune d3-ms; do \
-		uv run python -m scfm_bench.runner --config configs/runs/majority_$$d.yaml --seed 0 || exit 1; \
-	done
+	for d in d1-pancreas d2-immune d3-ms; do for s in ood iid; do \
+		uv run python -m scfm_bench.runner --config configs/runs/majority_$$d.yaml --seed 0 --split $$s || exit 1; \
+	done; done
 
+# Score every complete run under results/runs/ into results/summary.parquet (rebuilt from
+# scratch each time), then print the tables generated from it.
 score:
-	@echo "make score: not implemented until Stage 3 (docs/PLAN.md)" >&2; exit 1
+	uv run python -m scfm_bench.eval.score --config configs/scoring.yaml
+	uv run python -m scfm_bench.report.tables --summary results/summary.parquet
 
 baselines:
 	@echo "make baselines: not implemented until Stage 4 (docs/PLAN.md)" >&2; exit 1
