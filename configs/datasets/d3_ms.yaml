@@ -1,0 +1,49 @@
+# D3: multiple sclerosis cortex, Schirmer et al. 2019, from the EBI Single Cell
+# Expression Atlas (E-HCAD-35). Source verified 2026-11-29, see docs/DECISIONS.md.
+# The scGPT repository's copy of this dataset is already normalized and is not used.
+name: d3-ms
+title: Multiple sclerosis and control human cortex, single-nucleus RNA-seq (Schirmer et al. 2019), as reprocessed by the EBI Single Cell Expression Atlas (E-HCAD-35).
+loader: scxa_mtx
+source_page: https://ftp.ebi.ac.uk/pub/databases/microarray/data/atlas/sc_experiments/E-HCAD-35/
+licence: EMBL-EBI Terms of Use; Expression Atlas applies CC BY 4.0 to the copyrightable material on its site (no licence page specific to the Single Cell Expression Atlas was found)
+licence_url: https://www.ebi.ac.uk/gxa/licence.html
+citations:
+  - "Schirmer et al., Neuronal vulnerability and multilineage diversity in multiple sclerosis, Nature 573, 75-82 (2019). https://doi.org/10.1038/s41586-019-1404-z"
+  - "EMBL-EBI Single Cell Expression Atlas, experiment E-HCAD-35. Terms of use: https://www.ebi.ac.uk/about/terms-of-use/"
+sources:
+  - role: matrix
+    url: https://ftp.ebi.ac.uk/pub/databases/microarray/data/atlas/sc_experiments/E-HCAD-35/E-HCAD-35.aggregated_filtered_counts.mtx.gz
+    filename: E-HCAD-35.aggregated_filtered_counts.mtx.gz
+    size_bytes: 684982202
+    sha256: 05a7741852d6e94664f45620c7983e9868027b7d5a405224fe08332c1669e04b
+  - role: genes
+    url: https://ftp.ebi.ac.uk/pub/databases/microarray/data/atlas/sc_experiments/E-HCAD-35/E-HCAD-35.aggregated_filtered_counts.mtx_rows.gz
+    filename: E-HCAD-35.aggregated_filtered_counts.mtx_rows.gz
+    size_bytes: 222718
+    sha256: fc684d825463f3b3ee1e3b553fd0ed0ceefd6de062631c8a1e9f3072ba201573
+  - role: barcodes
+    url: https://ftp.ebi.ac.uk/pub/databases/microarray/data/atlas/sc_experiments/E-HCAD-35/E-HCAD-35.aggregated_filtered_counts.mtx_cols.gz
+    filename: E-HCAD-35.aggregated_filtered_counts.mtx_cols.gz
+    size_bytes: 355620
+    sha256: 726e6aa2d7ea489e112f46f4985aa068aabed9943b812a03be23e3d14a293d12
+  - role: cell_metadata
+    url: https://ftp.ebi.ac.uk/pub/databases/microarray/data/atlas/sc_experiments/E-HCAD-35/E-HCAD-35.cell_metadata.tsv
+    filename: E-HCAD-35.cell_metadata.tsv
+    size_bytes: 276845990
+    sha256: 73532130cc3ea6751e3bbf2d85e069bbc88a800f316a81a3df2003ad9304c66a
+native_gene_id: ensembl_id
+label_col: inferred_cell_type_-_authors_labels
+donor_col: individual
+# One library per individual, so the individual is also the batch.
+batch_col: individual
+count_group_col: individual
+extra_obs:
+  disease: disease
+  sampling_site: sampling_site
+  sex: sex
+  age: age
+notes:
+  - "This is the Expression Atlas requantification (Alevin, Ensembl 107), not the original authors' count matrix. Alevin splits multi-mapping reads between genes, so counts are fractional estimates; they are rounded under the count policy. Values at or below one half round to zero; the share is in the count policy table."
+  - "Cell-type labels are the original authors' labels as curated by the Expression Atlas, used unchanged, including the labels that end in a question mark. Cells that pass the atlas filter but have no author label are dropped; the number is in the build table."
+  - "`donor` and `batch` are both the individual: each individual contributed one library. `disease` separates multiple sclerosis from control donors and is the out-of-distribution axis candidate for Stage 2."
+  - "The scGPT paper used a preprocessed copy of this dataset with its own train and test split. That copy is normalized, so it is not used here; cell and gene sets may differ from it."

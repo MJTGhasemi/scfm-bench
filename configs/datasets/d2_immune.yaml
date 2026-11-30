@@ -1,0 +1,36 @@
+# D2: human immune cells from bone marrow and PBMC (scIB integration task).
+# Source verified 2026-11-29, see docs/DECISIONS.md.
+name: d2-immune
+title: Human immune cells from bone marrow and peripheral blood, five studies (scIB "Immune human" integration task).
+loader: scib_h5ad
+source_page: https://doi.org/10.6084/m9.figshare.12420968.v8
+licence: CC BY 4.0
+licence_url: https://creativecommons.org/licenses/by/4.0/
+citations:
+  - "Luecken et al., Benchmarking atlas-level data integration in single-cell genomics, Nature Methods 19, 41-50 (2022). https://doi.org/10.1038/s41592-021-01336-8"
+  - "The source studies are listed in https://github.com/theislab/scib-reproducibility/tree/main/notebooks/data_preprocessing/immune_cells"
+sources:
+  - role: h5ad
+    url: https://ndownloader.figshare.com/files/25717328
+    filename: Immune_ALL_human.h5ad
+    size_bytes: 2064748344
+    sha256: 96709b5fa677d5eafc734793a7873a2c763453ba8abddad24c0fba39e0d7f2c8
+    md5: 482a6a3117432d41a46effd8376b8ee0
+native_gene_id: gene_symbol
+label_col: final_annotation
+# The file has no donor column; the source `batch` (one sample) is the donor proxy.
+donor_col: batch
+batch_col: study
+count_group_col: batch
+extra_obs:
+  tissue: tissue
+  chemistry: chemistry
+drop_count_groups:
+  Villani: "TPM from RSEM (Smart-seq2, Villani et al., GSE94820), normalized units"
+notes:
+  - "The dataset mixes two tissues across studies: bone marrow from one study and peripheral blood mononuclear cells (PBMC) from the others. Tissue and study are confounded, and some cell types occur in only one tissue. See the `tissue` and `Batch` tables."
+  - "Only the genes shared by all source studies are present (see the gene count above), far fewer than a full transcriptome. Foundation models see a reduced gene set on this dataset."
+  - "`donor` is the source `batch` column (one sample), used as a donor proxy because the file has no donor column. `batch` is the study."
+  - "The Villani batch (Smart-seq2) is published as TPM and is dropped."
+  - "Cell-type labels are the scIB authors' harmonized `final_annotation`, used unchanged."
+  - "The source file's gene symbols date from 2019; symbols that have since been renamed do not match the Ensembl annotation and have no Ensembl ID."

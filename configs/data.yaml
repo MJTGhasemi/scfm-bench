@@ -1,0 +1,20 @@
+# The data build (`make data`). Rules come from docs/PLAN.md section 3 and the count
+# policy in docs/DECISIONS.md. `datasets` are paths relative to this file.
+data_dir: data
+# One annotation maps symbols to Ensembl IDs for every dataset. Release 107 is the
+# reference the D3 source was quantified against.
+gene_annotation:
+  role: gtf
+  url: https://ftp.ensembl.org/pub/release-107/gtf/homo_sapiens/Homo_sapiens.GRCh38.107.gtf.gz
+  filename: Homo_sapiens.GRCh38.107.gtf.gz
+  size_bytes: 52555212
+  sha256: 9994f3bc8792c63803e3d91a1a8d2e613503fc59e278bcb156e55d0a7c3fb7b1
+gene_annotation_label: Ensembl release 107 (GRCh38) gene annotation
+min_cells_per_type: 50
+max_cells: 100000
+subsample_seed: 0
+normalized_total_cv_max: 0.01
+datasets:
+  - datasets/d1_pancreas.yaml
+  - datasets/d2_immune.yaml
+  - datasets/d3_ms.yaml

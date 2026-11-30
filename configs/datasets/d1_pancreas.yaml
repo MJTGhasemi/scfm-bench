@@ -1,0 +1,43 @@
+# D1: human pancreas across sequencing technologies (scIB integration task).
+# Source verified 2026-11-29, see docs/DECISIONS.md.
+name: d1-pancreas
+title: Human pancreas, six studies across sequencing technologies (scIB integration task).
+loader: scib_h5ad
+source_page: https://doi.org/10.6084/m9.figshare.12420968.v8
+licence: CC BY 4.0
+licence_url: https://creativecommons.org/licenses/by/4.0/
+citations:
+  - "Luecken et al., Benchmarking atlas-level data integration in single-cell genomics, Nature Methods 19, 41-50 (2022). https://doi.org/10.1038/s41592-021-01336-8"
+  - "The six source studies are listed in https://github.com/theislab/scib-reproducibility/tree/main/notebooks/data_preprocessing/pancreas"
+sources:
+  - role: h5ad
+    url: https://ndownloader.figshare.com/files/24539828
+    filename: human_pancreas_norm_complexBatch.h5ad
+    size_bytes: 315955785
+    sha256: 97e6dfd65553e4d10aa3ef5d904362970a75c677c31d70fabc9234191a09db8c
+    md5: 5aa155652b998c90395a0c9bd731b4b3
+native_gene_id: gene_symbol
+label_col: celltype
+# The file has no donor column. `tech` is the finest grouping available: one value per
+# study, except inDrop, where each of the four donors has its own value.
+donor_col: tech
+batch_col: tech
+count_group_col: tech
+batch_map:
+  celseq: celseq
+  celseq2: celseq2
+  fluidigmc1: fluidigmc1
+  smartseq2: smartseq2
+  inDrop1: indrop
+  inDrop2: indrop
+  inDrop3: indrop
+  inDrop4: indrop
+drop_count_groups:
+  smarter: "RPKM values (Xin et al., GSE81608), normalized units"
+notes:
+  - "`batch` is the sequencing technology (the out-of-distribution axis). `donor` is the source `tech` value: a real donor only for inDrop; for the other technologies it is the whole study, because the source file has no donor column."
+  - "CEL-seq and CEL-seq2 values are transcript-number estimates (UMI counts corrected for barcode collisions by the original authors), not integers. They are rounded under the count policy; see the count policy table for how far they were from integers."
+  - "Fluidigm C1 values are a mix of integers and fractional values, with per-cell totals that vary, so they are treated as count estimates and rounded, not as normalized data. Some small values round to zero; the share is in the count policy table. This was decided by inspecting the file, not from the source documentation, which does not say how these values were produced."
+  - "SMARTer (Xin et al.) is published in RPKM and is dropped."
+  - "Cell-type labels are the scIB authors' harmonized labels, used unchanged."
+  - "The source file's gene symbols date from 2019; symbols that have since been renamed do not match the Ensembl annotation and have no Ensembl ID."

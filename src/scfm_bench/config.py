@@ -19,11 +19,13 @@ class ConfigError(ValueError):
     """Raised when a config file is missing, unreadable or invalid."""
 
 
-class _Strict(BaseModel):
+class Strict(BaseModel):
+    """Base for config models: unknown keys are errors and instances are immutable."""
+
     model_config = ConfigDict(extra="forbid", frozen=True)
 
 
-class SyntheticDatasetConfig(_Strict):
+class SyntheticDatasetConfig(Strict):
     """Parameters of the synthetic fixture (see `data/synthetic.py`)."""
 
     name: str = Field(min_length=1, pattern=r"^[A-Za-z0-9-]+$")
@@ -35,7 +37,7 @@ class SyntheticDatasetConfig(_Strict):
     seed: int
 
 
-class ModelConfig(_Strict):
+class ModelConfig(Strict):
     """Which model to build (`kind` is a key of the model registry) and its parameters."""
 
     name: str = Field(min_length=1, pattern=r"^[A-Za-z0-9-]+$")
@@ -43,7 +45,7 @@ class ModelConfig(_Strict):
     params: dict[str, Any] = Field(default_factory=dict)
 
 
-class RunConfig(_Strict):
+class RunConfig(Strict):
     """One cell of the experiment grid, minus the seed."""
 
     dataset: SyntheticDatasetConfig
@@ -58,7 +60,12 @@ class RunConfig(_Strict):
         return hashlib.sha256(canonical.encode()).hexdigest()
 
 
-def _read_yaml_mapping(path: Path) -> dict[str, Any]:
+def read_yaml_mapping(path: Path) -> dict[str, Any]:
+    """Read a YAML file that must hold a mapping.
+
+    Raises:
+        ConfigError: if the file is missing, is not valid YAML, or is not a mapping.
+    """
     if not path.is_file():
         raise ConfigError(f"config file not found: {path}")
     try:
@@ -78,12 +85,12 @@ def load_run_config(path: Path) -> RunConfig:
     Raises:
         ConfigError: if a file is missing, is not a YAML mapping, or fails validation.
     """
-    raw = _read_yaml_mapping(path)
+    raw = read_yaml_mapping(path)
     for key in ("dataset", "model"):
         ref = raw.get(key)
         if not isinstance(ref, str):
             raise ConfigError(f"{path}: {key!r} must be a path to a YAML file, found {ref!r}")
-        raw[key] = _read_yaml_mapping(path.parent / ref)
+        raw[key] = read_yaml_mapping(path.parent / ref)
     try:
         return RunConfig.model_validate(raw)
     except ValidationError as exc:

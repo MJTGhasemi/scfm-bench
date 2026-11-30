@@ -49,6 +49,13 @@ plan, and follow-ups.
   describe until Stages 2 to 4. `configs/smoke.yaml` is the only run config.
 - `uv` was not installed on the Mac; it was installed with Homebrew (0.13.10).
 
+### Repository
+
+- The GitHub repository `MJTGhasemi/scfm-bench` was created as a **private** repo
+  (https://github.com/MJTGhasemi/scfm-bench, created 2026-11-30T03:47:06Z per
+  `gh repo view`). `origin/main` holds the Stage 0 commit `7374a0b`. It stays private
+  until MJ decides otherwise; publishing is a stop-and-ask action.
+
 ### Follow-ups
 
 - Stage 1: extend `config.py` with a dataset kind for real h5ad data and `runner.load_dataset`
@@ -59,3 +66,163 @@ plan, and follow-ups.
 - Stage 5 and 6: not verified whether scGPT and Geneformer support Python 3.11 or this
   package's dependency versions. Check before building their environments.
 - Stage 5: add GPU fields (device, peak memory, GPU-hours, cost) to `run.json`.
+
+## 2026-11-29: Stage 1 (data)
+
+### Verified facts (checked 2026-11-29, before any download)
+
+- **D1 and D2 source.** figshare record `10.6084/m9.figshare.12420968.v8`, "Benchmarking
+  atlas-level data integration in single-cell genomics - integration task datasets",
+  licence CC BY 4.0 (figshare API, `https://api.figshare.com/v2/articles/12420968`).
+  - D1: `human_pancreas_norm_complexBatch.h5ad`,
+    `https://ndownloader.figshare.com/files/24539828`, 315,955,785 bytes,
+    MD5 `5aa155652b998c90395a0c9bd731b4b3`.
+  - D2: `Immune_ALL_human.h5ad`, `https://ndownloader.figshare.com/files/25717328`,
+    2,064,748,344 bytes, MD5 `482a6a3117432d41a46effd8376b8ee0`.
+  - The downloaded files match these sizes and MD5 values.
+- **D1 counts are not all raw.** The scIB pancreas README
+  (`theislab/scib-reproducibility`, `notebooks/data_preprocessing/pancreas/README.md`)
+  says only SMART-Seq2 and inDrop hold integer counts, CEL-seq and CEL-seq2 were
+  "adjusted by the authors to represent count-like data", and SMARTer (Xin et al.) is
+  RPKM. It does not say what Fluidigm C1 holds. The file has `obs` columns `tech`,
+  `celltype`, `size_factors` and a `counts` layer; there is no donor column.
+- **D1 gene count.** The same README says 18,771 genes; the file has 19,093.
+- **D2.** `Merging_all_human.ipynb` in the same repository shows a `counts` layer and `obs`
+  columns `batch`, `study`, `chemistry`, `tissue`, `final_annotation`. The Villani batch is
+  Smart-seq2 TPM from RSEM (`Villani_PBMCs_1.ipynb`: "gene expression levels in TPM").
+- **D3, scGPT copy rejected.** The official scGPT annotation tutorial
+  (`bowang-lab/scGPT`, `tutorials/Tutorial_Annotation.ipynb`) links
+  `https://drive.google.com/drive/folders/1Qd42YNabzyr2pWt9xoY4cVMTAxsNBt4v`
+  (`c_data.h5ad`, `filtered_ms_adata.h5ad`) and sets `data_is_raw = False`, so that copy is
+  already normalized. It fails the raw-count requirement of plan section 3. Its files were
+  not downloaded.
+- **D3 is not on CELLxGENE.** A search of all 408 public collections
+  (`https://api.cellxgene.cziscience.com/curation/v1/collections`) by DOI
+  `10.1038/s41586-019-1404-z` and by keyword found no Schirmer et al. collection. The only
+  multiple sclerosis brain collection is Jäkel et al. 2019 (`10.1038/s41586-019-0903-2`),
+  a different study.
+- **D3 source used.** EBI Single Cell Expression Atlas experiment E-HCAD-35,
+  `https://ftp.ebi.ac.uk/pub/databases/microarray/data/atlas/sc_experiments/E-HCAD-35/`.
+  Its `idf.txt` names Schirmer et al. and DOI `10.1038/s41586-019-1404-z`; `sdrf.txt`
+  lists 21 individuals (12 multiple sclerosis, 9 normal), 10x v2; `software.tsv` says
+  quantification by Alevin 1.5.1 against Ensembl 107. The column name the scGPT tutorial
+  reads (`Factor Value[inferred cell type - authors labels]`) is this atlas's naming, so
+  the scGPT copy derives from the same experiment.
+- **EBI licence (checked before downloading).** There is no licence page specific to the
+  Single Cell Expression Atlas (`https://www.ebi.ac.uk/gxa/sc/licence` and
+  `.../licence.html` return 404). The Expression Atlas licence page
+  (`https://www.ebi.ac.uk/gxa/licence.html`) says: "We are applying the Creative Commons
+  Attribution 4.0 International License for all copyrightable material on our website."
+  The EMBL-EBI Terms of Use (`https://www.ebi.ac.uk/about/terms-of-use/`) apply to the
+  data. Use here: download, derive a processed file kept out of git, cite the paper and
+  the atlas. The processed data is not redistributed.
+- **Gene annotation.** Ensembl release 107 GTF,
+  `https://ftp.ensembl.org/pub/release-107/gtf/homo_sapiens/Homo_sapiens.GRCh38.107.gtf.gz`,
+  52,555,212 bytes. Release 107 is the reference E-HCAD-35 was quantified against.
+- **Citations.** Luecken et al., Nature Methods 19, 41-50 (2022),
+  `10.1038/s41592-021-01336-8`, and Schirmer et al., Nature 573, 75-82 (2019),
+  `10.1038/s41586-019-1404-z`, both confirmed against the Crossref API.
+
+### Decisions by MJ (2026-11-29)
+
+- **Count policy, for every dataset.**
+  - Batches in normalized units (TPM, RPKM) are dropped. Never accepted.
+  - Fractional values that are estimates of counts (UMI collision correction, Alevin
+    multi-mapping) may be rounded to the nearest integer.
+  - For every rounded batch, the share of non-integer entries and the largest deviation
+    from an integer are computed and reported in the data card, with a README limitation.
+  - A batch that looks normalized once opened (for example values that sum to a constant
+    per cell) is dropped and reported to MJ.
+- **D1.** Drop SMARTer. Keep CEL-seq and CEL-seq2 with rounding. Decide Fluidigm C1 by
+  opening the file. Stop and ask only if fewer than 3 technologies survive.
+- **D2.** Drop Villani. Use `batch` as the donor proxy. The data card records that the
+  dataset mixes bone marrow and PBMC across studies and how few genes it has.
+- **D3.** Use E-HCAD-35 filtered counts plus cell metadata. This is an approved deviation
+  from the plan's rule that a failed source is replaced by a CELLxGENE Census dataset.
+  The scGPT Google Drive files are not downloaded in Stage 1.
+
+### Choices made while building
+
+- **Fluidigm C1 (D1) is kept and rounded.** Opened, it holds a mix of exact integers and
+  fractional values, and its per-cell totals vary widely, so it is not TPM, CPM or RPKM
+  scaled to a constant. That pattern fits estimated counts. The source documentation does
+  not say how the values were produced, so this rests on the file alone. The figures are
+  in `docs/data_card_d1-pancreas.md`. Five technologies survive in D1.
+- **Rounding is to the nearest integer with ties to even** (`numpy.rint`), so one half
+  becomes zero and one and a half becomes two. Each count group's share of non-zero
+  entries that round to zero is reported next to the two figures MJ asked for.
+- **How "looks normalized" is detected, and its limits.** A count group with fractional
+  values whose per-cell totals have a coefficient of variation below
+  `normalized_total_cv_max` (`configs/data.yaml`) is dropped and marked
+  `dropped_normalized`; a real-data test fails if that ever happens, so it cannot pass
+  silently. This only catches data scaled to a constant total over the genes present. It
+  would have caught neither of the two normalized groups here: RPKM totals vary (SMARTer),
+  and the Villani TPM values no longer sum to a constant because the file keeps only the
+  genes shared across studies. Both were identified from the source documentation and are
+  listed in the dataset configs under `drop_count_groups`. No group was auto-detected as
+  normalized in any dataset. The per-group figures in the data cards (smallest non-zero
+  value, share rounded to zero) are what a reader should check for a new source.
+- **A fourth figure per count group: the change in total count caused by rounding.** It
+  shows whether rounding biases a group's library sizes, which the share of non-integer
+  entries alone does not.
+- **Cells left with no counts after rounding are dropped**, and counted in the data card.
+- **Schema mapping per dataset** (`configs/datasets/*.yaml`):
+  - D1: `batch` is the technology, with the four inDrop donors merged into `indrop`;
+    `donor` is the source `tech` value (a real donor only for inDrop).
+  - D2: `donor` is the source `batch` (sample); `batch` is the source `study`.
+  - D3: `donor` and `batch` are both the individual (one library each); `disease`,
+    `sampling_site`, `sex` and `age` are carried as extra columns.
+- **D3 cells without an author label are dropped.** The atlas's filtered matrix holds more
+  cells than the authors annotated.
+- **Labels are used as published**, per dataset. Nothing is harmonized across datasets
+  because each dataset is scored on its own. D3 labels ending in "?" are kept.
+- **Gene identifiers.** One annotation (Ensembl 107 GTF) for all datasets, exact match
+  only. `var_names` are the source's own identifiers (symbols for D1 and D2, Ensembl IDs
+  for D3). A gene with no match gets an empty string in the other column. A symbol that
+  names several Ensembl genes gets the smallest ID. Coverage is reported over genes and
+  over raw counts in each data card.
+- **Hashes.** figshare publishes MD5 values, checked on download. EBI and Ensembl publish
+  no hash next to these files, so their SHA-256 values were pinned in the configs from the
+  first download (trust on first use). If EBI rebuilds the experiment, the download fails
+  with a hash mismatch instead of silently changing the dataset.
+- **Data cards are generated** from `data/manifest.json` by `data/cards.py`, so their
+  numbers are not typed by hand. The free-text notes come from the dataset configs.
+- **Subsampling** (plan: at most 100,000 cells, stratified by cell type and donor) is
+  implemented and tested. Whether it removed anything is in each data card.
+- **`make data`** runs the build, then the real-data checks (`pytest -m realdata`). Those
+  checks are excluded from the default test run and from CI, which never downloads data.
+- **Processed files are identified by a content hash** (counts, barcodes, genes, labels),
+  not a file hash, because HDF5 bytes are not guaranteed to be reproducible.
+
+### Deviations from the plan
+
+- D3 comes from the EBI Single Cell Expression Atlas, not CELLxGENE Census (approved, see
+  above). It is the atlas's Alevin requantification, not the authors' count matrix.
+- D1 and D3 contain rounded count estimates, and D1 loses SMARTer. Both follow the count
+  policy above.
+- The Stage 0 follow-up "extend `config.py` and `runner.load_dataset` for real h5ad data"
+  is not done here. The runner needs a split to run, and real splits are Stage 2, so the
+  loader would have been untestable. It moves to Stage 2. The data build has its own
+  config (`configs/data.yaml`, `data/spec.py`).
+
+### Follow-ups
+
+- Stage 2: wire real datasets into `config.py` and `runner.load_dataset` (moved from
+  Stage 1).
+- Stage 2: for D2, the OOD test set should hold out a whole study, not random donors.
+- Stage 2: for D1, `donor` is a study for every technology except inDrop, so donor-level
+  validation groups only exist inside inDrop.
+- Stage 5: consider downloading the scGPT Google Drive copy of the MS dataset for the
+  reproduction check (its train and test split, and its cell and gene sets).
+- Stage 5: D3 gene symbols are not unique (several Ensembl IDs share a symbol) and many
+  of its genes have no symbol in Ensembl 107, though they carry little of the count
+  mass (see the data card). scGPT needs one row per symbol, so its adapter must decide how
+  to merge or drop duplicates.
+- Stage 2: after dropping Villani, D2 has four studies, two of them with a single sample.
+  Holding out a whole study leaves few training studies; choose the held-out study with
+  the class balance table in hand.
+- Stage 5 and 6: report gene coverage against each model's vocabulary (scGPT symbols,
+  Geneformer Ensembl IDs). Stage 1 reports coverage against Ensembl 107 only.
+- If Ensembl ID coverage of D1 or D2 limits Geneformer, map outdated symbols through HGNC
+  previous symbols and aliases. Not done now: exact matching is simpler to audit.
+- Stage 8: the README limitation on rounded counts must stay in the final README.

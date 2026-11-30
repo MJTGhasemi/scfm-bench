@@ -23,9 +23,12 @@ check: lint typecheck test
 smoke:
 	uv run python -m scfm_bench.runner --config configs/smoke.yaml --seed 0
 
-# Pipeline targets from docs/PLAN.md. Each fails until its stage is built.
+# Pipeline targets from docs/PLAN.md. The stubs fail until their stage is built.
+# Download, preprocess and check the three datasets; writes data/manifest.json and
+# docs/data_card_*.md. Skips work that is already done; `make data FORCE=1` rebuilds.
 data:
-	@echo "make data: not implemented until Stage 1 (docs/PLAN.md)" >&2; exit 1
+	uv run python -m scfm_bench.data.build --config configs/data.yaml $(if $(FORCE),--force)
+	uv run pytest -m realdata tests/test_real_data.py
 
 splits:
 	@echo "make splits: not implemented until Stage 2 (docs/PLAN.md)" >&2; exit 1

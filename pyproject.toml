@@ -53,4 +53,7 @@ ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-ra --strict-markers"
+addopts = "-ra --strict-markers -m 'not realdata'"
+markers = [
+    "realdata: checks the downloaded datasets under data/; run by `make data`, not by CI",
+]
