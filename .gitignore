@@ -1,0 +1,18 @@
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+dist/
+.DS_Store
+.env
+
+# Large data stays out of git; the manifest and split files stay in.
+data/*
+!data/manifest.json
+!data/splits/
+
+# Run outputs are rebuilt by code.
+results/

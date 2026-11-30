@@ -1,0 +1,7 @@
+# End-to-end smoke run: dummy model on the synthetic fixture.
+# `dataset` and `model` are paths relative to this file.
+dataset: datasets/synthetic.yaml
+model: models/majority.yaml
+split: ood
+regime: scratch
+k: null

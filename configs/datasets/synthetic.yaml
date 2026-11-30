@@ -1,0 +1,8 @@
+# 500-cell synthetic fixture for tests, CI and `make smoke`. Not real biology.
+name: synthetic
+kind: synthetic
+n_cells: 500
+n_genes: 200
+n_classes: 5
+n_donors: 5
+seed: 0
