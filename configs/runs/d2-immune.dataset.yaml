@@ -1,0 +1,6 @@
+# Run-time view of d2-immune: the processed file from `make data` and the frozen splits from
+# `make splits`. Paths are relative to the repo root.
+name: d2-immune
+kind: h5ad
+path: data/processed/d2-immune.h5ad
+splits_dir: data/splits/d2-immune

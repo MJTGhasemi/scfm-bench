@@ -1,0 +1,53 @@
+{
+  "dataset": "d1-pancreas",
+  "data_sha256": "07940fc4b9c6eaa35b3b41024bace3c2af8f3b28ba41d94f0de37992917a81d7",
+  "spec_sha256": "5ef4773fc385eb7f262379d1b79224b07369fd263c97ba91dbc56af4bb35ec37",
+  "n_cells": 14784,
+  "min_train_cells_per_class": 10,
+  "iid": {
+    "file_sha256": "357068fa96b7e29ce39c3fef54707ffba07501a2119bdf8b29e0b6f1e09882a3",
+    "n_train": 10349,
+    "n_val": 1478,
+    "n_test": 2957,
+    "removed": {}
+  },
+  "ood": {
+    "file_sha256": "042db71d95c8cd008067274938f3d2ab5ef7f9671580ba3b22b83befd4173cae",
+    "n_train": 6597,
+    "n_val": 1909,
+    "n_test": 6278,
+    "removed": {},
+    "test_col": "batch",
+    "test_groups": [
+      "celseq",
+      "celseq2",
+      "fluidigmc1",
+      "smartseq2"
+    ],
+    "val_col": "donor",
+    "val_groups": [
+      "inDrop1"
+    ]
+  },
+  "fewshot": {
+    "file_sha256": "307c4c8b72dc187e7dafbd6cca0a4e0207965fc00102f01ebe39e9ba574d6c63",
+    "ks": [
+      5,
+      10,
+      25,
+      50,
+      100
+    ],
+    "seeds": [
+      0,
+      1,
+      2,
+      3,
+      4
+    ],
+    "short_classes": {
+      "macrophage": 41,
+      "quiescent_stellate": 81
+    }
+  }
+}

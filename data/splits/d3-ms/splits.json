@@ -1,0 +1,69 @@
+{
+  "dataset": "d3-ms",
+  "data_sha256": "fc7684deafccba061de3cf8f50407a5207d75f11fb47c55eebcb5738360a9081",
+  "spec_sha256": "f477dbe859b4c30161334e21e5123ae7ee6eacff92bbcf2a220282b3f21ec938",
+  "n_cells": 48912,
+  "min_train_cells_per_class": 10,
+  "iid": {
+    "file_sha256": "a4729cd92a293d28f7a90f7ee96b69a4b9476b61fd2b04299369d50d83552292",
+    "n_train": 34235,
+    "n_val": 4893,
+    "n_test": 9784,
+    "removed": {}
+  },
+  "ood": {
+    "file_sha256": "486d37143290891ae65f65df324c424392132a2be6a27858ed73c2cc1f8b4606",
+    "n_train": 14851,
+    "n_val": 2541,
+    "n_test": 30209,
+    "removed": {
+      "B cell": {
+        "train": 0,
+        "val": 0,
+        "test": 53
+      },
+      "T cell": {
+        "train": 2,
+        "val": 0,
+        "test": 102
+      },
+      "oligodendrocyte B": {
+        "train": 6,
+        "val": 1,
+        "test": 1147
+      }
+    },
+    "test_col": "disease",
+    "test_groups": [
+      "multiple sclerosis"
+    ],
+    "val_col": "donor",
+    "val_groups": [
+      "C2",
+      "C7"
+    ]
+  },
+  "fewshot": {
+    "file_sha256": "290d90b35d47b061902220b340b39dee7b973e3cb3c55181e4cd9aea16402bee",
+    "ks": [
+      5,
+      10,
+      25,
+      50,
+      100
+    ],
+    "seeds": [
+      0,
+      1,
+      2,
+      3,
+      4
+    ],
+    "short_classes": {
+      "endothelial cell": 73,
+      "oligodendrocyte C": 80,
+      "phagocyte": 21,
+      "stromal cell": 18
+    }
+  }
+}

@@ -1,0 +1,7 @@
+# B0 (majority class) on d2-immune, OOD split, full training data. `--split` and `--k` on the
+# runner command line override this file. `dataset` and `model` are relative to this file.
+dataset: d2-immune.dataset.yaml
+model: ../models/majority.yaml
+split: ood
+regime: scratch
+k: null

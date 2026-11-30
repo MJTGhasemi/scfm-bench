@@ -1,0 +1,6 @@
+# Run-time view of d3-ms: the processed file from `make data` and the frozen splits from
+# `make splits`. Paths are relative to the repo root.
+name: d3-ms
+kind: h5ad
+path: data/processed/d3-ms.h5ad
+splits_dir: data/splits/d3-ms

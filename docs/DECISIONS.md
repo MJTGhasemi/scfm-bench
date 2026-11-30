@@ -226,3 +226,140 @@ plan, and follow-ups.
 - If Ensembl ID coverage of D1 or D2 limits Geneformer, map outdated symbols through HGNC
   previous symbols and aliases. Not done now: exact matching is simpler to audit.
 - Stage 8: the README limitation on rounded counts must stay in the final README.
+
+## 2026-11-30: Stage 2 (splits)
+
+Every cell count for the splits is in `docs/splits.md`, which `make splits` generates.
+This entry records the rules and the reasons, not the numbers.
+
+### Verified facts (checked 2026-11-29)
+
+- **How scGPT splits the MS dataset, tutorial.** The official annotation tutorial
+  (`https://raw.githubusercontent.com/bowang-lab/scGPT/main/tutorials/Tutorial_Annotation.ipynb`)
+  reads `c_data.h5ad` as the reference and `filtered_ms_adata.h5ad` as the query, and draws
+  validation as a random 10% of reference cells
+  (`train_test_split(..., test_size=0.1, shuffle=True)`), not as whole donors. It does not
+  say which donors are in which file and prints no cell counts.
+- **How scGPT splits the MS dataset, paper.** bioRxiv v2 Methods, "Multiple Sclerosis"
+  (`https://www.biorxiv.org/content/10.1101/2023.04.30.538439v2.full`): "We split the
+  control samples into the reference set for model fine-tuning and held out the M.S.
+  samples as the query set for evaluation." "We excluded three cell types, B cell, T cell,
+  and oligodendrocyte B, that only existed in the query dataset. The final cell counts are
+  7,844 in the training reference set and 13,468 in the query set." "The data processing
+  protocol involved selecting highly variable genes (HVG) to retain 3,000 genes."
+- **Not verified.** The Nature Methods text could not be opened, so the quotes are from
+  the preprint. The Google Drive files were not downloaded, so it is not confirmed that
+  they hold those cell counts or that `c_data.h5ad` holds only control donors. Neither
+  source says which cells the highly variable genes were selected on.
+- **How D3 here compares.** Same design (train on control donors, test on MS donors) and,
+  after the rule below, the same three cell types excluded. Different contents: this
+  dataset has more than twice as many cells on each side as the paper reports (see
+  `docs/splits.md`), so their copy was filtered in a way neither source describes;
+  validation here is two whole donors, not a random 10% of cells; and in this data T cell
+  and oligodendrocyte B do occur in control donors, in very small numbers, where the paper
+  says they exist only in the query.
+
+### Decisions by MJ (2026-11-30)
+
+- **New rule, a deviation from the plan: a class needs at least 10 training cells in a
+  split to be in that split's label set.** Classes below that are removed from train,
+  validation and test of that split and reported with cell counts. The plan's rule (plan
+  section 4) only removes test cells of classes with no training cell at all. The rule is
+  applied to every dataset and split (`min_train_cells_per_class` in
+  `configs/splits.yaml`). On the frozen splits it removes classes only from the D3 OOD
+  split: T cell and oligodendrocyte B under the new rule, and B cell, which the plan's
+  rule already removed. Nothing is removed from D1, D2 or any IID split.
+- **D1.** Train on inDrop only, validation is the inDrop donor `inDrop1`, test is
+  smartseq2, celseq2, celseq and fluidigmc1.
+- **D2.** Hold out the 10X study as test; train on Oetjen, Sun and Freytag; validation is
+  the sample `Oetjen_A`. Holding out Sun was compared and not chosen; its table stays in
+  `docs/splits.md` as an alternative.
+- **D3.** Train on control donors, test on MS donors, validation is donors C2 and C7. The
+  mixed split (about a quarter of donors held out within each disease group) was compared
+  and not chosen; its table stays in `docs/splits.md`. **Rare classes have very few
+  validation cells** in this split (the validation column of `docs/splits.md` shows them),
+  so model selection on validation is noisy for those classes.
+- **Author labels are unchanged**, including the D3 labels that end in "?".
+- **Few-shot subsets.** If a class has fewer than k training cells, all of them are used.
+  The affected classes are listed per k in `docs/splits.md` and stored in each
+  `splits.json` (`short_classes`).
+- **Stage 4 rule: few-shot runs use no validation labels.** Hyperparameters come from the
+  full-data run of the same model, dataset and split, and training length is fixed.
+  Otherwise selection on the full validation group would use far more labels than the
+  k-shot budget.
+- **Stage 3 scoring rules.**
+  - Macro-F1 is averaged over the classes with test support. A prediction of a class
+    that is absent from test still counts as an error on the true class.
+  - D1: the headline metric is the pooled test set. Per-technology scores are secondary
+    and restricted to classes with at least 20 test cells in that technology.
+
+### Choices made while building
+
+- **Why these validation groups** (chosen from training-side labels only, before the
+  splits were frozen; the candidate tables are in `docs/splits.md`). D1: `inDrop1` is the
+  only inDrop donor with every class in more than a handful of cells. D2: only the Oetjen
+  samples contain every class, because the bone-marrow types occur in no other study. D3:
+  C2 and C7 avoid the control donors that hold most of the rare training cells.
+- **Split files.** Per dataset under `data/splits/<dataset>/`: `ood.csv` and `iid.csv`
+  (`barcode,side`), `fewshot.csv` (`seed,cell_type,rank,barcode`) and `splits.json`
+  (file hashes, the data hash the splits were built on, the config hash, held-out groups,
+  removed classes, few-shot short classes). Plain CSV, not parquet, so the bytes and the
+  hashes are reproducible.
+- **Splits are frozen.** `make splits` writes a dataset's directory once. A build that
+  would change an existing file fails; replacing a split means deleting the directory
+  deliberately, after approval. The runner refuses a split file whose hash differs from
+  `splits.json`, and data whose hash differs from the hash the splits were built on.
+- **Nested few-shot subsets by construction.** For each seed and class, training cells get
+  a random rank; the k-shot subset is the cells with rank below k. One file holds every k.
+  The few-shot seed is the run seed.
+- **IID split.** Random 70/10/20 stratified by cell type, over every cell of the dataset
+  (for D1 that includes every technology).
+- **Draws do not depend on row order.** Barcodes and groups are sorted before any random
+  draw, with a generator seeded per class.
+- **The label-set rule is applied to validation as well as test**, so a model is never
+  selected on a class it could not learn.
+- **Runner.** A run config's dataset is now either the synthetic fixture or a processed
+  file plus its split directory (`configs/runs/*.dataset.yaml`). `--split` and `--k` on
+  the command line override the run config and change the config hash. The runner checks
+  that validation and test labels are a subset of training labels. `k` on the synthetic
+  dataset, which was silently ignored before, is now an error.
+- **Leakage tests.** The rules of plan section 4 are functions in `splits/checks.py`. Unit
+  tests confirm each one fails on a deliberately broken split; `tests/test_real_splits.py`
+  runs them on the frozen files (`make splits`, not CI, because CI has no real data). The
+  rule that preprocessing is fitted on training cells only is a property of the model
+  interface (Stage 0) and is tested with each model from Stage 4 on.
+- **`docs/splits.md` is generated** by the same code that wrote the proposal MJ approved,
+  and a test checks that it matches the frozen files.
+
+### Deviations from the plan
+
+- The minimum of 10 training cells per class (above).
+- D2 holds out a whole study, not 20 to 25% of donors: the dataset has no donor column,
+  and study is the stronger shift (Stage 1 follow-up).
+- D3 uses the scGPT paper's design but cannot reproduce its split: the cells differ (above).
+
+### Done from earlier follow-ups
+
+- Real datasets are wired into `config.py` and `runner.load_dataset`.
+- The rule "test labels are a subset of train labels" is enforced by the split build and
+  by the runner.
+- D2 holds out a whole study, chosen with the class table in hand.
+
+### Follow-ups
+
+- Stage 3: implement the two scoring rules above. The scorer needs the technology of each
+  D1 test cell, which is not in `predictions.parquet`; join it from the dataset by barcode.
+- Stage 3: the majority-baseline runs made in Stage 2 as the end-to-end check were written
+  before the Stage 2 commit, so their `run.json` records a dirty working tree. Rerun them
+  from a clean tree before they are scored (deleting results needs MJ's approval).
+- Stage 4: few-shot runs use no validation labels (rule above); the runner currently
+  passes the full validation group to every model.
+- Stage 4: the robustness gap (IID minus OOD macro-F1) compares different label sets on
+  D3, where the OOD split has three classes fewer than the IID split, and different class
+  support on D2. Decide how to report it (for example, IID score restricted to the OOD
+  label set).
+- Stage 5: the scGPT reproduction check on D3 will not be like for like (different cells,
+  validation and gene selection). Consider the scGPT Drive copy for that check only.
+- Stage 7: sensitivity analysis that excludes the D3 labels ending in "?".
+- Stage 7: sensitivity analysis with the classes removed by the 10-training-cell rule
+  kept (D3 T cell and oligodendrocyte B).

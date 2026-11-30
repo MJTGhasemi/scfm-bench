@@ -1,4 +1,4 @@
-.PHONY: setup test lint format typecheck check smoke data splits baselines fm score report
+.PHONY: setup test lint format typecheck check smoke data splits splits-proposal majority baselines fm score report
 
 setup:
 	uv sync --locked
@@ -30,8 +30,22 @@ data:
 	uv run python -m scfm_bench.data.build --config configs/data.yaml $(if $(FORCE),--force)
 	uv run pytest -m realdata tests/test_real_data.py
 
+# Freeze the iid, ood and few-shot split files under data/splits/ and write docs/splits.md,
+# then run the leakage checks on the frozen files. Frozen files are never overwritten: a
+# build that would change them fails. `make splits-proposal OUT=<file>` writes only the
+# report, for review before anything is frozen.
 splits:
-	@echo "make splits: not implemented until Stage 2 (docs/PLAN.md)" >&2; exit 1
+	uv run python -m scfm_bench.splits.build --config configs/splits.yaml --freeze
+	uv run pytest -m realdata tests/test_real_splits.py
+
+splits-proposal:
+	uv run python -m scfm_bench.splits.build --config configs/splits.yaml --propose $(OUT)
+
+# B0 (majority class) on the three real datasets, OOD split: the end-to-end check.
+majority:
+	for d in d1-pancreas d2-immune d3-ms; do \
+		uv run python -m scfm_bench.runner --config configs/runs/majority_$$d.yaml --seed 0 || exit 1; \
+	done
 
 score:
 	@echo "make score: not implemented until Stage 3 (docs/PLAN.md)" >&2; exit 1

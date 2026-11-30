@@ -5,7 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 from pathlib import Path
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
@@ -37,6 +37,21 @@ class SyntheticDatasetConfig(Strict):
     seed: int
 
 
+class H5adDatasetConfig(Strict):
+    """A processed dataset (`make data`) with frozen split files (`make splits`).
+
+    Paths are relative to the working directory, which is the repo root for every command.
+    """
+
+    name: str = Field(min_length=1, pattern=r"^[A-Za-z0-9-]+$")
+    kind: Literal["h5ad"]
+    path: Path
+    splits_dir: Path
+
+
+DatasetConfig = Annotated[SyntheticDatasetConfig | H5adDatasetConfig, Field(discriminator="kind")]
+
+
 class ModelConfig(Strict):
     """Which model to build (`kind` is a key of the model registry) and its parameters."""
 
@@ -48,7 +63,7 @@ class ModelConfig(Strict):
 class RunConfig(Strict):
     """One cell of the experiment grid, minus the seed."""
 
-    dataset: SyntheticDatasetConfig
+    dataset: DatasetConfig
     model: ModelConfig
     split: SplitName
     regime: Regime

@@ -1,0 +1,43 @@
+# The split build (`make splits`). Rules come from docs/PLAN.md section 4; the choice of
+# held-out groups is recorded in docs/DECISIONS.md. Paths are relative to the repo root.
+# `alternatives` are shown in docs/splits.md for comparison and are never written to disk.
+processed_dir: data/processed
+manifest_path: data/manifest.json
+splits_dir: data/splits
+docs_path: docs/splits.md
+iid:
+  val_fraction: 0.1
+  test_fraction: 0.2
+  seed: 0
+fewshot:
+  ks: [5, 10, 25, 50, 100]
+  seeds: [0, 1, 2, 3, 4]
+min_train_cells_per_class: 10
+small_test_class: 20
+datasets:
+  - name: d1-pancreas
+    ood:
+      description: Train on inDrop only; test on the four other technologies, scored per technology and pooled. One inDrop donor is validation.
+      test: {col: batch, groups: [smartseq2, celseq2, celseq, fluidigmc1]}
+      val: {col: donor, groups: [inDrop1]}
+      report_test_by: batch
+  - name: d2-immune
+    ood:
+      description: Hold out the 10X study as test; train on Oetjen, Sun and Freytag. One sample is validation.
+      test: {col: batch, groups: [10X]}
+      val: {col: donor, groups: [Oetjen_A]}
+    alternatives:
+      hold-out-sun:
+        description: Hold out the Sun study as test; train on Oetjen, 10X and Freytag. One sample is validation.
+        test: {col: batch, groups: [Sun]}
+        val: {col: donor, groups: [Oetjen_A]}
+  - name: d3-ms
+    ood:
+      description: Train on control donors, two of them as validation; test on the multiple sclerosis donors.
+      test: {col: disease, groups: [multiple sclerosis]}
+      val: {col: donor, groups: [C2, C7]}
+    alternatives:
+      mixed-donors:
+        description: Hold out about 25% of donors as test, drawn within each disease group; validation donors are drawn the same way from the rest.
+        test: {col: donor, draw: {fraction: 0.25, stratify_col: disease, seed: 0}}
+        val: {col: donor, draw: {fraction: 0.125, stratify_col: disease, seed: 0}}

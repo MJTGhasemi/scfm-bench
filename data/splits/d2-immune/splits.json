@@ -1,0 +1,49 @@
+{
+  "dataset": "d2-immune",
+  "data_sha256": "a48c871192f1491210836d2e1bffcfb504f1fa4c7a72f1a3674d5f8275fb6a5b",
+  "spec_sha256": "08cd4b99adfb0d71e7948a437961139a139f3a55ac51b58a1030eaf6c3ae28a4",
+  "n_cells": 32484,
+  "min_train_cells_per_class": 10,
+  "iid": {
+    "file_sha256": "efd26585ea75e3d4aecb12bc252ee8ea7b9ffac8cba7d478c2df8e919083c67c",
+    "n_train": 22736,
+    "n_val": 3249,
+    "n_test": 6499,
+    "removed": {}
+  },
+  "ood": {
+    "file_sha256": "2fb616a499336d49a732e5f5f3752ae473e7cfc978f96bdba63909857c8888fe",
+    "n_train": 19171,
+    "n_val": 2586,
+    "n_test": 10727,
+    "removed": {},
+    "test_col": "batch",
+    "test_groups": [
+      "10X"
+    ],
+    "val_col": "donor",
+    "val_groups": [
+      "Oetjen_A"
+    ]
+  },
+  "fewshot": {
+    "file_sha256": "0187fe309f3f83407c3baed2c1036165cd246a9f3143c71a5322212e0c61c1e9",
+    "ks": [
+      5,
+      10,
+      25,
+      50,
+      100
+    ],
+    "seeds": [
+      0,
+      1,
+      2,
+      3,
+      4
+    ],
+    "short_classes": {
+      "Plasma cells": 78
+    }
+  }
+}

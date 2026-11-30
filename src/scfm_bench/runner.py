@@ -15,13 +15,21 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import get_args
 
+import anndata as ad
 import numpy as np
 import pandas as pd
 from anndata import AnnData
 from pydantic import ValidationError
 
-from scfm_bench.config import RunConfig, load_run_config
+from scfm_bench.config import (
+    H5adDatasetConfig,
+    RunConfig,
+    SplitName,
+    SyntheticDatasetConfig,
+    load_run_config,
+)
 from scfm_bench.data.schema import LABEL_COL, validate_adata
 from scfm_bench.data.synthetic import make_synthetic_adata, make_synthetic_ood_split
 from scfm_bench.models.base import CellTypeModel, FloatArray
@@ -35,6 +43,8 @@ from scfm_bench.provenance import (
     hardware,
     package_versions,
 )
+from scfm_bench.splits.checks import check_barcodes_known, check_labels_in_train
+from scfm_bench.splits.files import read_fewshot_train, read_meta, read_split
 from scfm_bench.splits.split import Split
 
 logger = logging.getLogger(__name__)
@@ -74,18 +84,70 @@ def is_complete(run_dir: Path) -> bool:
     return record.status == STATUS_COMPLETE
 
 
-def load_dataset(config: RunConfig) -> tuple[AnnData, Split]:
-    """Build the dataset and the requested split.
+@dataclass(frozen=True)
+class LoadedData:
+    adata: AnnData
+    split: Split
+    data_sha256: str
 
-    Raises:
-        ValueError: for a split the dataset kind does not provide.
-    """
-    adata = make_synthetic_adata(config.dataset)
+
+def _load_synthetic(config: RunConfig, dataset: SyntheticDatasetConfig) -> tuple[AnnData, Split]:
     if config.split != "ood":
         raise ValueError(
             f"the synthetic dataset provides only the 'ood' split, found {config.split!r}"
         )
+    if config.k is not None:
+        raise ValueError("the synthetic dataset has no few-shot subsets; expected k to be null")
+    adata = make_synthetic_adata(dataset)
     return adata, make_synthetic_ood_split(adata)
+
+
+def _load_h5ad(config: RunConfig, dataset: H5adDatasetConfig, seed: int) -> tuple[AnnData, Split]:
+    if not dataset.path.is_file():
+        raise ValueError(f"dataset file not found: {dataset.path}; run `make data`")
+    split = read_split(dataset.splits_dir, config.split)
+    if config.k is not None:
+        if config.split != "ood":
+            raise ValueError(
+                f"few-shot subsets are drawn from the 'ood' train side only, "
+                f"found split {config.split!r} with k={config.k}"
+            )
+        train = read_fewshot_train(dataset.splits_dir, config.k, seed)
+        split = Split(
+            name=f"ood-k{config.k}-seed{seed}", train=train, val=split.val, test=split.test
+        )
+    return ad.read_h5ad(dataset.path), split
+
+
+def load_dataset(config: RunConfig, seed: int) -> LoadedData:
+    """Load the dataset and the requested split (the few-shot train subset when `k` is set).
+
+    For real datasets the split files are read from disk and verified: the data must be
+    the data the splits were frozen on, and test and val labels must be a subset of train
+    labels.
+
+    Raises:
+        ValueError: for a split or `k` the dataset does not provide, a missing file, or
+            data whose hash differs from the one recorded with the splits.
+        SplitError: if a split file is missing, was modified, or breaks a leakage rule.
+    """
+    dataset = config.dataset
+    if isinstance(dataset, SyntheticDatasetConfig):
+        adata, split = _load_synthetic(config, dataset)
+        data_sha256 = adata_sha256(adata)
+    else:
+        adata, split = _load_h5ad(config, dataset, seed)
+        validate_adata(adata)
+        data_sha256 = adata_sha256(adata)
+        frozen_on = read_meta(dataset.splits_dir).data_sha256
+        if data_sha256 != frozen_on:
+            raise ValueError(
+                f"{dataset.path} has data hash {data_sha256}, but the splits in "
+                f"{dataset.splits_dir} were frozen on {frozen_on}"
+            )
+    check_barcodes_known(adata.obs, split)
+    check_labels_in_train(adata.obs, split)
+    return LoadedData(adata, split, data_sha256)
 
 
 def strip_labels(adata: AnnData) -> AnnData:
@@ -168,7 +230,8 @@ def run(config: RunConfig, seed: int, results_dir: Path = DEFAULT_RESULTS_DIR) -
 
     started_at = datetime.now(UTC).isoformat(timespec="seconds")
     total_start = time.perf_counter()
-    adata, split = load_dataset(config)
+    loaded = load_dataset(config, seed)
+    adata, split = loaded.adata, loaded.split
     load_data_s = time.perf_counter() - total_start
 
     model = build_model(config.model, seed)
@@ -192,7 +255,7 @@ def run(config: RunConfig, seed: int, results_dir: Path = DEFAULT_RESULTS_DIR) -
             seed=seed,
             config=config.model_dump(mode="json"),
             config_sha256=config.sha256(),
-            data_sha256=adata_sha256(adata),
+            data_sha256=loaded.data_sha256,
             split_sha256=split.sha256(),
             predictions_sha256=file_sha256(tmp_dir / PREDICTIONS_FILE),
             git_sha=git_sha,
@@ -227,12 +290,20 @@ def main(argv: Sequence[str] | None = None) -> None:
     parser.add_argument("--config", type=Path, required=True, help="run config YAML")
     parser.add_argument("--seed", type=int, required=True)
     parser.add_argument("--results-dir", type=Path, default=DEFAULT_RESULTS_DIR)
+    parser.add_argument("--split", choices=get_args(SplitName), help="override the config")
+    parser.add_argument("--k", type=int, help="override the config: few-shot cells per class")
     args = parser.parse_args(argv)
 
     logging.basicConfig(
         level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s"
     )
-    outcome = run(load_run_config(args.config), args.seed, args.results_dir)
+    config = load_run_config(args.config)
+    overrides = {"split": args.split, "k": args.k}
+    # Validated again so an override cannot bypass the config rules; it changes the hash.
+    config = RunConfig.model_validate(
+        {**config.model_dump(), **{key: v for key, v in overrides.items() if v is not None}}
+    )
+    outcome = run(config, args.seed, args.results_dir)
     logger.info("%s -> %s", "skipped" if outcome.skipped else "wrote", outcome.run_dir)
 
 

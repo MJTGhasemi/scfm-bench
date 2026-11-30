@@ -1,0 +1,6 @@
+# Run-time view of d1-pancreas: the processed file from `make data` and the frozen splits from
+# `make splits`. Paths are relative to the repo root.
+name: d1-pancreas
+kind: h5ad
+path: data/processed/d1-pancreas.h5ad
+splits_dir: data/splits/d1-pancreas

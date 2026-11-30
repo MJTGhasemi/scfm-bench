@@ -161,7 +161,7 @@ def test_build_predictions_rejects_bad_model_output(
 
 def test_synthetic_dataset_rejects_iid_split(smoke_config: RunConfig) -> None:
     with pytest.raises(ValueError, match="only the 'ood' split"):
-        runner.load_dataset(smoke_config.model_copy(update={"split": "iid"}))
+        runner.load_dataset(smoke_config.model_copy(update={"split": "iid"}), seed=0)
 
 
 def test_cli_end_to_end(tmp_path: Path) -> None:
