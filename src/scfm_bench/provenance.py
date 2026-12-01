@@ -85,6 +85,9 @@ class RunRecord(BaseModel):
     # Cells given without labels to a semi-supervised model (few-shot B5).
     n_unlabelled: int = 0
     fit_info: dict[str, Any] = {}
+    # How many runner processes the grid ran at once. Above 1 the timings are contended:
+    # they include competition for cores and are not a clean cost measurement.
+    concurrent_jobs: int = 1
 
 
 def _git(*args: str) -> str | None:

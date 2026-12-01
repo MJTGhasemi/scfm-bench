@@ -4,7 +4,8 @@ Usage: python -m scfm_bench.report.tables --summary results/summary.parquet [--p
 
 The default output aggregates over seeds: the mean and the standard deviation over seeds,
 and the mean of the per-seed bootstrap interval bounds (each seed's interval is a 95%
-bootstrap over test cells). A model that learned from unlabelled cells in a run is marked
+bootstrap over test cells). Timings are marked "contended" when the runs were made
+several at a time. A model that learned from unlabelled cells in a run is marked
 semi-supervised in every table.
 """
 
@@ -24,6 +25,9 @@ RUN_KEYS = ["dataset", "model", "regime", "seed"]
 DECIMALS = 4
 FULL = "full"
 SEMI_SUPERVISED = "semi-supervised"
+# Timings of runs made several at a time include competition for cores.
+CONTENDED = "contended"
+SEQUENTIAL = "sequential"
 
 
 def _k_labels(k: pd.Series) -> list[str]:
@@ -109,6 +113,7 @@ def _aggregate(rows: pd.DataFrame, keys: list[str]) -> pd.DataFrame:
         ece=("ece", "mean"),
         fit_s=("fit_s", "mean"),
         total_s=("total_s", "mean"),
+        jobs=("concurrent_jobs", "max"),
     ).reset_index()
     if (table["seeds"] != table["runs"]).any():
         raise ValueError(f"a seed has more than one run for the same {keys}")
@@ -126,6 +131,7 @@ def _aggregate(rows: pd.DataFrame, keys: list[str]) -> pd.DataFrame:
             "ECE": table["ece"].round(DECIMALS),
             "fit s / run": table["fit_s"].round(1),
             "total s / run": table["total_s"].round(1),
+            "timing": [CONTENDED if jobs > 1 else SEQUENTIAL for jobs in table["jobs"]],
         }
     )
 
@@ -182,7 +188,7 @@ def group_results_table(summary: pd.DataFrame) -> pd.DataFrame:
     table = _aggregate(rows, ["dataset", "group", "k", "model"])
     if table.empty:
         return table
-    table = table.drop(columns=["fit s / run", "total s / run"])
+    table = table.drop(columns=["fit s / run", "total s / run", "timing"])
     return _sorted(table, ["dataset", "group", "k", "model"])
 
 

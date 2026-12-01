@@ -1,6 +1,8 @@
 # B1: logistic regression on scaled log1p CP10k of the top 2000 highly variable genes.
-# Grid (6 candidates), selected on validation macro-F1: penalty (l1_ratio 0 = L2, 1 = L1)
-# and strength C. L2 uses lbfgs, L1 uses saga; both stop at a fixed iteration cap.
+# Grid (12 candidates), selected on validation macro-F1: penalty (l1_ratio 0 = L2, 1 = L1),
+# strength C, and class weighting (null = unweighted). L2 uses lbfgs, L1 uses saga; both
+# stop at a fixed iteration cap. class_weight was added after the D1 test scores were seen
+# (docs/DECISIONS.md, Stage 4 amendments).
 name: lr
 kind: lr
 params:
@@ -10,3 +12,4 @@ params:
   grid:
     l1_ratio: [0.0, 1.0]
     C: [0.01, 0.1, 1.0]
+    class_weight: [null, balanced]

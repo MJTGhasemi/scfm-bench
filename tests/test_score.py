@@ -43,6 +43,7 @@ def make_run(
     barcodes: Sequence[str] | None = None,
     dataset_path: Path | None = None,
     git_dirty: bool | None = False,
+    concurrent_jobs: int = 1,
     seed: int = 0,
     k: int | None = None,
     n_unlabelled: int = 0,
@@ -82,6 +83,7 @@ def make_run(
         hardware={},
         timings=Timings(load_data_s=0.0, fit_s=1.5, predict_s=0.5, total_s=2.0),
         n_unlabelled=n_unlabelled,
+        concurrent_jobs=concurrent_jobs,
     )
     (run_dir / runner.RUN_RECORD_FILE).write_text(json.dumps(record.model_dump()))
     return run_dir

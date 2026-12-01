@@ -262,6 +262,7 @@ def score_scope(run: RunPredictions, scope: Scope, config: ScoringConfig) -> dic
         "fit_s": record.timings.fit_s,
         "predict_s": record.timings.predict_s,
         "total_s": record.timings.total_s,
+        "concurrent_jobs": record.concurrent_jobs,
         "git_sha": record.git_sha,
         "git_dirty": record.git_dirty,
         "config_sha256": record.config_sha256,

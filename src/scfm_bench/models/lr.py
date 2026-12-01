@@ -13,7 +13,12 @@ from sklearn.linear_model import LogisticRegression
 
 from scfm_bench.models.base import FloatArray
 from scfm_bench.models.preprocess import ExpressionPreprocessor
-from scfm_bench.models.selection import Estimator, GridParams, GridSearchModel
+from scfm_bench.models.selection import (
+    Estimator,
+    GridParams,
+    GridSearchModel,
+    check_class_weight,
+)
 
 
 class LrParams(GridParams):
@@ -24,7 +29,14 @@ class LrParams(GridParams):
 
 
 def fit_logistic(
-    X: FloatArray, y: Sequence[str], *, l1_ratio: float, C: float, max_iter: int, seed: int
+    X: FloatArray,
+    y: Sequence[str],
+    *,
+    l1_ratio: float,
+    C: float,
+    max_iter: int,
+    seed: int,
+    class_weight: str | None = None,
 ) -> LogisticRegression:
     """Multinomial logistic regression; lbfgs when the penalty is pure L2, saga otherwise.
 
@@ -33,7 +45,12 @@ def fit_logistic(
     """
     solver = "lbfgs" if l1_ratio == 0 else "saga"
     model = LogisticRegression(
-        C=C, l1_ratio=l1_ratio, solver=solver, max_iter=max_iter, random_state=seed
+        C=C,
+        l1_ratio=l1_ratio,
+        solver=solver,
+        max_iter=max_iter,
+        random_state=seed,
+        class_weight=class_weight,
     )
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", ConvergenceWarning)
@@ -41,12 +58,26 @@ def fit_logistic(
     return model
 
 
+def logistic_diagnostics(model: LogisticRegression) -> dict[str, Any]:
+    """Whether a fitted logistic regression stopped at its iteration cap."""
+    n_iter = int(max(model.n_iter_))
+    return {
+        "solver": str(model.solver),
+        "n_iter": n_iter,
+        "max_iter": int(model.max_iter),
+        "hit_iteration_cap": n_iter >= int(model.max_iter),
+    }
+
+
 class LogisticRegressionModel(GridSearchModel):
-    """Grid over the penalty (`l1_ratio` 0 = L2, 1 = L1) and its strength `C`."""
+    """Grid over the penalty (`l1_ratio` 0 = L2, 1 = L1), its strength `C`, and class weighting."""
 
     params_model = LrParams
-    grid_keys = frozenset({"l1_ratio", "C"})
+    grid_keys = frozenset({"l1_ratio", "C", "class_weight"})
     settings: LrParams
+
+    def _fit_diagnostics(self, estimator: Estimator) -> dict[str, Any]:
+        return logistic_diagnostics(estimator)
 
     def _fit_features(self, train: AnnData, unlabelled: AnnData | None) -> FloatArray:
         self.preprocessor = ExpressionPreprocessor(self.settings.n_top_genes, scale=True).fit(train)
@@ -61,5 +92,11 @@ class LogisticRegressionModel(GridSearchModel):
         l1_ratio = float(candidate["l1_ratio"])
         cap = self.settings.max_iter_lbfgs if l1_ratio == 0 else self.settings.max_iter_saga
         return fit_logistic(
-            X, y, l1_ratio=l1_ratio, C=float(candidate["C"]), max_iter=cap, seed=self.seed
+            X,
+            y,
+            l1_ratio=l1_ratio,
+            C=float(candidate["C"]),
+            max_iter=cap,
+            seed=self.seed,
+            class_weight=check_class_weight(candidate["class_weight"]),
         )

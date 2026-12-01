@@ -68,6 +68,23 @@ def single_candidate_params(
     return {**params, "grid": {name: [selected[name]] for name in grid}}
 
 
+CLASS_WEIGHTS = (None, "balanced")
+
+
+def check_class_weight(value: Any) -> str | None:
+    """Validate a `class_weight` grid value: None (unweighted) or "balanced".
+
+    "balanced" weights each training cell by n_cells / (n_classes x cells of its class),
+    scikit-learn's definition.
+
+    Raises:
+        ValueError: on any other value.
+    """
+    if value not in CLASS_WEIGHTS:
+        raise ValueError(f"class_weight must be null or 'balanced', found {value!r}")
+    return None if value is None else str(value)
+
+
 def macro_f1_on(y_true: Sequence[str], y_pred: Sequence[str]) -> float:
     """Macro-F1 over the classes that occur in `y_true`: the scorer's rule, applied to val."""
     labels, true, pred = metrics.encode_labels(y_true, y_pred)
@@ -115,6 +132,10 @@ class GridSearchModel(CellTypeModel):
     ) -> Estimator:
         """Fit one classifier with the candidate's hyperparameters."""
 
+    def _fit_diagnostics(self, estimator: Estimator) -> dict[str, Any]:
+        """Facts about one fitted classifier worth recording (for example convergence)."""
+        return {}
+
     def fit(
         self, train: AnnData, val: AnnData | None = None, unlabelled: AnnData | None = None
     ) -> None:
@@ -151,11 +172,16 @@ class GridSearchModel(CellTypeModel):
                     classes[j] for j in np.asarray(estimator.predict_proba(X_val)).argmax(axis=1)
                 ]
                 score = macro_f1_on(y_val, predicted)
-                self.selection_.append({"params": candidate, "val_macro_f1": score})
+                self.selection_.append(
+                    {"params": candidate, "val_macro_f1": score, **self._fit_diagnostics(estimator)}
+                )
                 logger.info("%s %s: val macro-F1 %.4f", type(self).__name__, candidate, score)
                 if score > best_score:
                     best, best_score, self._estimator = candidate, score, estimator
         self.selected_params_ = dict(best)
+        diagnostics = self._fit_diagnostics(self._require_estimator())
+        if diagnostics:
+            self.fit_info_ = {**self.fit_info_, "selected_fit": diagnostics}
         self.classes_ = [str(c) for c in self._require_estimator().classes_]
 
     def _require_estimator(self) -> Estimator:

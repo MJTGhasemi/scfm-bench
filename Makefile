@@ -65,13 +65,15 @@ majority:
 score:
 	uv run python -m scfm_bench.eval.score --config configs/scoring.yaml
 	uv run python -m scfm_bench.report.tables --summary results/summary.parquet
+	uv run python -m scfm_bench.report.convergence --runs results/runs
 
 # B0 (above), then B1 to B5 over the grid of configs/experiment.yaml: both splits at full
 # data and the few-shot subsets, every seed, one process per run. Complete runs are
-# skipped. `make baselines DATASET=d1-pancreas` restricts it to one dataset. Needs a clean
-# git tree, because `make score` refuses runs made from uncommitted code.
+# skipped. `make baselines DATASET=d1-pancreas` restricts it to one dataset; `JOBS=8` runs
+# eight at a time, and their timings are then recorded as contended. Needs a clean git
+# tree, because `make score` refuses runs made from uncommitted code.
 baselines: majority
-	uv run python -m scfm_bench.grid --config configs/experiment.yaml $(if $(DATASET),--dataset $(DATASET))
+	uv run python -m scfm_bench.grid --config configs/experiment.yaml $(if $(DATASET),--dataset $(DATASET)) $(if $(JOBS),--jobs $(JOBS))
 
 # Exit with status 1 if a baseline does not beat the majority class or scores below its
 # OOD score on IID data by more than noise. The same checks are printed by `make score`.

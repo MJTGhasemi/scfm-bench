@@ -16,7 +16,12 @@ from pydantic import Field
 
 from scfm_bench.models.base import FloatArray
 from scfm_bench.models.preprocess import ExpressionPreprocessor
-from scfm_bench.models.selection import Estimator, GridParams, GridSearchModel
+from scfm_bench.models.selection import (
+    Estimator,
+    GridParams,
+    GridSearchModel,
+    check_class_weight,
+)
 
 
 class GbmParams(GridParams):
@@ -29,10 +34,10 @@ class GbmParams(GridParams):
 
 
 class LightGbmModel(GridSearchModel):
-    """Grid over the learning rate and the number of leaves."""
+    """Grid over the learning rate, the number of leaves and class weighting."""
 
     params_model = GbmParams
-    grid_keys = frozenset({"learning_rate", "num_leaves"})
+    grid_keys = frozenset({"learning_rate", "num_leaves", "class_weight"})
     settings: GbmParams
 
     def _fit_features(self, train: AnnData, unlabelled: AnnData | None) -> FloatArray:
@@ -55,6 +60,7 @@ class LightGbmModel(GridSearchModel):
             num_leaves=int(candidate["num_leaves"]),
             min_child_samples=self.settings.min_child_samples,
             colsample_bytree=self.settings.colsample_bytree,
+            class_weight=check_class_weight(candidate["class_weight"]),
             random_state=self.seed,
             n_jobs=self.settings.n_jobs,
             verbose=-1,

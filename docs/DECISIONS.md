@@ -622,3 +622,86 @@ entry records the rules and the reasons, not the numbers.
 - `make score` still rescores every run. It was left as it is.
 - Stage 8: the README limitations should say that the L1 logistic regression stops at an
   iteration cap, and that few-shot hyperparameters are those selected at full data.
+
+## 2026-11-30: Stage 4 amendments after the D1 run
+
+**Items 2 and 3 below are changes made after the D1 test scores were seen.** They were
+prompted by those scores (B2's collapse at small k; full-data OOD scores below few-shot
+scores). They are not pre-registered choices and must be described that way in the README
+and the report. The D1 summary from before them is kept in
+`results/archive/d1_pre_amendment.parquet` (commit `f11111b`); it also holds the B0 rows
+of D2 and D3.
+
+### Decisions by MJ (2026-11-30)
+
+1. **Compute.** The full grid runs on D2 and D3; nothing is cut. Runs execute in parallel
+   through a `--jobs` option of the grid. The saga cap stays at 200 iterations and L1
+   stays in the grid. The number of B1 fits that stop at the iteration cap is reported
+   (`report/convergence.py`, printed by `make score`). Timings from parallel runs are
+   marked contended.
+2. **B2 few-shot (post-D1 change, open).** First confirm the cause on training and
+   validation cells only, then apply a label-free rule for few-shot runs:
+   `n_neighbors = min(selected value, k)` and `n_components = min(50, training cells - 1)`.
+   If the diagnosis shows a different cause, stop. **The diagnosis did show a different
+   main cause, so the rule was not applied and nothing was rerun** (next section).
+3. **Class weighting (post-D1 change).** `class_weight` in {none, balanced} is added to
+   the grids of B1, B3 and B4, selected on validation macro-F1.
+4. **Archive, then rerun.** The D1 summary was archived and committed before any change.
+   D1 is to be rerun with the amended configs, with a before/after table for every model
+   and k. Not done yet: it waits for item 2.
+5. **B5 stays as it is.** The README says it uses no batch covariate and 2000 highly
+   variable genes.
+6. **Then D2 and D3** with the amended configs. If a sanity check fails it is reported
+   and nothing further is changed.
+
+### B2 diagnosis (training and validation cells only)
+
+- **What was run.** For D1, k in {5, 10, 25, 50} and seeds 0 to 4, B2 was fitted on the
+  frozen few-shot subset and scored on the validation donor (`inDrop1`, the same
+  technology as training). No test cell was read. Four variants: neighbours 15 (the value
+  selected at full data) or min(15, k), crossed with PCA rank min(50, cells - 1) (what the
+  code already did) or rank 10. The script was a one-off and is not in the repository;
+  its output was reported to MJ.
+- **What it showed.** The collapse reproduces on validation cells, so it is not caused by
+  the technology shift. Capping the neighbours at k helps at k=5 and k=10 but leaves B2
+  far below its own score at rank 10. Lowering the PCA rank helps more than capping the
+  neighbours, and the two together are best at k=5. At k=25 and 50 the cap changes
+  nothing and the lower rank is worse. In the collapsed runs most validation cells are
+  assigned to a single class.
+- **Reading.** The main cause at small k is the PCA: with rank equal to cells minus one
+  it keeps every direction of 50 to 100 training cells, noise included. That is the rule
+  item 2 would keep (`n_components = min(50, training cells - 1)` is what the code did in
+  the D1 run). The neighbour count is a second, smaller cause. The mechanism (new cells
+  projecting close to the origin of an over-fitted basis) is a hypothesis consistent with
+  the single-class predictions; it was not tested directly.
+- **Rank 10 was one probe, not a tuned value.** Choosing a rank from these validation
+  scores would use validation labels for a few-shot rule, which the few-shot rule forbids
+  in spirit. A rank rule needs MJ's decision.
+
+### Choices made while building
+
+- **Class weighting.** `null` is unweighted; `balanced` is scikit-learn's definition
+  (cells x 1 / (classes x cells of the class)). B1 and B4 pass it as `class_weight`. B3's
+  `MLPClassifier` has no such argument, so the same weights are passed per cell as loss
+  weights (`sample_weight`); a test checks them against the hand-computed values. The
+  grids double: 12 candidates for B1, 8 for B3 and B4. A few-shot run inherits the choice
+  made at full data; its subset is class-balanced except for short classes.
+- **Convergence is recorded per fit**: solver, iterations used, cap, and whether the cap
+  was reached, for every grid candidate of B1 and of B5's head (`selection` in
+  `run.json`) and for the fit in use (`fit_info.selected_fit`).
+- **`--jobs`.** Runs are grouped into chains (a full-data run followed by the few-shot
+  runs that read its hyperparameters); chains run concurrently, one process per run.
+  Each run records `concurrent_jobs`; the summary carries it and the results table shows
+  `contended` when any run of a row was made with more than one job.
+
+### Follow-ups
+
+- **Stage 7: a sequential timing pass for the cost column.** One run per model per
+  dataset, alone on an idle machine. Timings from the parallel grid are contended and
+  must not be used as the cost of a baseline.
+- **Stage 5: the foundation-model fine-tuning must be offered the same class-weighting
+  option** (none or balanced, selected on validation macro-F1), or the comparison with
+  B1, B3 and B4 is not like for like.
+- Stage 8: the README and report must say which baseline choices were made after D1 test
+  scores were seen (class weighting, and whatever is decided for B2).
+

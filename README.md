@@ -78,8 +78,14 @@ the `scvi` extra (scvi-tools and PyTorch) for baseline B5; `make setup EXTRAS=` 
 - In few-shot runs B5 trains scVI on all training cells without labels and its classifier
   on the k labelled cells. It is marked semi-supervised in the tables; B1 to B4 see only
   the k cells.
+- B5 uses no batch covariate (the OOD test batches do not occur in training, so scVI does
+  no batch correction here) and the top 2000 highly variable genes, not every gene.
+- B1, B3 and B4 also choose between unweighted and class-balanced training on validation
+  macro-F1. That option was added after the first D1 test scores were seen
+  (`docs/DECISIONS.md`); the scores before it are in `results/archive/`.
 - `make baselines` runs one process per run, skips complete runs, and needs a clean git
-  tree.
+  tree. `make baselines JOBS=8` runs eight at a time; timings from such runs are marked
+  contended in the tables and are not a cost measurement.
 
 ## Scoring
 

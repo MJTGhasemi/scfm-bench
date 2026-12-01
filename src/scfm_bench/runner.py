@@ -282,8 +282,15 @@ def _fit_and_predict(
     )
 
 
-def run(config: RunConfig, seed: int, results_dir: Path = DEFAULT_RESULTS_DIR) -> RunOutcome:
+def run(
+    config: RunConfig,
+    seed: int,
+    results_dir: Path = DEFAULT_RESULTS_DIR,
+    concurrent_jobs: int = 1,
+) -> RunOutcome:
     """Execute one run, or skip it if a complete record already exists.
+
+    `concurrent_jobs` is recorded only: the number of runs the caller executes at once.
 
     Outputs are written to a temporary directory and renamed into place, so an
     interrupted run never leaves a directory that looks complete.
@@ -353,6 +360,7 @@ def run(config: RunConfig, seed: int, results_dir: Path = DEFAULT_RESULTS_DIR) -
             val_labels_given=fitted.val_labels_given,
             n_unlabelled=fitted.n_unlabelled,
             fit_info=model.fit_info_,
+            concurrent_jobs=concurrent_jobs,
         )
         (tmp_dir / RUN_RECORD_FILE).write_text(json.dumps(record.model_dump(), indent=2) + "\n")
         if run_dir.exists():
@@ -376,6 +384,9 @@ def main(argv: Sequence[str] | None = None) -> None:
     parser.add_argument("--results-dir", type=Path, default=DEFAULT_RESULTS_DIR)
     parser.add_argument("--split", choices=get_args(SplitName), help="override the config")
     parser.add_argument("--k", type=int, help="override the config: few-shot cells per class")
+    parser.add_argument(
+        "--concurrent-jobs", type=int, default=1, help="recorded: runs executing at once"
+    )
     args = parser.parse_args(argv)
 
     logging.basicConfig(
@@ -393,7 +404,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     config = RunConfig.model_validate(
         {**config.model_dump(), **{key: v for key, v in overrides.items() if v is not None}}
     )
-    outcome = run(config, args.seed, args.results_dir)
+    outcome = run(config, args.seed, args.results_dir, args.concurrent_jobs)
     logger.info("%s -> %s", "skipped" if outcome.skipped else "wrote", outcome.run_dir)
 
 

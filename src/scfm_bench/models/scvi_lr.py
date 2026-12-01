@@ -26,7 +26,7 @@ from pydantic import Field
 
 from scfm_bench.data.schema import COUNTS_LAYER
 from scfm_bench.models.base import FloatArray
-from scfm_bench.models.lr import fit_logistic
+from scfm_bench.models.lr import fit_logistic, logistic_diagnostics
 from scfm_bench.models.preprocess import log_normalize, select_hvgs
 from scfm_bench.models.scvi_cache import LatentCache, cache_key
 from scfm_bench.models.selection import Estimator, GridParams, GridSearchModel
@@ -166,6 +166,9 @@ class ScviLrModel(GridSearchModel):
         std = pool_latent.std(axis=0)
         self.std = np.where(std > 0, std, 1.0)
         return self._scale(self._embed(train))
+
+    def _fit_diagnostics(self, estimator: Estimator) -> dict[str, Any]:
+        return logistic_diagnostics(estimator)
 
     def _scale(self, latent: FloatArray) -> FloatArray:
         return np.asarray((latent - self.mean) / self.std, dtype=np.float64)

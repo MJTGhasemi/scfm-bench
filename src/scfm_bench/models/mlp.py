@@ -11,10 +11,16 @@ from anndata import AnnData
 from pydantic import Field
 from sklearn.exceptions import ConvergenceWarning
 from sklearn.neural_network import MLPClassifier
+from sklearn.utils.class_weight import compute_sample_weight
 
 from scfm_bench.models.base import FloatArray
 from scfm_bench.models.preprocess import ExpressionPreprocessor
-from scfm_bench.models.selection import Estimator, GridParams, GridSearchModel
+from scfm_bench.models.selection import (
+    Estimator,
+    GridParams,
+    GridSearchModel,
+    check_class_weight,
+)
 
 
 class MlpParams(GridParams):
@@ -26,14 +32,17 @@ class MlpParams(GridParams):
 
 
 class MlpModel(GridSearchModel):
-    """Grid over the learning rate and the L2 penalty. No early stopping.
+    """Grid over the learning rate, the L2 penalty and class weighting. No early stopping.
+
+    `MLPClassifier` has no `class_weight` argument, so "balanced" is applied as per-cell
+    loss weights with the same definition (`compute_sample_weight("balanced", y)`).
 
     The number of gradient steps is fixed by `n_steps`, so training length does not depend
     on validation data; the epoch count is derived from it.
     """
 
     params_model = MlpParams
-    grid_keys = frozenset({"learning_rate_init", "alpha"})
+    grid_keys = frozenset({"learning_rate_init", "alpha", "class_weight"})
     settings: MlpParams
 
     def _fit_features(self, train: AnnData, unlabelled: AnnData | None) -> FloatArray:
@@ -61,5 +70,7 @@ class MlpModel(GridSearchModel):
         with warnings.catch_warnings():
             # Stopping at the epoch cap is the design, not a failure to converge.
             warnings.simplefilter("ignore", ConvergenceWarning)
-            model.fit(X, list(y))
+            balanced = check_class_weight(candidate["class_weight"]) is not None
+            weights = compute_sample_weight("balanced", list(y)) if balanced else None
+            model.fit(X, list(y), sample_weight=weights)
         return model

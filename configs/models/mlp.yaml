@@ -1,6 +1,8 @@
 # B3: MLP with two hidden layers on scaled log1p CP10k of the top 2000 highly variable genes.
 # Training length is a fixed number of gradient steps (no early stopping).
-# Grid (4 candidates), selected on validation macro-F1.
+# Grid (8 candidates), selected on validation macro-F1. class_weight (null = unweighted;
+# balanced = per-cell loss weights) was added after the D1 test scores were seen
+# (docs/DECISIONS.md, Stage 4 amendments).
 name: mlp
 kind: mlp
 params:
@@ -11,3 +13,4 @@ params:
   grid:
     learning_rate_init: [0.001, 0.0003]
     alpha: [0.0001, 0.01]
+    class_weight: [null, balanced]

@@ -19,7 +19,7 @@ PARAMS: dict[str, dict[str, Any]] = {
         "n_top_genes": 100,
         "max_iter_lbfgs": 200,
         "max_iter_saga": 30,
-        "grid": {"l1_ratio": [0.0, 1.0], "C": [0.1, 1.0]},
+        "grid": {"l1_ratio": [0.0, 1.0], "C": [0.1, 1.0], "class_weight": [None, "balanced"]},
     },
     "pca_knn": {
         "n_top_genes": 100,
@@ -31,7 +31,11 @@ PARAMS: dict[str, dict[str, Any]] = {
         "hidden_layer_sizes": [32, 16],
         "batch_size": 64,
         "n_steps": 200,
-        "grid": {"learning_rate_init": [0.001, 0.01], "alpha": [0.0001]},
+        "grid": {
+            "learning_rate_init": [0.001, 0.01],
+            "alpha": [0.0001],
+            "class_weight": [None, "balanced"],
+        },
     },
     "lightgbm": {
         "n_top_genes": 100,
@@ -39,7 +43,7 @@ PARAMS: dict[str, dict[str, Any]] = {
         "min_child_samples": 5,
         "colsample_bytree": 0.5,
         "n_jobs": 1,
-        "grid": {"learning_rate": [0.1], "num_leaves": [7, 15]},
+        "grid": {"learning_rate": [0.1], "num_leaves": [7, 15], "class_weight": [None, "balanced"]},
     },
 }
 KINDS = sorted(PARAMS)
@@ -208,3 +212,70 @@ def test_invalid_parameters_are_rejected() -> None:
         _build("pca_knn", params={**PARAMS["pca_knn"], "unknown": 1})
     with pytest.raises(ValueError, match="grid must name exactly"):
         _build("mlp", params={**PARAMS["mlp"], "grid": {"alpha": [0.1]}})
+
+
+WEIGHTED = ["lightgbm", "lr", "mlp"]
+
+
+def _one(kind: str, **candidate: Any) -> dict[str, Any]:
+    first = {name: values[0] for name, values in PARAMS[kind]["grid"].items()}
+    return single_candidate_params(PARAMS[kind], {**first, **candidate})
+
+
+@pytest.mark.parametrize("kind", WEIGHTED)
+def test_class_weight_is_a_grid_choice_and_changes_the_fit(kind: str, adata: AnnData) -> None:
+    train, _, test = _sides(adata)
+    assert PARAMS[kind]["grid"]["class_weight"] == [None, "balanced"]
+    plain = _build(kind, params=_one(kind, class_weight=None))
+    balanced = _build(kind, params=_one(kind, class_weight="balanced"))
+    plain.fit(train, None)
+    balanced.fit(train, None)
+
+    assert balanced.selected_params_["class_weight"] == "balanced"
+    assert plain.selected_params_["class_weight"] is None
+    # The training classes are imbalanced, so weighting must move the probabilities.
+    assert train.obs[LABEL_COL].value_counts().max() > 2 * train.obs[LABEL_COL].value_counts().min()
+    assert np.abs(plain.predict_proba(test) - balanced.predict_proba(test)).max() > 1e-4
+
+    with pytest.raises(ValueError, match="class_weight must be null or 'balanced', found 'heavy'"):
+        _build(kind, params=_one(kind, class_weight="heavy")).fit(train, None)
+
+
+def test_mlp_balanced_weighting_is_the_hand_computed_per_cell_loss_weight(
+    adata: AnnData, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from sklearn.neural_network import MLPClassifier
+
+    train, _, _ = _sides(adata)
+    seen: list[Any] = []
+    original = MLPClassifier.fit
+
+    def spy(self: Any, X: Any, y: Any, sample_weight: Any = None) -> Any:
+        seen.append(sample_weight)
+        return original(self, X, y, sample_weight=sample_weight)
+
+    monkeypatch.setattr(MLPClassifier, "fit", spy)
+    _build("mlp", params=_one("mlp", class_weight=None)).fit(train, None)
+    _build("mlp", params=_one("mlp", class_weight="balanced")).fit(train, None)
+
+    labels = train.obs[LABEL_COL].astype(str)
+    counts = labels.value_counts()
+    expected = [train.n_obs / (len(counts) * counts[label]) for label in labels]
+    assert seen[0] is None
+    np.testing.assert_allclose(seen[1], expected)
+
+
+def test_logistic_regression_records_whether_each_fit_hit_its_iteration_cap(
+    adata: AnnData,
+) -> None:
+    train, val, _ = _sides(adata)
+    model = _build("lr", params={**PARAMS["lr"], "max_iter_saga": 3})
+    model.fit(train, val)
+
+    by_solver = {row["solver"]: row for row in model.selection_}
+    assert set(by_solver) == {"lbfgs", "saga"}
+    assert by_solver["saga"]["hit_iteration_cap"] is True
+    assert (by_solver["saga"]["n_iter"], by_solver["saga"]["max_iter"]) == (3, 3)
+    assert by_solver["lbfgs"]["hit_iteration_cap"] is False
+    assert by_solver["lbfgs"]["n_iter"] < by_solver["lbfgs"]["max_iter"] == 200
+    assert model.fit_info_["selected_fit"]["solver"] in by_solver

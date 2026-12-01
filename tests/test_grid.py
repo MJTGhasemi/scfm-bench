@@ -80,8 +80,64 @@ def test_grid_runs_each_cell_in_its_own_process_and_resumes(
 
     few_shot = experiment.results_dir / runner.make_run_id(runs[2].config, 0)
     record = RunRecord.model_validate_json((few_shot / runner.RUN_RECORD_FILE).read_text())
+    assert record.concurrent_jobs == 1
     assert record.k == 5
     assert record.hyperparameters_from == runner.make_run_id(runs[0].config, 0)
+
+
+def test_chains_keep_few_shot_runs_behind_their_full_data_run(
+    tmp_path: Path, frozen: tuple[RunConfig, SplitsConfig, Path]
+) -> None:
+    experiment = grid.load_experiment(_experiment(tmp_path, frozen))
+    runs = grid.plan_runs(experiment)
+    found = grid.chains(list(reversed(runs)))  # even when few-shot runs are listed first
+
+    # Per model and seed: one chain for OOD (full data, then its two k) and one for IID.
+    assert len(found) == 8
+    assert sorted(len(chain) for chain in found) == [1, 1, 1, 1, 3, 3, 3, 3]
+    assert sum(len(chain) for chain in found) == len(runs)
+    for chain in found:
+        assert chain[0].config.k is None
+        assert all(run.config.k is not None for run in chain[1:])
+        assert len({(r.config.model.name, r.config.split, r.seed) for r in chain}) == 1
+
+
+def test_parallel_grid_runs_everything_and_records_contended_timings(
+    tmp_path: Path, frozen: tuple[RunConfig, SplitsConfig, Path]
+) -> None:
+    experiment = grid.load_experiment(_experiment(tmp_path, frozen))
+    runs = [r for r in grid.plan_runs(experiment, models=["pca-knn"]) if r.seed == 0]
+
+    assert grid.run_grid(runs, experiment.results_dir, jobs=3) == (4, 0)
+    assert grid.run_grid(runs, experiment.results_dir, jobs=3) == (0, 4)
+    for planned in runs:
+        run_dir = experiment.results_dir / runner.make_run_id(planned.config, 0)
+        record = RunRecord.model_validate_json((run_dir / runner.RUN_RECORD_FILE).read_text())
+        assert record.concurrent_jobs == 3
+        if planned.config.k is not None:
+            assert record.hyperparameters_from is not None
+    with pytest.raises(ValueError, match="jobs must be at least 1"):
+        grid.run_grid(runs, experiment.results_dir, jobs=0)
+
+
+def test_convergence_table_counts_fits_at_the_iteration_cap(
+    tmp_path: Path, frozen: tuple[RunConfig, SplitsConfig, Path]
+) -> None:
+    from scfm_bench.report.convergence import convergence_table
+
+    experiment = grid.load_experiment(_experiment(tmp_path, frozen))
+    runs = [r for r in grid.plan_runs(experiment, models=["lr"]) if r.seed == 0][:3]
+    grid.run_grid(runs, experiment.results_dir)
+
+    table = convergence_table(experiment.results_dir).set_index(["training data", "solver"])
+    # Two full-data runs (OOD, IID), each with 4 lbfgs and 4 saga candidates; the saga cap
+    # of 30 iterations in the test parameters is always reached.
+    assert table.loc[("full", "saga"), "fits"] == 8
+    assert table.loc[("full", "saga"), "fits at the cap"] == 8
+    assert table.loc[("full", "lbfgs"), "fits"] == 8
+    assert table.loc[("full", "lbfgs"), "fits at the cap"] == 0
+    assert table.loc["few-shot", "fits"].sum() == 1
+    assert int(table["iteration cap"].max()) == 200
 
 
 def test_grid_stops_at_the_first_failed_run(

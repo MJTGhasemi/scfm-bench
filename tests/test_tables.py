@@ -241,3 +241,15 @@ def test_sanity_check_fails_when_the_majority_baseline_was_not_run(tmp_path: Pat
     [row] = sanity.beats_majority(summary).to_dict("records")
     assert row["check"] == "FAIL"
     assert pd.isna(row["B0 macro-F1"])
+
+
+def test_timings_of_parallel_runs_are_marked_contended(tmp_path: Path) -> None:
+    y_true, y_pred = random_labels(seed=1)
+    make_run(tmp_path, y_true, y_pred, model="alone")
+    make_run(tmp_path, y_true, y_pred, model="crowded", seed=0, concurrent_jobs=1)
+    make_run(tmp_path, y_true, y_pred, model="crowded", seed=1, concurrent_jobs=8)
+    table = tables.results_table(score.build_summary(scoring_config(tmp_path)))
+    assert dict(zip(table["model"], table["timing"], strict=True)) == {
+        "alone": "sequential",
+        "crowded": "contended",
+    }

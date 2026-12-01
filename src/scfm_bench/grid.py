@@ -6,6 +6,9 @@ Each run is a separate `python -m scfm_bench.runner` process: a run is one CLI c
 timing is not affected by the previous run, and LightGBM and PyTorch never share a process
 (docs/DECISIONS.md, Stage 4). Complete runs are skipped. Per model and seed the full-data
 runs come first, because a few-shot run takes its hyperparameters from them.
+
+With `--jobs N`, up to N runs execute at once. The few-shot runs of a model and seed still
+wait for their full-data run. Timings of such runs are contended and are recorded as such.
 """
 
 from __future__ import annotations
@@ -16,6 +19,7 @@ import subprocess
 import sys
 import time
 from collections.abc import Sequence
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -60,13 +64,14 @@ class PlannedRun:
     config: RunConfig
     seed: int
 
-    def command(self, results_dir: Path) -> list[str]:
+    def command(self, results_dir: Path, jobs: int = 1) -> list[str]:
         command = [sys.executable, "-m", "scfm_bench.runner"]
         command += ["--dataset", str(self.dataset_path), "--model", str(self.model_path)]
         command += ["--regime", self.config.regime, "--split", self.config.split]
         if self.config.k is not None:
             command += ["--k", str(self.config.k)]
-        return [*command, "--seed", str(self.seed), "--results-dir", str(results_dir)]
+        command += ["--seed", str(self.seed), "--results-dir", str(results_dir)]
+        return [*command, "--concurrent-jobs", str(jobs)]
 
 
 def load_experiment(path: Path) -> ExperimentConfig:
@@ -122,30 +127,68 @@ def plan_runs(
     return runs
 
 
-def run_grid(runs: Sequence[PlannedRun], results_dir: Path) -> tuple[int, int]:
-    """Execute the planned runs in order, skipping complete ones.
+def chains(runs: Sequence[PlannedRun]) -> list[list[PlannedRun]]:
+    """Group runs into chains that must execute in order; chains are independent.
 
-    Returns:
-        (runs executed, runs skipped).
-
-    Raises:
-        RuntimeError: on the first run whose process fails. Nothing after it is started.
+    A few-shot run follows the full-data run of the same dataset, model, split and seed.
+    Every other run is a chain of its own. Chains keep the order of `runs`.
     """
+    grouped: dict[tuple[str, str, str, int], list[PlannedRun]] = {}
+    for planned in runs:
+        config = planned.config
+        key = (config.dataset.name, config.model.name, config.split, planned.seed)
+        grouped.setdefault(key, []).append(planned)
+    return [sorted(chain, key=lambda r: r.config.k is not None) for chain in grouped.values()]
+
+
+def _run_chain(chain: Sequence[PlannedRun], results_dir: Path, jobs: int) -> tuple[int, int]:
     executed = skipped = 0
-    for i, planned in enumerate(runs, start=1):
+    for planned in chain:
         run_id = make_run_id(planned.config, planned.seed)
         if is_complete(results_dir / run_id):
             skipped += 1
             continue
         start = time.perf_counter()
-        done = subprocess.run(planned.command(results_dir), capture_output=True, text=True)
+        done = subprocess.run(planned.command(results_dir, jobs), capture_output=True, text=True)
         if done.returncode != 0:
             raise RuntimeError(
                 f"run {run_id} failed with exit code {done.returncode}; the grid stops here.\n"
                 f"{done.stderr[-4000:]}"
             )
         executed += 1
-        logger.info("[%d/%d] %s in %.1fs", i, len(runs), run_id, time.perf_counter() - start)
+        logger.info("%s in %.1fs", run_id, time.perf_counter() - start)
+    return executed, skipped
+
+
+def run_grid(runs: Sequence[PlannedRun], results_dir: Path, jobs: int = 1) -> tuple[int, int]:
+    """Execute the planned runs, skipping complete ones, up to `jobs` at a time.
+
+    With one job the runs execute in the order given. With more, independent chains (see
+    `chains`) execute concurrently.
+
+    Returns:
+        (runs executed, runs skipped).
+
+    Raises:
+        ValueError: if `jobs` is below 1.
+        RuntimeError: on the first run whose process fails. With one job nothing after it
+            is started; with more, chains not yet started are cancelled and the running
+            ones finish.
+    """
+    if jobs < 1:
+        raise ValueError(f"jobs must be at least 1, found {jobs}")
+    ordered = [list(runs)] if jobs == 1 else chains(runs)
+    executed = skipped = 0
+    with ThreadPoolExecutor(max_workers=jobs) as pool:
+        futures = [pool.submit(_run_chain, chain, results_dir, jobs) for chain in ordered]
+        try:
+            for future in futures:
+                done, passed = future.result()
+                executed, skipped = executed + done, skipped + passed
+        except RuntimeError:
+            for future in futures:
+                future.cancel()
+            raise
     return executed, skipped
 
 
@@ -155,6 +198,9 @@ def main(argv: Sequence[str] | None = None) -> None:
     parser.add_argument("--dataset", action="append", help="restrict to this dataset (repeatable)")
     parser.add_argument("--model", action="append", help="restrict to this model (repeatable)")
     parser.add_argument("--dry-run", action="store_true", help="list the runs and exit")
+    parser.add_argument(
+        "--jobs", type=int, default=1, help="runs to execute at once (timings become contended)"
+    )
     parser.add_argument(
         "--allow-dirty", action="store_true", help="run from uncommitted code (not scoreable)"
     )
@@ -175,7 +221,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         parser.error(
             "the git tree has uncommitted changes; `make score` refuses such runs. Commit first."
         )
-    executed, skipped = run_grid(runs, experiment.results_dir)
+    executed, skipped = run_grid(runs, experiment.results_dir, args.jobs)
     logger.info("grid done: %d runs executed, %d already complete", executed, skipped)
 
 
