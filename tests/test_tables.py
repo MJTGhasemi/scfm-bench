@@ -253,3 +253,35 @@ def test_timings_of_parallel_runs_are_marked_contended(tmp_path: Path) -> None:
         "alone": "sequential",
         "crowded": "contended",
     }
+
+
+def test_a_models_few_shot_note_is_shown_only_on_its_dataset_and_only_at_few_shot(
+    tmp_path: Path,
+) -> None:
+    y_true, y_pred = random_labels(seed=1)
+    params = {"few_shot_note": {"dataset": "toy", "text": "rank rule chosen on D1 validation"}}
+    for dataset in ("toy", "other"):
+        make_run(tmp_path, y_true, y_pred, dataset=dataset, model="pca-knn", model_params=params)
+        make_run(
+            tmp_path, y_true, y_pred, dataset=dataset, model="pca-knn", k=5, model_params=params
+        )
+    summary = score.build_summary(scoring_config(tmp_path))
+
+    noted = summary[summary["note"].notna()]
+    assert noted[["dataset", "k"]].to_dict("records") == [{"dataset": "toy", "k": 5}]
+
+    results = tables.results_table(summary)
+    marked = "pca-knn (rank rule chosen on D1 validation)"
+    labels = {(r["dataset"], r["k"]): r["model"] for r in results.to_dict("records")}
+    assert labels == {
+        ("toy", "5"): marked,
+        ("toy", "full"): "pca-knn",
+        ("other", "5"): "pca-knn",
+        ("other", "full"): "pca-knn",
+    }
+    curve = tables.label_efficiency_table(summary).set_index("dataset")["model"].to_dict()
+    assert curve == {
+        "toy": "pca-knn (rank rule chosen on D1 validation at k < full)",
+        "other": "pca-knn",
+    }
+    assert marked in tables.render(summary, per_run=True)

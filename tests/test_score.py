@@ -47,6 +47,7 @@ def make_run(
     seed: int = 0,
     k: int | None = None,
     n_unlabelled: int = 0,
+    model_params: dict[str, object] | None = None,
 ) -> Path:
     """Write a run directory holding the given predictions, as the runner would."""
     barcodes = [f"cell{i}" for i in range(len(y_true))] if barcodes is None else barcodes
@@ -68,7 +69,10 @@ def make_run(
         regime="scratch",
         k=k,
         seed=seed,
-        config={"dataset": {"name": dataset, "path": str(dataset_path)}},
+        config={
+            "dataset": {"name": dataset, "path": str(dataset_path)},
+            "model": {"name": model, "params": model_params or {}},
+        },
         config_sha256="c" * 64,
         data_sha256="d" * 64,
         split_sha256="e" * 64,

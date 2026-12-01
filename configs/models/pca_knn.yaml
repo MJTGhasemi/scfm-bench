@@ -1,10 +1,17 @@
 # B2: PCA(50) on scaled log1p CP10k of the top 2000 highly variable genes, then kNN.
 # Grid (6 candidates), selected on validation macro-F1.
+# Few-shot runs apply two fixed rules (docs/DECISIONS.md, Stage 4 amendments; chosen after
+# the D1 run, from D1 validation scores): neighbours = min(selected value, k) and
+# PCA rank = min(n_components, training cells // few_shot_cells_per_component).
 name: pca-knn
 kind: pca_knn
 params:
   n_top_genes: 2000
   n_components: 50
+  few_shot_cells_per_component: 5
+  few_shot_note:
+    dataset: d1-pancreas
+    text: rank rule chosen on D1 validation
   grid:
     n_neighbors: [5, 15, 30]
     weights: [uniform, distance]

@@ -115,6 +115,11 @@ def test_few_shot_run_takes_its_hyperparameters_from_the_full_data_run(
     record = _record(runner.run(few, 0, runs).run_dir)
     assert record.hyperparameters_from == full.run_id
     assert record.selected_params == full.selected_params
+    # The runner tells the model it is a few-shot run: k=10 on 5 classes is 50 cells, so
+    # the rank is min(10, 50 // 5) and the neighbours are at most 10.
+    assert record.fit_info["pca_rank"] == 10
+    assert record.fit_info["selected_fit"]["n_neighbors_used"] <= 10
+    assert full.fit_info["selected_fit"]["n_neighbors_used"] == full.selected_params["n_neighbors"]
     assert record.selection is None
     assert not record.val_labels_given
     # The run id and the config hash are those of the grid config, not of the one candidate.

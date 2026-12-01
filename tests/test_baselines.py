@@ -24,6 +24,7 @@ PARAMS: dict[str, dict[str, Any]] = {
     "pca_knn": {
         "n_top_genes": 100,
         "n_components": 10,
+        "few_shot_cells_per_component": 5,
         "grid": {"n_neighbors": [5, 15], "weights": ["uniform", "distance"]},
     },
     "mlp": {
@@ -279,3 +280,48 @@ def test_logistic_regression_records_whether_each_fit_hit_its_iteration_cap(
     assert by_solver["lbfgs"]["hit_iteration_cap"] is False
     assert by_solver["lbfgs"]["n_iter"] < by_solver["lbfgs"]["max_iter"] == 200
     assert model.fit_info_["selected_fit"]["solver"] in by_solver
+
+
+def test_pca_rank_rule_matches_hand_computed_cases() -> None:
+    from scfm_bench.models.knn import pca_rank
+
+    # Full data: the configured rank, capped by cells - 1 and by genes.
+    assert pca_rank(50, 6597, 2000, None) == 50
+    assert pca_rank(50, 30, 2000, None) == 29
+    assert pca_rank(50, 6597, 20, None) == 20
+    # Few-shot: also at most cells // 5.
+    assert pca_rank(50, 50, 2000, 5) == 10
+    assert pca_rank(50, 100, 2000, 5) == 20
+    assert pca_rank(50, 250, 2000, 5) == 50
+    assert pca_rank(50, 922, 2000, 5) == 50
+    assert pca_rank(50, 4, 2000, 5) == 1
+
+
+def test_knn_few_shot_rules_apply_only_in_few_shot_runs(adata: AnnData) -> None:
+    train, val, test = _sides(adata)
+    few = train[train.obs.groupby(LABEL_COL, observed=True).head(5).index].copy()
+    params = single_candidate_params(
+        {**PARAMS["pca_knn"], "n_components": 50}, {"n_neighbors": 15, "weights": "distance"}
+    )
+
+    few_shot = _build("pca_knn", params=params)
+    few_shot.few_shot_k = 5
+    few_shot.fit(few, None)
+    # 25 cells: rank 25 // 5 = 5, neighbours min(15, 5) = 5.
+    assert few_shot.fit_info_["pca_rank"] == 5
+    assert few_shot.pca.n_components_ == 5  # type: ignore[attr-defined]
+    assert few_shot.fit_info_["selected_fit"] == {"n_neighbors_used": 5}
+
+    # The same cells without the few-shot flag keep the full-data behaviour.
+    plain = _build("pca_knn", params=params)
+    plain.fit(few, None)
+    assert plain.fit_info_["pca_rank"] == 24
+    assert plain.fit_info_["selected_fit"] == {"n_neighbors_used": 15}
+
+    full = _build("pca_knn", params={**PARAMS["pca_knn"], "n_components": 50})
+    full.fit(train, val)
+    assert full.fit_info_["pca_rank"] == 50
+    assert (
+        full.fit_info_["selected_fit"]["n_neighbors_used"] == full.selected_params_["n_neighbors"]
+    )
+    assert macro_f1_on(test.obs[LABEL_COL].astype(str).tolist(), few_shot.predict(test)) > 0.5

@@ -62,6 +62,7 @@ SUMMARY_COLUMNS = (
     "predict_s",
     "total_s",
     "concurrent_jobs",
+    "note",
     "git_sha",
     "git_dirty",
     "config_sha256",

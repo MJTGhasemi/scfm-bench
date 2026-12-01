@@ -39,11 +39,14 @@ def _k_order(label: str) -> int:
 
 
 def _model_labels(rows: pd.DataFrame) -> list[str]:
-    """The model name, marked when the run also learned from unlabelled cells."""
-    return [
-        f"{model} ({SEMI_SUPERVISED})" if n_unlabelled > 0 else str(model)
-        for model, n_unlabelled in zip(rows["model"], rows["n_unlabelled"], strict=True)
-    ]
+    """The model name, marked when the run learned from unlabelled cells or carries a note."""
+    labels = []
+    for model, n_unlabelled, note in zip(
+        rows["model"], rows["n_unlabelled"], rows["note"], strict=True
+    ):
+        marks = ([SEMI_SUPERVISED] if n_unlabelled > 0 else []) + ([] if pd.isna(note) else [note])
+        labels.append(f"{model} ({'; '.join(marks)})" if marks else str(model))
+    return labels
 
 
 def _labelled(rows: pd.DataFrame) -> pd.DataFrame:
@@ -153,11 +156,19 @@ def label_efficiency_table(summary: pd.DataFrame) -> pd.DataFrame:
     if rows.empty:
         return pd.DataFrame()
     rows = rows.reset_index(drop=True).copy()
-    # One row per model: mark it if any of its few-shot runs was semi-supervised.
+    # One row per model: mark it if any of its few-shot runs was semi-supervised or noted.
     semi = set(rows.loc[rows["n_unlabelled"] > 0, "model"])
-    rows["model"] = [
-        f"{m} ({SEMI_SUPERVISED} at k < full)" if m in semi else m for m in rows["model"]
-    ]
+    notes = {
+        (dataset, model): note
+        for dataset, model, note in zip(rows["dataset"], rows["model"], rows["note"], strict=True)
+        if not pd.isna(note)
+    }
+    labels = []
+    for dataset, model in zip(rows["dataset"], rows["model"], strict=True):
+        marks = [SEMI_SUPERVISED] if model in semi else []
+        marks += [notes[(dataset, model)]] if (dataset, model) in notes else []
+        labels.append(f"{model} ({'; '.join(marks)} at k < full)" if marks else model)
+    rows["model"] = labels
     rows["k"] = _k_labels(rows["k"])
     stats = rows.groupby(["dataset", "model", "k"])["macro_f1"].agg(["mean", "std", "count"])
     cells = stats.apply(

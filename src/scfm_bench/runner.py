@@ -316,6 +316,7 @@ def run(
     load_data_s = time.perf_counter() - total_start
 
     model = build_model(model_config, seed)
+    model.few_shot_k = config.k
     fitted = _fit_and_predict(model, adata, split, loaded.train_pool)
     predictions = fitted.predictions
 

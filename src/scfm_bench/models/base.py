@@ -40,6 +40,9 @@ class CellTypeModel(ABC):
         self.selected_params_: dict[str, Any] = {}
         self.selection_: list[dict[str, Any]] = []
         self.fit_info_: dict[str, Any] = {}
+        # Set by the runner for a few-shot run: the labelled cells per class. None at
+        # full data. A model may use it for fixed, label-free few-shot rules.
+        self.few_shot_k: int | None = None
 
     @abstractmethod
     def fit(

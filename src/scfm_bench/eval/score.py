@@ -212,6 +212,14 @@ def scopes_for(
     return scopes
 
 
+def few_shot_note(record: RunRecord) -> str | None:
+    """The footnote a model's config attaches to its few-shot runs on this dataset, if any."""
+    note = record.config.get("model", {}).get("params", {}).get("few_shot_note")
+    if record.k is None or not isinstance(note, dict) or note.get("dataset") != record.dataset:
+        return None
+    return str(note["text"])
+
+
 def score_scope(run: RunPredictions, scope: Scope, config: ScoringConfig) -> dict[str, Any]:
     """One summary row: metrics on the scope's cells, macro-averaged over its classes."""
     n_labels = len(run.labels)
@@ -263,6 +271,7 @@ def score_scope(run: RunPredictions, scope: Scope, config: ScoringConfig) -> dic
         "predict_s": record.timings.predict_s,
         "total_s": record.timings.total_s,
         "concurrent_jobs": record.concurrent_jobs,
+        "note": few_shot_note(record),
         "git_sha": record.git_sha,
         "git_dirty": record.git_dirty,
         "config_sha256": record.config_sha256,
