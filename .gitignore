@@ -17,3 +17,7 @@ data/*
 # Run outputs stay out of git; the summary table that every reported number comes from stays in.
 results/*
 !results/summary.parquet
+# Summaries kept for a before/after comparison (docs/DECISIONS.md).
+!results/archive/
+results/archive/*
+!results/archive/*.parquet
