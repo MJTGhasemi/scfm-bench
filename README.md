@@ -83,6 +83,13 @@ the `scvi` extra (scvi-tools and PyTorch) for baseline B5; `make setup EXTRAS=` 
 - B1, B3 and B4 also choose between unweighted and class-balanced training on validation
   macro-F1. That option was added after the first D1 test scores were seen
   (`docs/DECISIONS.md`); the scores before it are in `results/archive/`.
+- B1's L1 fits (saga) stop at a cap of 500 iterations. The cap was 200 in the first runs
+  and was raised by a rule written down before a probe on training and validation cells:
+  fits at 500 have not converged by the solver's tolerance, but in the probe each is
+  within 0.005 of the validation macro-F1 of its converged fit. The 200 cap had been
+  acting as extra regularisation that raised L1 validation scores. This change was made
+  after test scores were seen; the B1 scores before it are in `results/archive/`
+  (`docs/DECISIONS.md`, B1 saga cap).
 - `make baselines` runs one process per run, skips complete runs, and needs a clean git
   tree. `make baselines JOBS=8` runs eight at a time; timings from such runs are marked
   contended in the tables and are not a cost measurement.

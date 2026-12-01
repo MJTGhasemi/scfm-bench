@@ -12,6 +12,7 @@ l1_ratio: 1.0
 class_weight: null
 C: [0.1, 1.0]
 max_iter: [200, 500, 1000, 2000]
+# The cap in force when the probe was run (configs/models/lr.yaml then had 200).
 current_cap: 200
 tolerance: 0.005
 output_dir: results/probes/saga_cap

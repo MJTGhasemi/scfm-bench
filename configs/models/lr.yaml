@@ -3,12 +3,14 @@
 # strength C, and class weighting (null = unweighted). L2 uses lbfgs, L1 uses saga; both
 # stop at a fixed iteration cap. class_weight was added after the D1 test scores were seen
 # (docs/DECISIONS.md, Stage 4 amendments).
+# The saga cap was 200 in the first runs and was set to 500 on 2026-12-01 by a rule logged
+# before a probe on training and validation cells (docs/DECISIONS.md, B1 saga cap).
 name: lr
 kind: lr
 params:
   n_top_genes: 2000
   max_iter_lbfgs: 1000
-  max_iter_saga: 200
+  max_iter_saga: 500
   grid:
     l1_ratio: [0.0, 1.0]
     C: [0.01, 0.1, 1.0]

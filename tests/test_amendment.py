@@ -51,3 +51,18 @@ def test_update_replaces_only_the_marked_section(tmp_path: Path) -> None:
     doc.write_text("no markers")
     with pytest.raises(ValueError, match="exactly one pair"):
         amendment.update_document(doc, "x")
+
+
+def test_model_table_covers_every_dataset_and_markers_match_the_default(tmp_path: Path) -> None:
+    before, after = _summary(tmp_path / "b" / "runs", 60), _summary(tmp_path / "a" / "runs", 20)
+
+    table = amendment.model_amendment_table(before, after, "lr")
+
+    assert list(table.columns[:3]) == ["dataset", "split", "k"]
+    assert table[["dataset", "k"]].to_dict("records") == [
+        {"dataset": "other", "k": "full"},
+        {"dataset": "toy", "k": "5"},
+        {"dataset": "toy", "k": "full"},
+    ]
+    assert amendment.model_amendment_table(before, after, "absent").empty
+    assert amendment.markers("amendment-table") == (amendment.BEGIN, amendment.END)
