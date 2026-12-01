@@ -3,9 +3,9 @@
 # reference) was fixed by MJ before the probe was run.
 model: configs/models/lr.yaml
 datasets:
-  - configs/datasets/d1_pancreas.yaml
-  - configs/datasets/d2_immune.yaml
-  - configs/datasets/d3_ms.yaml
+  - configs/runs/d1-pancreas.dataset.yaml
+  - configs/runs/d2-immune.dataset.yaml
+  - configs/runs/d3-ms.dataset.yaml
 split: ood
 seed: 0
 l1_ratio: 1.0
