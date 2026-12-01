@@ -1,0 +1,11 @@
+{
+  "dataset": "d1-pancreas",
+  "C": 0.1,
+  "max_iter": 500,
+  "n_train": 6597,
+  "n_val": 1909,
+  "val_macro_f1": 0.9715449408730097,
+  "n_iter": 500,
+  "converged": false,
+  "fit_s": 141.9129584999755
+}

@@ -1,0 +1,11 @@
+{
+  "dataset": "d2-immune",
+  "C": 1.0,
+  "max_iter": 200,
+  "n_train": 19171,
+  "n_val": 2586,
+  "val_macro_f1": 0.8493531191708452,
+  "n_iter": 200,
+  "converged": false,
+  "fit_s": 324.5078554577194
+}

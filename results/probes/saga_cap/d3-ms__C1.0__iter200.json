@@ -1,0 +1,11 @@
+{
+  "dataset": "d3-ms",
+  "C": 1.0,
+  "max_iter": 200,
+  "n_train": 14851,
+  "n_val": 2541,
+  "val_macro_f1": 0.738979746359232,
+  "n_iter": 200,
+  "converged": false,
+  "fit_s": 293.50383016699925
+}
