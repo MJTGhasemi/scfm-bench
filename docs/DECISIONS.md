@@ -777,6 +777,26 @@ only. The table is generated (`python -m scfm_bench.report.amendment --update`).
   the larger grid selected a different candidate on validation and that candidate does
   worse on the OOD test set. Selection is on validation only, so nothing was changed.
 
+### The D2 and D3 runs (2026-12-01)
+
+- Both grids ran from a clean tree at commit 807bfbb, all 175 runs each, with no failed
+  run and nothing cut. The B0 runs are the earlier sequential ones and were not rerun.
+- **Both sanity checks pass on all three datasets** (`make sanity`; the per-row tables
+  are printed by `make score`).
+- **B1 on D2 is reported from fits that did not converge.** On D2, validation selected an
+  L1 candidate in every full-data run of both splits, and every saga fit stops at the
+  200-iteration cap, so the D2 full-data and few-shot B1 scores come from capped fits. On
+  D1 and D3 validation selected L2 (lbfgs) fits, none of which reached its cap. The
+  counts come from `python -m scfm_bench.report.convergence` (printed by `make score`).
+  The cap was fixed before any run and kept by MJ's decision; nothing was changed.
+- **The B2 few-shot rule was not adjusted.** D2 and D3 are its untouched check: every B2
+  few-shot run is above B0, but B2 is still the weakest baseline at small k on both, by a
+  wide margin on D3 (label-efficiency table). That is reported as it is.
+- **Observed, not explained:** on every dataset at least one baseline scores higher on the
+  OOD test set from a larger few-shot subset than from the full training set (most
+  clearly B1 on D1 and D2; label-efficiency table). The few-shot
+  subsets are class-balanced and the full training set is not; this was not tested.
+
 ### Choices made while building
 
 - **Class weighting.** `null` is unweighted; `balanced` is scikit-learn's definition
@@ -802,5 +822,8 @@ only. The table is generated (`python -m scfm_bench.report.amendment --update`).
   option** (none or balanced, selected on validation macro-F1), or the comparison with
   B1, B3 and B4 is not like for like.
 - Stage 8: the README and report must say which baseline choices were made after D1 test
-  scores were seen (class weighting, and whatever is decided for B2).
+  scores were seen (class weighting, and the B2 few-shot rule).
+- **For MJ before Stage 5: B1's saga cap on D2.** The selected D2 fits are all at the
+  cap (above). Options are to leave it and report it, or to raise the cap for every
+  dataset and rerun B1; either way it is a change to decide, not one to make silently.
 

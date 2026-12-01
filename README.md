@@ -1,6 +1,6 @@
 # scfm-bench
 
-**Status: Stage 4 (baselines), in progress. No foundation model has been run yet.** The
+**Status: Stage 4 (baselines) is complete on D1, D2 and D3. No foundation model has been run yet.** The
 three datasets build from their public sources, their splits are frozen, the baselines B0
 to B5 are implemented, and saved predictions are scored into `results/summary.parquet`.
 Which baseline runs exist is whatever `make score` prints; there is no comparison with a
