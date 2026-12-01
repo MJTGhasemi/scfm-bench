@@ -70,18 +70,18 @@ def amendment_table(before: pd.DataFrame, after: pd.DataFrame, dataset: str) -> 
     )
 
 
-def update_document(path: Path, table: str) -> None:
+def update_document(path: Path, table: str, *, begin: str = BEGIN, end: str = END) -> None:
     """Replace the text between the marker lines of `path` with `table`.
 
     Raises:
         ValueError: if the file does not hold exactly one pair of markers.
     """
     text = path.read_text()
-    if text.count(BEGIN) != 1 or text.count(END) != 1:
-        raise ValueError(f"{path} must hold exactly one pair of amendment-table markers")
-    head, rest = text.split(BEGIN)
-    _, tail = rest.split(END)
-    path.write_text(f"{head}{BEGIN}\n\n{table}\n\n{END}{tail}")
+    if text.count(begin) != 1 or text.count(end) != 1:
+        raise ValueError(f"{path} must hold exactly one pair of markers {begin!r} and {end!r}")
+    head, rest = text.split(begin)
+    _, tail = rest.split(end)
+    path.write_text(f"{head}{begin}\n\n{table}\n\n{end}{tail}")
 
 
 def main(argv: Sequence[str] | None = None) -> None:

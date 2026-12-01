@@ -21,3 +21,5 @@ results/*
 !results/archive/
 results/archive/*
 !results/archive/*.parquet
+# Probe rows (small JSON) that a table in docs/DECISIONS.md is generated from.
+!results/probes/

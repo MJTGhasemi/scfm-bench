@@ -1,0 +1,17 @@
+# Probe of B1's saga iteration cap (docs/DECISIONS.md, 2026-12-01). Training and validation
+# cells of the OOD split only; no test cell is read. The decision rule (tolerance,
+# reference) was fixed by MJ before the probe was run.
+model: configs/models/lr.yaml
+datasets:
+  - configs/datasets/d1_pancreas.yaml
+  - configs/datasets/d2_immune.yaml
+  - configs/datasets/d3_ms.yaml
+split: ood
+seed: 0
+l1_ratio: 1.0
+class_weight: null
+C: [0.1, 1.0]
+max_iter: [200, 500, 1000, 2000]
+current_cap: 200
+tolerance: 0.005
+output_dir: results/probes/saga_cap
