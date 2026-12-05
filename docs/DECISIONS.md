@@ -986,3 +986,210 @@ Rule outcome: set the cap to 500 (was 200) and rerun B1.
 - **Stage 7: test why few-shot beats full data on OOD for B1.** For example, fit B1 on a
   class-balanced subsample of the full training set and compare with the full-data and
   few-shot runs.
+
+## 2026-12-05: Stage 5 (scGPT, D1 pilot)
+
+Run on a rented GPU pod (1x RTX 4090, $0.90 per hour, `configs/compute.yaml`); only
+`/workspace` persists. Scores are in `results/summary.parquet`; the pilot readout is
+`docs/PILOT.md`. This entry records sources, rules and reasons, not results.
+
+### Pre-flight (2026-12-05)
+
+- `results/runs/` holds the 531 baseline runs copied from the Mac. Rescoring them into a
+  scratch file reproduced the committed `results/summary.parquet` exactly (same rows,
+  runs and columns, every value equal). The committed file was not touched.
+- The pod's rebuilt data have the same SHA-256 and build hashes as the Mac's; only the
+  download and build timestamps in `data/manifest.json` and the data cards changed.
+- Hardware: RTX 4090 (compute capability 8.9, 24 GiB), NVIDIA driver 595.112.07, CUDA
+  13.2 on the host; 32 CPUs, 124 GB RAM. `/workspace` is a network file system.
+
+### Verified facts (official sources, 2026-12-05)
+
+- **Source.** `https://github.com/bowang-lab/scGPT`, pinned to commit
+  `cebd6fae655b9c585a4807daa3ac31bb764f06b4` (main on 2026-04-27, `pyproject.toml`
+  version 0.2.5, not on PyPI). The newest PyPI release, 0.2.4 (2025-03-31), imports
+  torchtext, which has no build for current torch. The pinned commit includes PR #351
+  ("cuda-12.8 and FlashAttention 2.x compatibility"): a pure-Python vocabulary and a
+  mapping from the checkpoint's FlashAttention-1 weight names in `load_pretrained`. The
+  source tarball is kept at `/workspace/vendor/` (SHA-256
+  46be386b0fae377844f908a007cdda2a7c29c75667e8460b88879b60a677bb81).
+- **Python and torch.** `pyproject.toml` at that commit: `requires-python >=3.7.12,<4`,
+  `torch>=1.13.0`, and an `fa2` extra with `torch>=2.2.0`, `flash-attn>=2.8.0`. The README
+  still says Python >= 3.7.13 and recommends `flash-attn<1.0.5` with CUDA 11.7 (written
+  May 2023, before PR #351). Chosen: Python 3.11 (the repo's), torch 2.8.0+cu128 from the
+  PyTorch cu128 index, flash-attn 2.8.3 from the official release wheel
+  `flash_attn-2.8.3+cu12torch2.8cxx11abiTRUE-cp311-cp311-linux_x86_64.whl` (SHA-256
+  3d41b2fc55753faa7f45d6568ea73a96b96afb48b82994ab9b49bcbcb6c87588, the hash uv computed
+  from the GitHub URL). flash-attn publishes no wheel for newer torch, so torch 2.8 is the
+  newest pair with an official wheel.
+- **Checkpoint.** README, "Pretrained scGPT Model Zoo": whole-human, Google Drive folder
+  `https://drive.google.com/drive/folders/1oWh_-ZRdhtoGQ2Fw24HP41FgLoomVo-y`, downloaded
+  with gdown 6.5.2 to `/workspace/models/scgpt-whole-human/`. SHA-256: `args.json`
+  c18e075e018140cb8b2d9029387b9de26607a5ce6a8ccabd6ead70cd76b95d60, `best_model.pt`
+  6cb5d451ab5c4b33eb673adbe4fddc61d2389df1b89b7651a9fe2e557572b922, `vocab.json`
+  acca93d114ca62c3f0f50debbd23e8c87f0714f4737764454f6b2b13f2e8580f. `args.json`: 12
+  layers, 8 heads, embedding size 512, pad value -2, 51 bins, `max_seq_len` 1200. The
+  configs carry these hashes and the loader refuses a mismatch (checked by changing one).
+- **Gene table.** `gene_info.csv`, linked from the README
+  (`https://github.com/bowang-lab/scGPT/files/13243634/gene_info.csv`), SHA-256
+  ae60243501b343487c766817d0957a6231182af5129ce6b940024dc647161256: Ensembl ID to the
+  vocabulary's gene name, every name in the vocabulary, no duplicate IDs.
+- **Annotation fine-tuning recipe**, `tutorials/Tutorial_Annotation.ipynb` at the pinned
+  commit: CLS loss only (no MLM, MVC, ECS or DAB), 10 epochs, lr 1e-4, batch 32, dropout
+  0.2, Adam with eps 1e-4 under AMP, StepLR gamma 0.9 per epoch, gradient clipping 1.0, 51
+  bins, `max_seq_len` 3001, zero-count genes left out, `<cls>` prepended with value 0, a
+  3-layer classifier head on the `<cls>` embedding, no frozen layers. Validation is a
+  random 10% of the reference cells and the epoch with the lowest validation loss is kept.
+  The tutorial selects no genes (`subset_hvg=False`): the MS files arrive with 3,000.
+- **Zero-shot embedding recipe**, `scgpt/tasks/cell_emb.py` (`embed_data`): every
+  expressed gene in the vocabulary, binned per cell, then at most `max_length` 1200 tokens
+  (genes sampled at random), `<cls>` with the pad value, batch 64, the `<cls>` output
+  L2-normalised. The reference-mapping tutorial classifies with k = 10 nearest neighbours.
+- **Pretraining corpus**, `data/cellxgene/data_config.py`: CELLxGENE Census `2023-05-08`,
+  cells with `disease == 'normal'` and `suspension_type != 'na'`.
+- **The authors' MS files**, the Drive folder linked from the annotation tutorial
+  (`https://drive.google.com/drive/folders/1Qd42YNabzyr2pWt9xoY4cVMTAxsNBt4v`):
+  `c_data.h5ad` (SHA-256 ff081db1…5f3a, every cell `normal`) and
+  `filtered_ms_adata.h5ad` (b7134372…54cb, every cell `multiple sclerosis`), both with the
+  same 3,000 genes in the same order and 18 cell types; full hashes are in
+  `configs/repro/scgpt_ms.yaml`. Their cell counts equal the preprint's (Stage 2 entry),
+  which settles the Stage 2 open point that the reference holds only control donors. The
+  values are normalised (log1p, not integers). The gene table has a `highly_variable_rank`
+  column, which scanpy writes only for the seurat_v3 flavour.
+- **Not verified: the paper's MS number.** The Nature Methods article
+  (10.1038/s41592-024-02201-0) is not open access, and bioRxiv returned 403 to this
+  machine. I did not try other routes. The reproduction compares with the tutorial's
+  saved output at the pinned commit instead (in `configs/repro/scgpt_ms.yaml`). Numbers
+  for scGPT on MS in third-party papers are not the authors' and are not used.
+
+### The scGPT environment
+
+- `envs/scgpt/` is its own uv project with its own `uv.lock`; the baseline environment is
+  unchanged. They cannot be one: scGPT declares `scvi-tools<1.0`, B5 uses scvi-tools 1.4.
+- `[[tool.uv.dependency-metadata]]` replaces scGPT's declared requirements with the ones
+  the code paths used here import. Left out, and never imported: `scvi-tools`, `scib`,
+  `cell-gears`, `orbax` (they conflict with numpy 2 or this Python), `umap-learn`,
+  `leidenalg`. numpy, scanpy and anndata resolve to the baseline environment's versions.
+- **Local copy.** On `/workspace` (a network file system) importing torch took minutes.
+  `make setup-scgpt` also builds the same lock into `/root/venvs/scgpt` on local disk, and
+  jobs run from there (`SCGPT_PY` in the Makefile). Both copies hold the same 123
+  packages (`uv pip freeze` compared). `/root` does not survive the pod: rebuild with
+  `make setup-scgpt` (the uv cache is on `/workspace`).
+- **Checks run**: scGPT's own `test_flash_attn.py` and `test_tokenizer.py` (all pass
+  but five skipped by their own conditions: two FlashAttention-1-only tests and three that
+  need torchtext, which this install leaves out); scGPT's
+  `diagnose_flash_attn.py --amp` (FlashAttention-2 on every layer, "No obvious issues
+  detected"); `make test-scgpt`, which checks that the fine-tuning tokens equal scGPT's
+  `binning` plus `tokenize_batch`, that zero-shot tokens are sampled after binning, that
+  every pretrained weight loads, and that embeddings are unit-norm and do not depend on
+  the other cells in the batch.
+
+### Gene coverage against the scGPT vocabulary
+
+D1 and D2 have gene symbols and match the vocabulary by name. D3 has Ensembl IDs and
+matches through `gene_info.csv`. Generated by `python -m scfm_bench.models.scgpt.coverage`.
+
+<!-- scgpt-coverage-table:begin (generated by scfm_bench.models.scgpt.coverage; do not edit) -->
+
+| dataset | matched through | genes | genes in vocabulary | share of genes | share of counts | genes sharing a token | share of counts on shared tokens |
+|---|---|---:|---:|---:|---:|---:|---:|
+| d1-pancreas | symbol | 19093 | 18160 | 0.951 | 0.975 | 0 | 0.0000 |
+| d2-immune | symbol | 12303 | 12077 | 0.982 | 0.992 | 0 | 0.0000 |
+| d3-ms | ensembl | 44252 | 43150 | 0.975 | 0.997 | 0 | 0.0000 |
+| d3-ms (not used) | Ensembl 107 symbol | 44252 | 28247 | 0.638 | 0.936 | 9 | 0.0002 |
+
+<!-- scgpt-coverage-table:end -->
+
+**D3 proposal, waiting for MJ before any D3 run:** match through Ensembl IDs and
+`gene_info.csv`. Genes that land on the same token have their counts summed per cell;
+the table shows how many there are. Genes not in the vocabulary are dropped. The other
+route, through the dataset's Ensembl 107 symbol column (the "not used" row), matches far
+fewer genes, because many symbols are empty and some are duplicated.
+
+### Pretraining overlap (checked 2026-12-05)
+
+No source study of D1, D2 or D3 is in CELLxGENE Census `2023-05-15`, the LTS build
+closest to the `2023-05-08` build scGPT pretrained on (that one is no longer published).
+Scripts, the census dataset table and the output are in `scripts/pretraining_overlap/`.
+
+- No census `collection_doi` matches the DOI of any source study: D1 Baron 2016,
+  Muraro 2016, Segerstolpe 2016, Grün 2016 (CEL-seq, GSE81076), Lawlor 2017 (Fluidigm
+  C1, GSE86469) and the dropped Xin 2016; D2 Oetjen 2018, Freytag 2018, Sun 2019; D3
+  Schirmer 2019. The DOIs were checked against GEO or BioStudies and PubMed.
+- The census has no human cells from inDrop, CEL-seq2 or Smart-seq2 pancreas outside
+  Tabula Sapiens, and none from CEL-seq, Fluidigm C1 or SMARTer at all. The only inDrop
+  and CEL-seq2 cells are tumour cells, which fail scGPT's `normal` filter.
+- The census has no `multiple sclerosis` cells, and no collection carries Schirmer's DOI
+  or name, so its control donors are not there either.
+- Limits: a stand-in build, and matching by DOI, title, assay and donor, not by cell
+  barcode. A reprocessed copy inside a large atlas under another DOI is ruled out only
+  indirectly. The 10x PBMC 10k v3 sample (in D2) has no DOI and was checked by title only.
+
+### Choices made while building (before any benchmark run)
+
+- **R1 (zero-shot kNN).** Embeddings as `embed_data` makes them (above), from the frozen
+  checkpoint with every weight loaded. kNN with k = 10 as in the reference-mapping
+  tutorial, uniform votes, Euclidean distance on the unit-norm vectors. In few-shot runs
+  k is capped at the number of cells per class, as for B2. The grid has one point, so
+  nothing is selected on validation.
+- **R2 (linear probe).** The same embeddings, standardised with training-cell mean and
+  SD, then B1's L2 logistic regression grid (C, class weight), selected on validation
+  macro-F1.
+- **Embeddings are cached** per dataset, split and seed (`results/cache/scgpt_emb`, not
+  in git), keyed by the checkpoint hashes, the settings and package versions. Each cell's
+  token sample depends only on the seed and its barcode, so a cell has the same tokens in
+  every run and the cache does not depend on which cells were embedded together.
+- **R3 (fine-tune).** The tutorial recipe above. The grid is three learning rates
+  (3e-5, 1e-4, 3e-4) times class weighting (none, balanced, as the baselines offer):
+  six candidates, chosen on validation macro-F1; within each candidate the epoch with the
+  lowest validation loss is kept, as in the tutorial.
+- **R3 genes.** 3,000 highly variable genes (the paper's number), selected on training
+  cells only after the vocabulary filter. Full-data runs use seurat_v3 on raw counts, as
+  the authors did for the MS files. Few-shot runs use the baselines' procedure (log1p
+  CP10k, scanpy `seurat`), because seurat_v3's loess fit failed on 32 cells in the overfit
+  smoke stage ("There are other near singularities as well"). The flavour is fixed by
+  regime, not chosen by catching the error. seurat_v3 runs on both full D1 training sets.
+- **R3 few-shot.** No validation labels: the learning rate and class weighting come from
+  the full-data run of the same split and seed, training runs a fixed 2,000 steps (the B3
+  precedent) with the learning-rate decay spread over 10 equal stages, and the last step
+  is kept.
+- **Tokens.** Per cell, as scGPT does it: bins over the cell's expressed genes, ties
+  broken with a per-cell seed. Batches are padded to their longest cell rather than to
+  3001; the padding mask makes the outputs the same.
+- **GPU fields in `run.json`** (`gpu`): device, total memory, driver, CUDA runtime, peak
+  memory allocated and reserved, GPU-hours (the run's wall-clock time, Python start-up
+  excluded, because the whole pod is billed while a run holds it) and cost at the
+  `configs/compute.yaml` price. CPU-only runs record none.
+
+### Smallest runs first (2026-12-05)
+
+`python -m scfm_bench.models.scgpt.smoke`, training and validation cells only, results in
+`results/smoke_scgpt/` (not in git):
+
+1. **Overfit**: 34 training cells (stratified, 10 classes), 200 steps. Every cell was
+   predicted correctly (`passed: true`).
+2. **Subset**: one epoch on 1,000 training cells per split, scored on validation cells,
+   plus 2,000 cells embedded. Validation macro-F1 was above the majority-class level on
+   both splits, and every embedding had unit norm. The measured seconds per step, cells
+   per second and peak memory feed `scripts/forecast_scgpt_d1.py`, which printed the D1
+   pilot forecast before any benchmark run (below MJ's $25 cap).
+
+### Reproduction check (separate from the benchmark)
+
+`python -m scfm_bench.repro.scgpt_ms`, config `configs/repro/scgpt_ms.yaml`, outputs
+under `results/repro/` (never `results/runs/` or the summary). The same model class as
+R3, with the tutorial's single setting (lr 1e-4, unweighted loss), on the authors'
+reference and query files, with a random 10% of reference cells as validation, five
+seeds. No gene selection, because the files already hold the authors' 3,000 genes. The
+metrics are the tutorial's (scikit-learn macro averages over the labels present in truth
+or prediction), computed only from saved predictions. Generated table:
+
+<!-- scgpt-repro-table:begin (generated by scfm_bench.repro.scgpt_ms; do not edit) -->
+<!-- scgpt-repro-table:end -->
+
+Differences from the tutorial that remain by design: bin ties are broken with per-cell
+seeds (the tutorial seeds numpy once for all cells), batches are padded to their longest
+cell, and five seeds are reported instead of one run. The same as the tutorial: one
+shuffle of the training cells, then the same batch order every epoch; per-cell binning,
+which makes the tutorial's per-cell normalisation of these already-normalised values
+irrelevant to the tokens.

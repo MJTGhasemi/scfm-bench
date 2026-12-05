@@ -1,0 +1,44 @@
+# F1 scGPT, R3: full fine-tuning for annotation. Committed before any scGPT run.
+# Fixed settings are the authors' annotation tutorial (tutorials/Tutorial_Annotation.ipynb
+# at scGPT commit cebd6fa): 10 epochs, batch 32, dropout 0.2, Adam with eps 1e-4 under AMP,
+# learning rate x0.9 per epoch, gradient clipping at 1.0, 51 bins, 3000 highly variable
+# genes (the paper's number) with <cls> -> max_len 3001, zero genes excluded, the epoch with
+# the lowest validation loss kept. Highly variable genes are chosen on the training cells
+# only. The annotation tutorial selects none (the authors' MS files arrive with 3000 genes,
+# chosen with seurat_v3, which their highly_variable_rank column shows); full-data runs use
+# seurat_v3 on raw counts, as the authors did. Its loess fit failed on 32 cells in the
+# overfit smoke stage, before any benchmark run, so few-shot runs use the baselines'
+# procedure (log1p CP10k, scanpy "seurat" flavour). docs/DECISIONS.md, Stage 5.
+# Grid (6 candidates), selected on validation macro-F1: 3 learning rates around the authors'
+# 1e-4 and class weighting (null = unweighted; balanced = scikit-learn's weights in the loss).
+# Few-shot runs: the full-data run's candidate, a fixed 2000 optimizer steps (B3's fixed
+# length) with the learning rate x0.9 ten times over them, last step kept.
+name: scgpt-ft
+kind: scgpt_finetune
+params:
+  checkpoint:
+    checkpoint_dir: /workspace/models/scgpt-whole-human
+    checkpoint_sha256:
+      args.json: c18e075e018140cb8b2d9029387b9de26607a5ce6a8ccabd6ead70cd76b95d60
+      best_model.pt: 6cb5d451ab5c4b33eb673adbe4fddc61d2389df1b89b7651a9fe2e557572b922
+      vocab.json: acca93d114ca62c3f0f50debbd23e8c87f0714f4737764454f6b2b13f2e8580f
+    gene_info_path: /workspace/models/scgpt-gene-info/gene_info.csv
+    gene_info_sha256: ae60243501b343487c766817d0957a6231182af5129ce6b940024dc647161256
+    use_flash_attn: true
+  n_hvg: 3000
+  hvg_flavor: seurat_v3
+  hvg_flavor_few_shot: seurat
+  n_bins: 51
+  max_len: 3001
+  epochs: 10
+  batch_size: 32
+  eval_batch_size: 32
+  dropout: 0.2
+  schedule_ratio: 0.9
+  adam_eps: 0.0001
+  grad_clip: 1.0
+  amp: true
+  few_shot_steps: 2000
+  grid:
+    lr: [0.00003, 0.0001, 0.0003]
+    class_weight: [null, balanced]

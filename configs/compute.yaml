@@ -1,0 +1,5 @@
+# The rented GPU machine (Stage 5 onward). The runner reads this for runs of models that use
+# the GPU and records GPU-hours and cost in run.json. GPU-hours are the run's wall-clock
+# time (data loading, fit and predict; Python start-up excluded), because the whole machine
+# is rented for that time. The price is what MJ pays for the pod (1x RTX 4090).
+gpu_hourly_usd: 0.90

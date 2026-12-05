@@ -9,6 +9,7 @@ from scfm_bench.models.knn import PcaKnnModel
 from scfm_bench.models.lr import LogisticRegressionModel
 from scfm_bench.models.majority import MajorityClassModel
 from scfm_bench.models.mlp import MlpModel
+from scfm_bench.models.scgpt.models import ScGptFineTuneModel, ScGptKnnModel, ScGptProbeModel
 from scfm_bench.models.scvi_lr import ScviLrModel
 
 MODEL_KINDS: dict[str, type[CellTypeModel]] = {
@@ -18,6 +19,9 @@ MODEL_KINDS: dict[str, type[CellTypeModel]] = {
     "mlp": MlpModel,
     "lightgbm": LightGbmModel,
     "scvi_lr": ScviLrModel,
+    "scgpt_knn": ScGptKnnModel,
+    "scgpt_probe": ScGptProbeModel,
+    "scgpt_finetune": ScGptFineTuneModel,
 }
 
 

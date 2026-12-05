@@ -1,0 +1,33 @@
+# Reproduction check (Stage 5), separate from the benchmark: scGPT fine-tuned on the
+# authors' own copy of the multiple sclerosis dataset with their split, compared with the
+# number the authors published. Results go to results/repro/, never into results/runs/ or
+# results/summary.parquet. docs/DECISIONS.md, Stage 5.
+reference_path: data/repro/scgpt_ms/c_data.h5ad
+query_path: data/repro/scgpt_ms/filtered_ms_adata.h5ad
+# From the official Drive folder https://drive.google.com/drive/folders/1Qd42YNabzyr2pWt9xoY4cVMTAxsNBt4v
+# (linked from tutorials/Tutorial_Annotation.ipynb and data/README.md), downloaded 2026-12-05.
+reference_sha256: ff081db156e6faa6956618e67694ed1beab111075759963e7a24a5d98c735f3a
+query_sha256: b7134372c16764b650cc90171471a9125a6100a9f71d0bf091ea2f33430a54cb
+label_col: "Factor Value[inferred cell type - authors labels]"
+gene_col: gene_name
+# The tutorial: a random 10% of reference cells is validation (train_test_split).
+val_fraction: 0.1
+seeds: [0, 1, 2, 3, 4]
+results_dir: results/repro/scgpt_ms
+# The fine-tuning recipe: the benchmark's R3 config, with the tutorial's single setting
+# (lr 1e-4, unweighted loss) and no gene selection, because these files already hold the
+# authors' 3000 highly variable genes.
+finetune_config: configs/models/scgpt_finetune.yaml
+overrides:
+  n_hvg: null
+  grid:
+    lr: [0.0001]
+    class_weight: [null]
+# The authors' published numbers this is compared with.
+published:
+  - source: "tutorials/Tutorial_Annotation.ipynb at scGPT commit cebd6fa, saved output of the test cell"
+    url: https://github.com/bowang-lab/scGPT/blob/cebd6fae655b9c585a4807daa3ac31bb764f06b4/tutorials/Tutorial_Annotation.ipynb
+    accuracy: 0.875
+    precision: 0.775
+    recall: 0.737
+    macro_f1: 0.732

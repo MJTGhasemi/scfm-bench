@@ -25,6 +25,10 @@ class CellTypeModel(ABC):
       supports_few_shot  False for a model that only runs on full training data (B0).
       uses_unlabelled    True for a semi-supervised model. Only such a model is handed
                          the unlabelled training pool in a few-shot run.
+      regimes            the regimes (config `regime`) the model implements; the runner
+                         refuses any other.
+      uses_gpu           True for a model that runs on the GPU; the runner then records
+                         device, peak memory, GPU-hours and cost in run.json.
     After `fit`, `selected_params_` holds the hyperparameters in use, `selection_` the
     validation score of every candidate tried, and `fit_info_` free-form facts about the
     fit (for example whether a cache was hit).
@@ -32,6 +36,8 @@ class CellTypeModel(ABC):
 
     supports_few_shot: ClassVar[bool] = True
     uses_unlabelled: ClassVar[bool] = False
+    regimes: ClassVar[frozenset[str]] = frozenset({"scratch"})
+    uses_gpu: ClassVar[bool] = False
 
     def __init__(self, params: Mapping[str, Any], seed: int) -> None:
         self.params = dict(params)

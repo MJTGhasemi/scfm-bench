@@ -24,13 +24,16 @@ from anndata import AnnData
 from pydantic import ValidationError
 
 from scfm_bench.config import (
+    ConfigError,
     H5adDatasetConfig,
     ModelConfig,
     RunConfig,
     SplitName,
+    Strict,
     SyntheticDatasetConfig,
     compose_run_config,
     load_run_config,
+    read_yaml_mapping,
 )
 from scfm_bench.data.schema import LABEL_COL, validate_adata
 from scfm_bench.data.synthetic import make_synthetic_adata, make_synthetic_ood_split
@@ -43,6 +46,8 @@ from scfm_bench.provenance import (
     adata_sha256,
     file_sha256,
     git_state,
+    gpu_reset_peak,
+    gpu_usage,
     hardware,
     package_versions,
 )
@@ -58,6 +63,25 @@ STATUS_COMPLETE = "complete"
 PROBA_PREFIX = "proba__"
 PROBA_SUM_TOLERANCE = 1e-6
 DEFAULT_RESULTS_DIR = Path("results/runs")
+DEFAULT_COMPUTE_CONFIG = Path("configs/compute.yaml")
+
+
+class ComputeConfig(Strict):
+    """The rented GPU's price (`configs/compute.yaml`)."""
+
+    gpu_hourly_usd: float
+
+
+def load_compute_config(path: Path) -> ComputeConfig:
+    """Read and validate the compute config.
+
+    Raises:
+        ConfigError: if the file is missing or invalid.
+    """
+    try:
+        return ComputeConfig.model_validate(read_yaml_mapping(path))
+    except ValidationError as exc:
+        raise ConfigError(f"{path} failed validation:\n{exc}") from exc
 
 
 @dataclass(frozen=True)
@@ -287,18 +311,29 @@ def run(
     seed: int,
     results_dir: Path = DEFAULT_RESULTS_DIR,
     concurrent_jobs: int = 1,
+    compute_config: Path = DEFAULT_COMPUTE_CONFIG,
 ) -> RunOutcome:
     """Execute one run, or skip it if a complete record already exists.
 
     `concurrent_jobs` is recorded only: the number of runs the caller executes at once.
+    For a model that uses the GPU, GPU fields are recorded with the price in
+    `compute_config`.
 
     Outputs are written to a temporary directory and renamed into place, so an
     interrupted run never leaves a directory that looks complete.
 
     Raises:
         ValueError: on an invalid dataset, split, model kind or model output, or a
-            few-shot run whose full-data run is missing (see `few_shot_model_config`).
+            few-shot run whose full-data run is missing (see `few_shot_model_config`),
+            or a regime the model does not implement.
+        ConfigError: if a GPU model runs and the compute config is missing or invalid.
     """
+    kind = model_class(config.model)
+    if config.regime not in kind.regimes:
+        raise ValueError(
+            f"model kind {config.model.kind!r} implements regimes {sorted(kind.regimes)}, "
+            f"found {config.regime!r}"
+        )
     run_id = make_run_id(config, seed)
     run_dir = results_dir / run_id
     if is_complete(run_dir):
@@ -309,7 +344,10 @@ def run(
     if config.k is not None:
         model_config, hyperparameters_from = few_shot_model_config(config, seed, results_dir)
 
+    hourly_usd = load_compute_config(compute_config).gpu_hourly_usd if kind.uses_gpu else None
     started_at = datetime.now(UTC).isoformat(timespec="seconds")
+    if kind.uses_gpu:
+        gpu_reset_peak()
     total_start = time.perf_counter()
     loaded = load_dataset(config, seed)
     adata, split = loaded.adata, loaded.split
@@ -326,6 +364,8 @@ def run(
     try:
         predictions.to_parquet(tmp_dir / PREDICTIONS_FILE, index=False)
         git_sha, git_dirty = git_state()
+        total_s = time.perf_counter() - total_start
+        gpu = None if hourly_usd is None else gpu_usage(total_s, hourly_usd)
         record = RunRecord(
             run_id=run_id,
             status=STATUS_COMPLETE,
@@ -353,7 +393,7 @@ def run(
                 load_data_s=load_data_s,
                 fit_s=fitted.fit_s,
                 predict_s=fitted.predict_s,
-                total_s=time.perf_counter() - total_start,
+                total_s=total_s,
             ),
             selected_params=model.selected_params_ or None,
             selection=model.selection_ or None,
@@ -362,6 +402,7 @@ def run(
             n_unlabelled=fitted.n_unlabelled,
             fit_info=model.fit_info_,
             concurrent_jobs=concurrent_jobs,
+            gpu=gpu,
         )
         (tmp_dir / RUN_RECORD_FILE).write_text(json.dumps(record.model_dump(), indent=2) + "\n")
         if run_dir.exists():
@@ -388,6 +429,9 @@ def main(argv: Sequence[str] | None = None) -> None:
     parser.add_argument(
         "--concurrent-jobs", type=int, default=1, help="recorded: runs executing at once"
     )
+    parser.add_argument(
+        "--compute-config", type=Path, default=DEFAULT_COMPUTE_CONFIG, help="GPU price"
+    )
     args = parser.parse_args(argv)
 
     logging.basicConfig(
@@ -405,7 +449,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     config = RunConfig.model_validate(
         {**config.model_dump(), **{key: v for key, v in overrides.items() if v is not None}}
     )
-    outcome = run(config, args.seed, args.results_dir, args.concurrent_jobs)
+    outcome = run(config, args.seed, args.results_dir, args.concurrent_jobs, args.compute_config)
     logger.info("%s -> %s", "skipped" if outcome.skipped else "wrote", outcome.run_dir)
 
 

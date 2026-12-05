@@ -1,0 +1,24 @@
+# F1 scGPT, R1: frozen whole-human embeddings + kNN. Committed before any scGPT run.
+# Embedding settings are scgpt.tasks.embed_data's defaults (max_length 1200, batch_size 64,
+# 51 bins); kNN follows the authors' reference-mapping tutorial: 10 neighbours, uniform
+# vote, Euclidean distance on the L2-normalised embeddings, no tuning. Few-shot runs cap
+# the neighbours at k (the B2 rule). docs/DECISIONS.md, Stage 5.
+name: scgpt-knn
+kind: scgpt_knn
+params:
+  checkpoint:
+    checkpoint_dir: /workspace/models/scgpt-whole-human
+    checkpoint_sha256:
+      args.json: c18e075e018140cb8b2d9029387b9de26607a5ce6a8ccabd6ead70cd76b95d60
+      best_model.pt: 6cb5d451ab5c4b33eb673adbe4fddc61d2389df1b89b7651a9fe2e557572b922
+      vocab.json: acca93d114ca62c3f0f50debbd23e8c87f0714f4737764454f6b2b13f2e8580f
+    gene_info_path: /workspace/models/scgpt-gene-info/gene_info.csv
+    gene_info_sha256: ae60243501b343487c766817d0957a6231182af5129ce6b940024dc647161256
+    use_flash_attn: true
+  embedding:
+    max_len: 1200
+    batch_size: 64
+    n_bins: 51
+    cache_dir: results/cache/scgpt_emb
+  grid:
+    n_neighbors: [10]

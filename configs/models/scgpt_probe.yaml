@@ -1,0 +1,24 @@
+# F1 scGPT, R2: L2 logistic regression on standardised frozen embeddings. Committed before
+# any scGPT run. Same embeddings as R1 (shared cache). Grid (6 candidates) is B1's L2 grid:
+# strength C and class weighting (null = unweighted), selected on validation macro-F1.
+name: scgpt-probe
+kind: scgpt_probe
+params:
+  checkpoint:
+    checkpoint_dir: /workspace/models/scgpt-whole-human
+    checkpoint_sha256:
+      args.json: c18e075e018140cb8b2d9029387b9de26607a5ce6a8ccabd6ead70cd76b95d60
+      best_model.pt: 6cb5d451ab5c4b33eb673adbe4fddc61d2389df1b89b7651a9fe2e557572b922
+      vocab.json: acca93d114ca62c3f0f50debbd23e8c87f0714f4737764454f6b2b13f2e8580f
+    gene_info_path: /workspace/models/scgpt-gene-info/gene_info.csv
+    gene_info_sha256: ae60243501b343487c766817d0957a6231182af5129ce6b940024dc647161256
+    use_flash_attn: true
+  embedding:
+    max_len: 1200
+    batch_size: 64
+    n_bins: 51
+    cache_dir: results/cache/scgpt_emb
+  max_iter_lbfgs: 1000
+  grid:
+    C: [0.01, 0.1, 1.0]
+    class_weight: [null, balanced]

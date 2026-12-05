@@ -1,4 +1,4 @@
-.PHONY: setup test lint format typecheck check smoke data splits splits-proposal majority baselines fm score sanity report
+.PHONY: setup test lint format typecheck check smoke data splits splits-proposal majority baselines fm score sanity report setup-scgpt test-scgpt
 
 # The scvi extra (scvi-tools, PyTorch) is needed by baseline B5 only. CI installs without
 # it (`make setup EXTRAS=`) and skips the B5 tests.
@@ -80,8 +80,29 @@ baselines: majority
 sanity:
 	uv run python -m scfm_bench.report.sanity --summary results/summary.parquet
 
+# scGPT (Stage 5) runs in its own environment, envs/scgpt (docs/DECISIONS.md, Stage 5):
+# scGPT declares scvi-tools<1.0 and the baselines use scvi-tools 1.4. It needs a CUDA GPU,
+# the checkpoint under /workspace/models and the flash-attn wheel under /workspace/wheels.
+# On the GPU pod, /workspace is a network file system on which importing torch takes
+# minutes, so jobs run from a copy of the same locked environment on local disk
+# (SCGPT_LOCAL_ENV); envs/scgpt/.venv is the persistent copy. Both come from envs/scgpt/uv.lock.
+SCGPT_LOCAL_ENV ?= /root/venvs/scgpt
+SCGPT_PY ?= $(SCGPT_LOCAL_ENV)/bin/python
+
+setup-scgpt:
+	cd envs/scgpt && uv sync --locked
+	cd envs/scgpt && UV_PROJECT_ENVIRONMENT=$(SCGPT_LOCAL_ENV) uv sync --locked
+
+# The scGPT checks: fidelity to scGPT's own tokenisation, checkpoint loading, embeddings.
+test-scgpt:
+	$(SCGPT_PY) -m pytest -m "scgpt or gpu" tests/test_scgpt_env.py
+
+# R1, R2 and R3 over the scGPT grids, one GPU run at a time, R3 last. Complete runs are
+# skipped. `make fm DATASET=d1-pancreas` is the pilot. Needs a clean git tree.
 fm:
-	@echo "make fm: not implemented until Stage 5 (docs/PLAN.md)" >&2; exit 1
+	for r in knn probe finetune; do \
+		$(SCGPT_PY) -m scfm_bench.grid --config configs/experiment_scgpt_$$r.yaml $(if $(DATASET),--dataset $(DATASET)) || exit 1; \
+	done
 
 report:
 	@echo "make report: not implemented until Stage 7 (docs/PLAN.md)" >&2; exit 1

@@ -23,3 +23,6 @@ results/archive/*
 !results/archive/*.parquet
 # Probe rows (small JSON) that a table in docs/DECISIONS.md is generated from.
 !results/probes/
+
+# Logs written while building and checking the scGPT environment on the GPU pod.
+envs/scgpt/*.log

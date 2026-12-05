@@ -1,0 +1,16 @@
+# scGPT (F1) grid, R1, frozen embeddings + kNN: the same datasets, splits, few-shot k and seeds as the baseline
+# grid (configs/experiment.yaml). Run in the scGPT environment, one GPU run at a time:
+# `make fm DATASET=d1-pancreas` (the pilot, docs/PLAN.md section 8).
+results_dir: results/runs
+regime: zero_shot_knn
+datasets:
+  - configs/runs/d1-pancreas.dataset.yaml
+  - configs/runs/d2-immune.dataset.yaml
+  - configs/runs/d3-ms.dataset.yaml
+models:
+  - configs/models/scgpt_knn.yaml
+seeds: [0, 1, 2, 3, 4]
+splits: [ood, iid]
+fewshot:
+  split: ood
+  ks: [5, 10, 25, 50, 100]

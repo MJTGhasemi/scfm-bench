@@ -179,3 +179,37 @@ def test_cli_end_to_end(tmp_path: Path) -> None:
 
     second = subprocess.run(command, cwd=REPO_ROOT, capture_output=True, text=True, check=True)
     assert "skipped ->" in second.stderr
+
+
+def test_run_refuses_a_regime_the_model_does_not_implement(
+    smoke_config: RunConfig, tmp_path: Path
+) -> None:
+    config = smoke_config.model_copy(update={"regime": "fine_tune"})
+    with pytest.raises(ValueError, match="implements regimes"):
+        runner.run(config, seed=0, results_dir=tmp_path)
+    assert not list(tmp_path.iterdir())
+
+
+def test_cpu_run_records_no_gpu_fields(smoke_config: RunConfig, tmp_path: Path) -> None:
+    outcome = runner.run(smoke_config, seed=0, results_dir=tmp_path)
+    record = RunRecord.model_validate_json((outcome.run_dir / runner.RUN_RECORD_FILE).read_text())
+    assert record.gpu is None
+
+
+def test_scgpt_models_declare_their_regime_and_gpu() -> None:
+    expected = {
+        "scgpt_knn": "zero_shot_knn",
+        "scgpt_probe": "linear_probe",
+        "scgpt_finetune": "fine_tune",
+    }
+    for kind, regime in expected.items():
+        assert MODEL_KINDS[kind].regimes == frozenset({regime})
+        assert MODEL_KINDS[kind].uses_gpu
+    for kind in ("majority", "lr", "pca_knn", "mlp", "lightgbm", "scvi_lr"):
+        assert MODEL_KINDS[kind].regimes == frozenset({"scratch"})
+        assert not MODEL_KINDS[kind].uses_gpu
+
+
+def test_compute_config_holds_the_gpu_price() -> None:
+    compute = runner.load_compute_config(REPO_ROOT / "configs" / "compute.yaml")
+    assert compute.gpu_hourly_usd > 0

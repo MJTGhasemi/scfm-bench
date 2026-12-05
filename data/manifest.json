@@ -6,7 +6,7 @@
     "size_bytes": 52555212,
     "sha256": "9994f3bc8792c63803e3d91a1a8d2e613503fc59e278bcb156e55d0a7c3fb7b1",
     "md5": "1145ca6b6111987f93526e4bc1a6eb4c",
-    "downloaded_at_utc": "2026-11-30T04:17:30+00:00"
+    "downloaded_at_utc": "2026-12-05T19:44:49+00:00"
   },
   "datasets": {
     "d1-pancreas": {
@@ -28,7 +28,7 @@
         "The source file's gene symbols date from 2019; symbols that have since been renamed do not match the Ensembl annotation and have no Ensembl ID."
       ],
       "build_sha256": "015d2be636f4853da07c23dbd61b58168a78592e8bf25b509d5c57663edfa45d",
-      "built_at_utc": "2026-11-30T04:17:54+00:00",
+      "built_at_utc": "2026-12-05T19:45:12+00:00",
       "sources": [
         {
           "role": "h5ad",
@@ -37,7 +37,7 @@
           "size_bytes": 315955785,
           "sha256": "97e6dfd65553e4d10aa3ef5d904362970a75c677c31d70fabc9234191a09db8c",
           "md5": "5aa155652b998c90395a0c9bd731b4b3",
-          "downloaded_at_utc": "2026-11-30T04:17:37+00:00"
+          "downloaded_at_utc": "2026-12-05T19:44:55+00:00"
         }
       ],
       "processed_file": "data/processed/d1-pancreas.h5ad",
@@ -237,7 +237,7 @@
         "The source file's gene symbols date from 2019; symbols that have since been renamed do not match the Ensembl annotation and have no Ensembl ID."
       ],
       "build_sha256": "d5a64989a06f60b0ce28dae5fa6a70f0b3dfca43f9a025dbee0825a5014cf1a5",
-      "built_at_utc": "2026-11-30T04:18:39+00:00",
+      "built_at_utc": "2026-12-05T19:45:58+00:00",
       "sources": [
         {
           "role": "h5ad",
@@ -246,7 +246,7 @@
           "size_bytes": 2064748344,
           "sha256": "96709b5fa677d5eafc734793a7873a2c763453ba8abddad24c0fba39e0d7f2c8",
           "md5": "482a6a3117432d41a46effd8376b8ee0",
-          "downloaded_at_utc": "2026-11-30T04:18:22+00:00"
+          "downloaded_at_utc": "2026-12-05T19:45:39+00:00"
         }
       ],
       "processed_file": "data/processed/d2-immune.h5ad",
@@ -468,7 +468,7 @@
         "The scGPT paper used a preprocessed copy of this dataset with its own train and test split. That copy is normalized, so it is not used here; cell and gene sets may differ from it."
       ],
       "build_sha256": "0957c299465be519631c0681e35098a10a76f8f9a16053a6b37e23cd9cc371aa",
-      "built_at_utc": "2026-11-30T04:32:32+00:00",
+      "built_at_utc": "2026-12-05T19:59:50+00:00",
       "sources": [
         {
           "role": "matrix",
@@ -477,7 +477,7 @@
           "size_bytes": 684982202,
           "sha256": "05a7741852d6e94664f45620c7983e9868027b7d5a405224fe08332c1669e04b",
           "md5": "bac8415f47792e1fc181df243bdaf8ae",
-          "downloaded_at_utc": "2026-11-30T04:28:29+00:00"
+          "downloaded_at_utc": "2026-12-05T19:55:34+00:00"
         },
         {
           "role": "genes",
@@ -486,7 +486,7 @@
           "size_bytes": 222718,
           "sha256": "fc684d825463f3b3ee1e3b553fd0ed0ceefd6de062631c8a1e9f3072ba201573",
           "md5": "a4b6a9aaa3f32d96b01c95efa298ff0e",
-          "downloaded_at_utc": "2026-11-30T04:28:31+00:00"
+          "downloaded_at_utc": "2026-12-05T19:55:38+00:00"
         },
         {
           "role": "barcodes",
@@ -495,7 +495,7 @@
           "size_bytes": 355620,
           "sha256": "726e6aa2d7ea489e112f46f4985aa068aabed9943b812a03be23e3d14a293d12",
           "md5": "8663caeb9c688dc067bd95cc5298f7e1",
-          "downloaded_at_utc": "2026-11-30T04:28:32+00:00"
+          "downloaded_at_utc": "2026-12-05T19:55:39+00:00"
         },
         {
           "role": "cell_metadata",
@@ -504,7 +504,7 @@
           "size_bytes": 276845990,
           "sha256": "73532130cc3ea6751e3bbf2d85e069bbc88a800f316a81a3df2003ad9304c66a",
           "md5": "cd1219549b31f9e4294e17a6798123b6",
-          "downloaded_at_utc": "2026-11-30T04:32:05+00:00"
+          "downloaded_at_utc": "2026-12-05T19:59:18+00:00"
         }
       ],
       "processed_file": "data/processed/d3-ms.h5ad",

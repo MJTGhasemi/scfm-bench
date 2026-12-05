@@ -32,8 +32,9 @@ TRACKED_PACKAGES = (
     "scanpy",
     "lightgbm",
 )
-# Installed only with an extra (`uv sync --extra scvi`); recorded when present.
-OPTIONAL_PACKAGES = ("scvi-tools", "torch")
+# Installed only with an extra (`uv sync --extra scvi`) or in the scGPT environment
+# (`envs/scgpt`); recorded when present.
+OPTIONAL_PACKAGES = ("scvi-tools", "torch", "scgpt", "flash-attn")
 _REPO_DIR = Path(__file__).resolve().parent
 
 
@@ -88,6 +89,9 @@ class RunRecord(BaseModel):
     # How many runner processes the grid ran at once. Above 1 the timings are contended:
     # they include competition for cores and are not a clean cost measurement.
     concurrent_jobs: int = 1
+    # Added in Stage 5, for models that run on the GPU: device, peak memory, GPU-hours and
+    # cost (see `gpu_usage`). None for CPU models.
+    gpu: dict[str, Any] | None = None
 
 
 def _git(*args: str) -> str | None:
@@ -132,6 +136,54 @@ def hardware() -> dict[str, Any]:
         "machine": platform.machine(),
         "cpu_count": os.cpu_count(),
         "ram_gb": round(os.sysconf("SC_PHYS_PAGES") * os.sysconf("SC_PAGE_SIZE") / 1024**3, 1),
+    }
+
+
+def gpu_reset_peak() -> None:
+    """Start peak-memory accounting for a GPU run. Imports torch, so call it for GPU models only."""
+    import torch
+
+    torch.cuda.reset_peak_memory_stats()
+
+
+def _nvidia_driver() -> str | None:
+    try:
+        done = subprocess.run(
+            ["nvidia-smi", "--query-gpu=driver_version", "--format=csv,noheader"],
+            capture_output=True,
+            text=True,
+            check=True,
+            timeout=10,
+        )
+    except (OSError, subprocess.SubprocessError) as exc:
+        logger.warning("nvidia-smi failed, recording no driver version: %s", exc)
+        return None
+    return done.stdout.strip().splitlines()[0]
+
+
+def gpu_usage(wall_s: float, hourly_usd: float) -> dict[str, Any]:
+    """Device, peak memory since `gpu_reset_peak`, and the cost of `wall_s` seconds of GPU.
+
+    Raises:
+        RuntimeError: if CUDA is not available.
+    """
+    import torch
+
+    if not torch.cuda.is_available():
+        raise RuntimeError("gpu_usage called without a CUDA device")
+    gib = 1024**3
+    props = torch.cuda.get_device_properties(0)
+    hours = wall_s / 3600
+    return {
+        "device": torch.cuda.get_device_name(0),
+        "total_memory_gb": round(props.total_memory / gib, 2),
+        "driver": _nvidia_driver(),
+        "cuda_runtime": torch.version.cuda,
+        "peak_memory_allocated_gb": round(torch.cuda.max_memory_allocated() / gib, 3),
+        "peak_memory_reserved_gb": round(torch.cuda.max_memory_reserved() / gib, 3),
+        "gpu_hours": hours,
+        "hourly_usd": hourly_usd,
+        "cost_usd": hours * hourly_usd,
     }
 
 
