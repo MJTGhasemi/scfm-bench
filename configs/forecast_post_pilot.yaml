@@ -13,3 +13,10 @@ non_run_pod_hours: 4.0
 # sequential level is forecast from the records like the runs below; this is the upper
 # bound used for all three levels together, assuming concurrency is no slower than one job.
 throughput_levels: 3
+# MJ's stop (2026-12-06): billed spend on this pod must not reach $50 (balance $59.74).
+# scripts/spend_guard.py stops launching runs at launch_stop_usd, which leaves time for
+# runs already started, scoring and the push, and terminates every run at hard_stop_usd,
+# which leaves about an hour of pod time to score and push what is complete before $50.
+stop_usd: 50.0
+launch_stop_usd: 47.0
+hard_stop_usd: 49.0

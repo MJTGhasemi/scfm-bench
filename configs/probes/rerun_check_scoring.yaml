@@ -1,0 +1,23 @@
+# Scores the rerun check (docs/DECISIONS.md, "Stage 5 after the pilot gate") from its saved
+# predictions, apart from results/runs and the committed summary.
+# The scoring step (`make score`). Rules come from docs/PLAN.md section 6 and the scoring
+# decisions in docs/DECISIONS.md. Paths are relative to the repo root.
+runs_dir: results/rerun_check
+summary_path: results/rerun_check/summary.parquet
+# 95% percentile bootstrap over test cells. The resamples depend only on the number of
+# cells and this seed, so every model is scored on the same resamples of a test set.
+bootstrap:
+  n_resamples: 1000
+  confidence: 0.95
+  seed: 0
+# Equal-width confidence bins for expected calibration error.
+ece_bins: 15
+# A run made from a working tree with uncommitted changes is not scored.
+require_clean_runs: true
+# Secondary scores per group. D1: per technology, over the classes with at least 20 test
+# cells in that technology. The pooled test set is the headline.
+group_scores:
+  - dataset: d1-pancreas
+    split: ood
+    column: batch
+    min_test_cells_per_class: 20

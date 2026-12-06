@@ -1,0 +1,14 @@
+# Throughput test, level 2 (docs/DECISIONS.md, "Stage 5 after the pilot gate"): nine D1
+# scgpt-ft-default runs (seeds 0 to 2: IID full, OOD full, OOD k=25), run with
+# `--jobs 2` into a scratch directory. Not benchmark runs; never scored into the summary.
+results_dir: results/throughput/jobs2
+regime: fine_tune
+datasets:
+  - configs/runs/d1-pancreas.dataset.yaml
+models:
+  - configs/models/scgpt_finetune_default.yaml
+seeds: [0, 1, 2]
+splits: [ood, iid]
+fewshot:
+  split: ood
+  ks: [25]

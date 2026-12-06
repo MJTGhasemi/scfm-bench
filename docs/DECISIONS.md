@@ -1368,6 +1368,51 @@ after each dataset. **Stage 6 is not started.**
 $32.83 at the point estimate and $49.24 with the pilot's 1.5 margin, against the $45 cap.
 Hours assume one run at a time. As instructed, no GPU job was started; put to MJ.
 
+### Decisions by MJ after the forecast (2026-12-06)
+
+1. **CI for 1921090 is green** (confirmed by MJ from the Actions page; not seen from this
+   machine).
+2. **Go ahead against the $32.83 point estimate.** Hard stop: if actual spend reaches
+   **$50**, stop launching runs, push what is done, and report. The RunPod balance is
+   $59.74; the stop is not to be exceeded under any circumstances.
+3. **The few-shot reading is approved**: `scgpt-ft-default` few-shot runs keep the last
+   epoch, full-data runs keep the tutorial's lowest-validation-loss epoch. This stays
+   logged as **the one departure of `scgpt-ft-default` from the tutorial**.
+4. Run the rerun check and the throughput test first, report them with a revised
+   wall-clock forecast, then continue without waiting unless the rerun check fails.
+
+### How the stop is enforced (my reading)
+
+- **Spend = pod uptime x $0.90.** The pod is billed for every second it is up, and that
+  already contains every run on it, so the run records' GPU cost is printed next to it as
+  a cross-check and not added (adding it would count run time twice). The pod's start is
+  the start of the container's first process (20:29:01 UTC on 2026-12-06). Network-volume
+  storage, if billed separately, is not counted; it is not visible from the pod.
+- **`scripts/spend_guard.py watch`** runs in its own tmux session for the whole job. At
+  $47 (`launch_stop_usd`) it terminates the grid launchers, so nothing new starts but runs
+  already started finish; at $49 (`hard_stop_usd`) it terminates every run, leaving about
+  an hour before $50 to score and push what is complete. Thresholds are in
+  `configs/forecast_post_pilot.yaml`. Each grid is launched only if
+  `spend_guard.py status` is below the launch stop.
+- **The pod keeps billing after the last run** until it is stopped; the stop command is
+  checked at the end, as MJ asked.
+
+### Keeping concurrent runs clean (my reading)
+
+The runner records a run as dirty when any tracked file has uncommitted changes, and
+`make score` refuses dirty runs. `make score` writes the tracked
+`results/summary.parquet`, and doc edits change tracked files. So while a grid runs,
+scores go to a scratch summary and doc edits are prepared outside the tree; they are
+copied in and committed in one command. A run that still records `git_dirty: true` is
+reported and rerun, not scored.
+
+### Throughput and rerun check files
+
+`configs/probes/throughput_jobs{1,2,3}.yaml`, `scripts/throughput_test.sh` (one level after
+the other, wall-clock and exit status to `results/throughput/levels.jsonl`),
+`scripts/throughput_report.py`, and `configs/probes/rerun_check_scoring.yaml` (scores
+`results/rerun_check/` into its own summary there).
+
 ### Follow-ups
 
 - **Stage 7: a sequential timing pass for the cost column of the scGPT runs** made with
