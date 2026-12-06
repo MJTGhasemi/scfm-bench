@@ -56,6 +56,35 @@ plan, and follow-ups.
   `gh repo view`). `origin/main` holds the Stage 0 commit `7374a0b`. It stays private
   until MJ decides otherwise; publishing is a stop-and-ask action.
 
+### Rerun check and throughput test: results (2026-12-06)
+
+- **Rerun check: pass.** `uv run python scripts/rerun_check_report.py` on
+  `d1-pancreas__ood__scgpt-ft__fine_tune__kfull__seed0__bb1942b4`: test macro-F1 stored
+  0.8470, rerun 0.8281 (difference -0.0189), against an SD of 0.0518 over the five stored
+  seeds. The selected candidate differs (stored lr 3e-4 class-balanced, rerun lr 1e-4
+  unweighted), so non-deterministic training flips validation selection, as in the pilot.
+  91.6% of the 6,278 test cells get the same prediction. The rerun is clean
+  (`git_dirty: false`), 0.254 GPU-h against 0.209 for the stored run. (These numbers are
+  copied from the script's output for this log entry; they are not results of the benchmark.)
+- **Throughput: `--jobs 2`.** `uv run python scripts/throughput_report.py`: 1 job 11.45
+  runs/h (9 of 9 runs), 2 jobs 16.62 runs/h (9 of 9), 3 jobs stopped by a CUDA
+  out-of-memory error in a FlashAttention forward pass with three fine-tunes resident
+  (6 of 9 runs complete). Two jobs is the level with the most runs per hour and no
+  out-of-memory error. All benchmark runs from here are made at 2 jobs and record
+  `concurrent_jobs: 2`, so their timings are contended (Stage 7 follow-up).
+- **Out-of-memory rule, fixed now.** D2 and D3 cells can be longer than D1 cells, so
+  two runs may not fit. If a grid at 2 jobs stops on an out-of-memory error, that dataset's
+  grid is resumed with `--jobs 1`. Complete runs are skipped, and the hyperparameters do
+  not change. Any such case is logged here.
+- **Revised wall-clock forecast.** The nine sequential runs took 0.772 run-hours against
+  a forecast of 0.568. This pod is about 1.36x slower than the pilot records, which agrees
+  with the rerun (1.22x). The remaining runs forecast at 30.6 h sequential at pilot speed
+  (main grid D2 and D3 23.8 h; `scgpt-ft-default` on D1 to D3 6.7 h).
+  At 1.36x and the measured 1.45x gain from 2 jobs, that is about 29 h of wall-clock. With
+  about 3 h for scoring and pushes and the 2.9 h already used, the pod is up for about
+  35 h, about $31. If the larger D2 and D3 runs gain nothing from concurrency, it is
+  about 47 h, about $43, still below the $47 launch stop.
+
 ### Follow-ups
 
 - Stage 1: extend `config.py` with a dataset kind for real h5ad data and `runner.load_dataset`
