@@ -1,4 +1,4 @@
-.PHONY: setup test lint format typecheck check smoke data splits splits-proposal majority baselines fm score sanity report setup-scgpt test-scgpt
+.PHONY: pilot pilot-tokens setup test lint format typecheck check smoke data splits splits-proposal majority baselines fm score sanity report setup-scgpt test-scgpt
 
 # The scvi extra (scvi-tools, PyTorch) is needed by baseline B5 only. CI installs without
 # it (`make setup EXTRAS=`) and skips the B5 tests.
@@ -103,6 +103,14 @@ fm:
 	for r in knn probe finetune; do \
 		$(SCGPT_PY) -m scfm_bench.grid --config configs/experiment_scgpt_$$r.yaml $(if $(DATASET),--dataset $(DATASET)) || exit 1; \
 	done
+
+# The Stage 5 pilot readout, docs/PILOT.md, from run records and the summary. `pilot-tokens`
+# (tokens per training cell of every dataset, no labels, no model) is needed once before it.
+pilot-tokens:
+	uv run python -m scfm_bench.report.pilot tokens
+
+pilot:
+	uv run python -m scfm_bench.report.pilot write
 
 report:
 	@echo "make report: not implemented until Stage 7 (docs/PLAN.md)" >&2; exit 1
