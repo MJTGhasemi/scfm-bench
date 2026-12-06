@@ -180,25 +180,26 @@ def _to_device(
     return gene_t, value_t, gene_t.eq(ckpt.pad_id)
 
 
-@torch.no_grad()
 def embed(
     model: Any, ckpt: Checkpoint, tokens: Tokens, batch_size: int, device: torch.device
 ) -> npt.NDArray[np.float32]:
     """L2-normalised <cls> embeddings, as `scgpt.tasks.get_batch_cell_embeddings`."""
     model.eval()
     out = np.zeros((len(tokens), int(ckpt.args["embsize"])), dtype=np.float32)
-    for part in _batches(len(tokens), batch_size):
-        genes, values, mask = _to_device(tokens[part], ckpt, device)
-        with torch.autocast("cuda", dtype=torch.float16, enabled=device.type == "cuda"):
-            encoded = model._encode(genes, values, src_key_padding_mask=mask, batch_labels=None)
-        out[part] = encoded[:, 0, :].float().cpu().numpy()
+    # A `with` block, not the @torch.no_grad() decorator: the decorator is untyped where
+    # torch is not installed (CI), which strict mypy rejects.
+    with torch.no_grad():
+        for part in _batches(len(tokens), batch_size):
+            genes, values, mask = _to_device(tokens[part], ckpt, device)
+            with torch.autocast("cuda", dtype=torch.float16, enabled=device.type == "cuda"):
+                encoded = model._encode(genes, values, src_key_padding_mask=mask, batch_labels=None)
+            out[part] = encoded[:, 0, :].float().cpu().numpy()
     norms = np.linalg.norm(out, axis=1, keepdims=True)
     if (norms == 0).any():
         raise ValueError("a cell embedding has norm zero")
     return np.asarray(out / norms, dtype=np.float32)
 
 
-@torch.no_grad()
 def predict_logits(
     model: Any,
     ckpt: Checkpoint,
@@ -210,11 +211,12 @@ def predict_logits(
     """Classifier logits per cell, in float32."""
     model.eval()
     chunks = []
-    for part in _batches(len(tokens), batch_size):
-        genes, values, mask = _to_device(tokens[part], ckpt, device)
-        with torch.autocast("cuda", dtype=torch.float16, enabled=amp):
-            output = model(genes, values, src_key_padding_mask=mask, CLS=True)
-        chunks.append(output["cls_output"].float().cpu().numpy())
+    with torch.no_grad():  # not a decorator; see `embed`
+        for part in _batches(len(tokens), batch_size):
+            genes, values, mask = _to_device(tokens[part], ckpt, device)
+            with torch.autocast("cuda", dtype=torch.float16, enabled=amp):
+                output = model(genes, values, src_key_padding_mask=mask, CLS=True)
+            chunks.append(output["cls_output"].float().cpu().numpy())
     return np.concatenate(chunks).astype(np.float32)
 
 

@@ -56,9 +56,13 @@ files = ["src"]
 strict = true
 
 [[tool.mypy.overrides]]
-# These ship no py.typed marker. scvi is an optional extra and scgpt lives in envs/scgpt;
-# either may be absent.
-module = ["anndata", "anndata.*", "sklearn.*", "lightgbm", "scanpy", "scvi", "scgpt", "scgpt.*"]
+# anndata, sklearn, lightgbm and scanpy ship no py.typed marker. scvi and torch come only
+# with the scvi extra, and scgpt lives in envs/scgpt; CI installs none of them
+# (`make setup EXTRAS=`). Where torch is installed mypy still checks against its types.
+module = [
+    "anndata", "anndata.*", "sklearn.*", "lightgbm", "scanpy", "scvi", "scgpt", "scgpt.*",
+    "torch", "torch.*",
+]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
