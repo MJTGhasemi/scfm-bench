@@ -302,7 +302,10 @@ class FineTuneParams(GridParams):
     amp: bool
     # Few-shot runs (no validation labels): a fixed number of optimizer steps, the same at
     # every k; the schedule decays `epochs` times over them, as over the epochs at full data.
-    few_shot_steps: int = Field(gt=0)
+    # None trains few-shot runs as full-data runs are trained, `epochs` passes over the
+    # training cells with a decay per pass (the scgpt-ft-default variant); the last step
+    # is kept, because few-shot runs get no validation labels.
+    few_shot_steps: int | None = Field(gt=0)
 
 
 def balanced_weights(labels: npt.NDArray[np.int64], n_classes: int) -> tuple[float, ...]:
@@ -361,7 +364,8 @@ class ScGptFineTuneModel(CellTypeModel):
     Full data: each grid candidate (learning rate x class weighting) trains for `epochs`;
     within a candidate the epoch with the lowest validation loss is kept (the tutorial's
     rule), and candidates are compared on validation macro-F1 (this benchmark's rule).
-    Few-shot: one candidate from the full-data run, `few_shot_steps` steps, last step kept.
+    Few-shot: one candidate from the full-data run, `few_shot_steps` steps (or, when that
+    is None, `epochs` passes over the training cells), last step kept.
     """
 
     regimes: ClassVar[frozenset[str]] = frozenset({"fine_tune"})
@@ -402,7 +406,7 @@ class ScGptFineTuneModel(CellTypeModel):
     def _schedule(self, n_train: int, few_shot: bool) -> tuple[int, int]:
         """(total steps, steps between learning-rate decays)."""
         s = self.settings
-        if few_shot:
+        if few_shot and s.few_shot_steps is not None:
             return s.few_shot_steps, max(1, math.ceil(s.few_shot_steps / s.epochs))
         per_epoch = math.ceil(n_train / s.batch_size)
         return s.epochs * per_epoch, per_epoch
@@ -534,7 +538,7 @@ class ScGptFineTuneModel(CellTypeModel):
             "n_hvg": len(self.hvgs),
             "total_steps": total,
             "decay_every": decay_every,
-            "few_shot_fixed_steps": few_shot,
+            "few_shot_fixed_steps": few_shot and s.few_shot_steps is not None,
             "flash_attn_backend": flash_attn_compat.flash_attn_backend,
             **_versions(),
         }

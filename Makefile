@@ -1,4 +1,4 @@
-.PHONY: pilot pilot-tokens setup test lint format typecheck check smoke data splits splits-proposal majority baselines fm score sanity report setup-scgpt test-scgpt
+.PHONY: fm-default pilot pilot-tokens setup test lint format typecheck check smoke data splits splits-proposal majority baselines fm score sanity report setup-scgpt test-scgpt
 
 # The scvi extra (scvi-tools, PyTorch) is needed by baseline B5 only. CI installs without
 # it (`make setup EXTRAS=`) and skips the B5 tests.
@@ -97,12 +97,18 @@ setup-scgpt:
 test-scgpt:
 	$(SCGPT_PY) -m pytest -m "scgpt or gpu" tests/test_scgpt_env.py
 
-# R1, R2 and R3 over the scGPT grids, one GPU run at a time, R3 last. Complete runs are
-# skipped. `make fm DATASET=d1-pancreas` is the pilot. Needs a clean git tree.
+# R1, R2 and R3 over the scGPT grids, R3 last. Complete runs are skipped.
+# `make fm DATASET=d1-pancreas` is the pilot. `JOBS=n` runs n at a time on the one GPU;
+# their timings are then recorded as contended. Needs a clean git tree.
 fm:
 	for r in knn probe finetune; do \
-		$(SCGPT_PY) -m scfm_bench.grid --config configs/experiment_scgpt_$$r.yaml $(if $(DATASET),--dataset $(DATASET)) || exit 1; \
+		$(SCGPT_PY) -m scfm_bench.grid --config configs/experiment_scgpt_$$r.yaml $(if $(DATASET),--dataset $(DATASET)) $(if $(JOBS),--jobs $(JOBS)) || exit 1; \
 	done
+
+# The R3 variant scgpt-ft-default (the tutorial's settings, no selection; a post-pilot
+# addition, docs/DECISIONS.md). Same options as `fm`.
+fm-default:
+	$(SCGPT_PY) -m scfm_bench.grid --config configs/experiment_scgpt_finetune_default.yaml $(if $(DATASET),--dataset $(DATASET)) $(if $(JOBS),--jobs $(JOBS))
 
 # The Stage 5 pilot readout, docs/PILOT.md, from run records and the summary. `pilot-tokens`
 # (tokens per training cell of every dataset, no labels, no model) is needed once before it.

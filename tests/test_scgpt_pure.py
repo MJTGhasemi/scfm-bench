@@ -10,10 +10,11 @@ import pytest
 from anndata import AnnData
 from scipy import sparse
 
+from scfm_bench.config import read_yaml_mapping
 from scfm_bench.data.schema import COUNTS_LAYER
 from scfm_bench.models.scgpt import genes as gm
 from scfm_bench.models.scgpt.embed_cache import EmbeddingCache, embedding_key
-from scfm_bench.models.scgpt.models import balanced_weights, select_hvgs_raw
+from scfm_bench.models.scgpt.models import ScGptFineTuneModel, balanced_weights, select_hvgs_raw
 from scfm_bench.models.scgpt.tokens import cell_seed, pad_tokens
 
 VOCAB = {"A": 0, "B": 1, "C": 2, "<pad>": 3}
@@ -133,3 +134,34 @@ def test_seurat_hvgs_work_on_a_few_dozen_cells_and_skip_unexpressed_genes() -> N
     assert hvgs == [g for g in names if g in set(hvgs)]  # input order kept
     with pytest.raises(ValueError, match="hvg_flavor"):
         select_hvgs_raw(sparse.csr_matrix(counts), names, 50, "cell_ranger")
+
+
+def _finetune_model(config: str, k: int | None) -> ScGptFineTuneModel:
+    params = read_yaml_mapping(Path("configs/models") / config)["params"]
+    model = ScGptFineTuneModel(params, seed=0)
+    model.few_shot_k = k
+    return model
+
+
+def test_main_r3_few_shot_runs_a_fixed_step_count() -> None:
+    model = _finetune_model("scgpt_finetune.yaml", k=5)
+    assert model._schedule(n_train=50, few_shot=True) == (2000, 200)
+    assert model._schedule(n_train=5000, few_shot=True) == (2000, 200)
+
+
+def test_default_variant_trains_ten_epochs_at_every_size() -> None:
+    model = _finetune_model("scgpt_finetune_default.yaml", k=5)
+    # 50 cells, batch 32: 2 steps per epoch, 10 epochs, decay every epoch.
+    assert model._schedule(n_train=50, few_shot=True) == (20, 2)
+    assert model._schedule(n_train=50, few_shot=False) == (20, 2)
+    assert model._schedule(n_train=6597, few_shot=False) == (2070, 207)
+
+
+def test_default_variant_is_the_tutorial_setting_with_one_candidate() -> None:
+    main = read_yaml_mapping(Path("configs/models/scgpt_finetune.yaml"))["params"]
+    default = read_yaml_mapping(Path("configs/models/scgpt_finetune_default.yaml"))["params"]
+    assert default["grid"] == {"lr": [0.0001], "class_weight": [None]}
+    assert default["few_shot_steps"] is None
+    assert (default["epochs"], default["batch_size"], default["schedule_ratio"]) == (10, 32, 0.9)
+    differing = {key for key in main if main[key] != default.get(key)}
+    assert differing == {"grid", "few_shot_steps"}

@@ -1,0 +1,15 @@
+# Cost forecast for the work MJ approved at the Stage 5 pilot gate (docs/DECISIONS.md,
+# "Stage 5 after the pilot gate"): `uv run python scripts/forecast_post_pilot.py`.
+# GPU-hours of benchmark runs are scaled from the measured D1 run records; the items below
+# are not runs and are assumptions, stated here so they can be checked afterwards.
+cap_usd: 45.0           # MJ's cap for everything in the post-pilot instruction
+margin: 1.5             # the pilot's safety factor, applied to every line
+# Pod time that is billed but is not a benchmark run: environment rebuild, CI work, scoring
+# after each dataset (`make score` took about 14 minutes for 636 runs on this pod), tables,
+# commits and pushes, and time between jobs.
+non_run_pod_hours: 4.0
+# The throughput test: the same 9 D1 runs (3 seeds x IID full, OOD full, OOD k=25, the
+# scgpt-ft-default variant) at 1, 2 and 3 concurrent jobs, into a scratch directory. The
+# sequential level is forecast from the records like the runs below; this is the upper
+# bound used for all three levels together, assuming concurrency is no slower than one job.
+throughput_levels: 3

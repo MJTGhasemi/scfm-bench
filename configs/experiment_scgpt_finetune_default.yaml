@@ -1,0 +1,16 @@
+# scGPT (F1) R3 variant scgpt-ft-default (configs/models/scgpt_finetune_default.yaml), a
+# post-pilot addition: the same datasets, splits, few-shot k and seeds as the main R3 grid.
+# `make fm-default DATASET=d1-pancreas JOBS=n`.
+results_dir: results/runs
+regime: fine_tune
+datasets:
+  - configs/runs/d1-pancreas.dataset.yaml
+  - configs/runs/d2-immune.dataset.yaml
+  - configs/runs/d3-ms.dataset.yaml
+models:
+  - configs/models/scgpt_finetune_default.yaml
+seeds: [0, 1, 2, 3, 4]
+splits: [ood, iid]
+fewshot:
+  split: ood
+  ks: [5, 10, 25, 50, 100]

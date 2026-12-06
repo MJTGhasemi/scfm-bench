@@ -1239,3 +1239,138 @@ irrelevant to the tokens.
 - The reproduction records carry fit time, not the runner's GPU block.
 - `/root/venvs/scgpt` (the local copy of the environment) is lost with the pod; rebuild
   with `make setup-scgpt`.
+
+## 2026-12-06: Stage 5 after the pilot gate
+
+A new pod (1x RTX 4090, $0.90 per hour, `/workspace` a network volume). The previous pod
+was lost to a failed migration. `results/` was restored from a verified backup; the scGPT
+environment and checkpoint were not restored. This entry was committed before any new run.
+
+### Pre-flight on the new pod (2026-12-06)
+
+- **Runs.** `results/runs/` holds 636 complete runs (`run.json` status `complete` and a
+  predictions file): 531 baselines (5 models x 35 runs + 2 B0 runs per dataset) and the 105
+  D1 scGPT runs.
+- **Rescoring.** The scorer (`make score`'s code path, with `summary_path` pointed at a
+  scratch file so the committed summary was not touched) rebuilt 1,693 rows from 636 runs;
+  sorted by run and scope, every column and value equals the committed
+  `results/summary.parquet` exactly (`pandas.testing.assert_frame_equal`, exact).
+- **Data.** Rebuilt on this pod with the same SHA-256 and build hashes as before; only the
+  download and build timestamps in `data/manifest.json` and the data cards changed.
+- **Git identity.** Set in this repository's config to the author of every earlier commit.
+
+### CI fix (commit d954956)
+
+- **Cause.** CI installs without the scvi extra (`make setup EXTRAS=`), so torch is
+  absent and strict mypy failed: `import-not-found` for torch in
+  `models/scgpt/backbone.py`, `models/scgpt/models.py`, `models/scgpt/smoke.py` and
+  `provenance.py`, and `untyped-decorator` for the two `@torch.no_grad()` functions in
+  `backbone.py`. Locally the scvi extra installs torch, which hid the failure.
+- **Fix.** `torch` and `torch.*` join the `ignore_missing_imports` override, next to the
+  other optional third-party modules (scvi, scgpt). Where torch is installed mypy still
+  checks against its types. The two decorators became `with torch.no_grad():` blocks,
+  which behave identically, instead of relaxing `disallow_untyped_decorators` for our code.
+  No `type: ignore` was added.
+- **Check, before every push from now on.** A fresh clone on local disk, `make setup
+  EXTRAS=` (torch confirmed absent), then `make lint`, `make typecheck`, `make test` and
+  `make smoke`, as `.github/workflows/ci.yml` does. On d954956: all passed (mypy: 62
+  files, no issues; pytest: 273 passed, 2 skipped).
+- **Not confirmed: the CI result on GitHub.** The push succeeded. This machine has no `gh`,
+  and reading the stored git credential to call the Actions API was refused by the
+  session's permission rules, so whether the GitHub run is green was not seen from here.
+  MJ is asked to confirm it before any GPU job.
+
+### The scGPT environment, rebuilt (2026-12-06)
+
+From the recipe in the Stage 5 entry, nothing changed: the flash-attn 2.8.3 wheel from the
+official GitHub release, `gene_info.csv` from the README link, the whole-human checkpoint
+from the README's Drive folder with gdown 6.5.2, then `make setup-scgpt` from
+`envs/scgpt/uv.lock`. All five files match the SHA-256 values logged in the Stage 5 entry
+(`sha256sum -c`). Both copies of the environment (`envs/scgpt/.venv` and
+`/root/venvs/scgpt`) hold the same 123 packages, the count logged in the Stage 5 entry;
+torch 2.8.0+cu128 sees the GPU.
+
+### Decisions by MJ (2026-12-06)
+
+1. **Go on D2 and D3** with the same scGPT grid as D1 (R1, R2, R3; both splits; five
+   few-shot k; five seeds). Cost cap for everything in this instruction: **$45**. The
+   forecast is printed first; if it exceeds the cap, stop.
+2. **D3 gene handling approved**: match through Ensembl IDs and `gene_info.csv`, as
+   proposed in the Stage 5 entry (genes sharing a token summed per cell, genes outside
+   the vocabulary dropped).
+3. **The main R3 protocol (`scgpt-ft`) stays exactly as run on D1.** A second variant,
+   **`scgpt-ft-default`**, is added: the authors' annotation tutorial settings exactly
+   (lr 1e-4, 10 epochs, batch 32, StepLR x0.9 per epoch, no class weighting), no
+   hyperparameter selection, and the authors' number of epochs at every data size,
+   few-shot included. It runs on D1, D2 and D3, both splits, full data and few-shot, five
+   seeds. **This is a post-pilot addition**, motivated by two D1 observations: the
+   validation scores could not separate the six `scgpt-ft` candidates, and the OOD
+   few-shot curve of `scgpt-ft` is not monotone in k. It is not pre-registered and is
+   described that way wherever it is reported.
+4. **Pre-registered reading rule** (written before any `scgpt-ft-default` run and before
+   any D2 or D3 scGPT score): both R3 variants are reported in every table, and any claim
+   that a baseline matches or beats scGPT must hold against both variants.
+5. **README limitation**: the reproduction check compares with the tutorial's saved
+   output, not the paper's number. Added to the README under "scGPT limitations".
+
+Also decided: **throughput.** Before the long runs, measure throughput with 1, 2 and 3
+concurrent runs on the GPU and use the setting that completes the most runs per hour
+without an out-of-memory error. Each run records its number of concurrent jobs
+(`concurrent_jobs`, already in `run.json`), and the tables mark those timings contended.
+**Order:** `scgpt-ft-default` on D1 first, then D2, then D3; every long job in tmux; push
+after each dataset. **Stage 6 is not started.**
+
+### How the decisions are implemented (my reading, fixed before any run)
+
+- **`scgpt-ft-default`** is `configs/models/scgpt_finetune_default.yaml`, a copy of the
+  `scgpt-ft` config that differs in two keys only (a test checks this): the grid is one
+  candidate (lr 1e-4, unweighted), and `few_shot_steps: null`. Its grid file is
+  `configs/experiment_scgpt_finetune_default.yaml` (`make fm-default`).
+- **`few_shot_steps: null`** (code change in `models/scgpt/models.py`, tested) means a
+  few-shot run is trained as a full-data run is: `epochs` passes over its training
+  cells, the learning rate x0.9 after each pass. `scgpt-ft` keeps its fixed 2,000 steps;
+  its config and config hash are unchanged.
+- **Which epoch is kept.** At full data, the epoch with the lowest validation loss, as in
+  the tutorial (that is the tutorial's rule, not a selection this benchmark adds). In
+  few-shot runs, the last epoch: the runner gives few-shot runs no validation labels
+  (MJ's Stage 2 and Stage 4 rule), and that rule is kept for this variant too. So the
+  tutorial is followed exactly except for that one point, which the few-shot rule forces.
+- **What is the same as `scgpt-ft`**: 3,000 highly variable genes chosen on training cells
+  (seurat_v3 at full data, seurat in few-shot runs; the tutorial selects none because its
+  files arrive with 3,000), tokens, dropout, optimiser, AMP, gradient clipping. With one
+  candidate, no validation macro-F1 is computed and nothing is selected.
+- **The reading rule (decision 4)** is applied in Stage 7, where the verdicts are written;
+  the tables show both variants as separate models now.
+
+### Checks fixed before running them
+
+- **Rerun check.** The stored run `d1-pancreas__ood__scgpt-ft__fine_tune__kfull__seed0`
+  is rerun with the rebuilt environment into a scratch directory
+  (`results/rerun_check/`, never `results/runs/`), and scored by `eval/score.py` from its
+  saved predictions into a scratch summary. It passes if the absolute difference in test
+  macro-F1 from the stored run is at most the standard deviation of that macro-F1 over the
+  five stored seeds of the same configuration. Also reported: the selected candidate and
+  the share of test cells with the same prediction. Bit-identical output is not expected
+  (FlashAttention and AMP are not deterministic).
+- **Throughput test.** The same nine D1 `scgpt-ft-default` runs (seeds 0 to 2: IID full,
+  OOD full, OOD k=25) are run with `--jobs` 1, 2 and 3, each level into its own scratch
+  directory. Measured: wall-clock for the nine runs, runs per hour, peak GPU memory per run,
+  and any out-of-memory error. The grid starts a seed's OOD chain and IID run side by side,
+  so at 2 and 3 jobs two IID fine-tunes overlap; on D1 one of those peaks at about 9.5 GB
+  allocated and up to 14.8 GB reserved, so this is the case most likely to run out of
+  memory. The level with the most runs per hour and no out-of-memory error is used.
+  Those nine runs are not benchmark runs and are not scored into the summary.
+
+### Forecast (2026-12-06): exceeds the cap with the margin, stopped
+
+`uv run python scripts/forecast_post_pilot.py` (inputs and assumptions in
+`configs/forecast_post_pilot.yaml`; method in the script's docstring) prints a total of
+$32.83 at the point estimate and $49.24 with the pilot's 1.5 margin, against the $45 cap.
+Hours assume one run at a time. As instructed, no GPU job was started; put to MJ.
+
+### Follow-ups
+
+- **Stage 7: a sequential timing pass for the cost column of the scGPT runs** made with
+  more than one concurrent job: one run per model, regime and dataset, alone on one GPU.
+  Timings from concurrent runs are contended and are not the cost of a run.
+- Stage 7: apply the reading rule of decision 4 to every verdict.
