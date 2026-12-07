@@ -85,6 +85,28 @@ plan, and follow-ups.
   35 h, about $31. If the larger D2 and D3 runs gain nothing from concurrency, it is
   about 47 h, about $43, still below the $47 launch stop.
 
+### D2 grid stopped by the embedding cache under 2 jobs (2026-12-07)
+
+- **What happened.** `make fm DATASET=d2-immune JOBS=2` stopped at the first failure:
+  `d2-immune__iid__scgpt-knn__zero_shot_knn__kfull__seed0` raised
+  `ValueError: ... barcodes are already cached` in `EmbeddingCache.add`. The OOD and IID
+  scgpt-knn runs of one seed share a cache key, so the grid started both together, both
+  embedded the same cells, and the second write was refused by the overlap check. The cache
+  (`models/scgpt/embed_cache.py`) does a read-modify-write and was written for one process
+  at a time. Fine-tune runs do not use it, so the throughput test did not show this.
+- **Damage: none.** The check refused the write before anything changed. Each D2 cache
+  file has unique barcodes and finite values, and no temporary files are left over.
+  Embeddings depend only on the cell and the seed, so it does not matter which run wrote them.
+  The 13 scgpt-knn runs that completed each read their embeddings back after writing.
+  A lost update would have made such a run fail, not change its result.
+- **Decision (mine, under the go-ahead): run R1 (scgpt-knn) and R2 (scgpt-probe) with
+  `--jobs 1`; run R3 (scgpt-ft, scgpt-ft-default) with `--jobs 2`.** This changes no setting
+  of any model. Concurrency gains little for R1 and R2 anyway: runs of one seed share
+  their embeddings, so the second run is mostly a cache hit. The cost is about 0.6 h
+  over D2 and D3 at most. The 13 completed runs keep `concurrent_jobs: 2`.
+- **Follow-up (Stage 7):** make the cache safe for concurrent writers (a file lock around
+  the missing-embed-add step) before any further R1 or R2 run at more than one job.
+
 ### Follow-ups
 
 - Stage 1: extend `config.py` with a dataset kind for real h5ad data and `runner.load_dataset`
