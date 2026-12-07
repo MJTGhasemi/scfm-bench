@@ -136,6 +136,30 @@ How I apply them:
   be refused too. It is tried at the end after a successful push, and the outcome is
   reported.
 
+### D2 fine-tune out of memory at 2 jobs; R3 on D2 and D3 at 1 job (2026-12-07, 06:55 UTC)
+
+- **What happened.** The D2 scgpt-ft grid at `--jobs 2` started the OOD and IID
+  full-data runs of seed 0 together. Each holds about 11 to 12 GB, so the OOD run stopped
+  with `torch.OutOfMemoryError`. The IID run completed alone. D2 full-data fine-tunes
+  are about six times longer than D1's, so their memory peaks overlap far more than in the
+  D1 throughput test.
+- **Rule applied (fixed before, see "Rerun check and throughput test: results"):** D2's
+  scgpt-ft grid resumes at `--jobs 1`. Complete runs are skipped and no setting changes.
+  The D3 full-data runs are forecast to be as long, so D3's R3 grids and both
+  scgpt-ft-default grids also run at `--jobs 1`. R1 and R2 were already at 1 job. Runs
+  from here record `concurrent_jobs: 1`.
+- **Measured against the forecast.** The completed D2 IID full-data scgpt-ft run took
+  1.21 GPU-h against a forecast of 1.20 (scaled from D1 like `report.pilot.forecast`). D2
+  scgpt-knn and scgpt-probe together took about 3.9 h of wall-clock against a forecast of
+  1.95 h, about 2x.
+- **Projection at this point** (uptime 10.4 h, $9.34): D2 scgpt-ft remaining 9.3 h,
+  D3 scgpt-knn and scgpt-probe 4.0 h (forecast x2), D3 scgpt-ft 9.4 h, scgpt-ft-default
+  D2 3.8 h and D3 3.4 h (forecast x1.36 from the throughput test), scoring and pushes
+  1.7 h. That makes about 42 h of uptime, about $38, below the $47 guard by about 10 h.
+- **Order from here (MJ's priority, instruction 2):** D2 scgpt-ft, then D3 main grid
+  (knn, probe, ft), then scgpt-ft-default on D2, then on D3. Scoring and a push follow each
+  of these four steps. If the guard is reached, what is cut is (d) first, then (c).
+
 ### Follow-ups
 
 - Stage 1: extend `config.py` with a dataset kind for real h5ad data and `runner.load_dataset`
