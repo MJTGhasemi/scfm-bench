@@ -107,6 +107,35 @@ plan, and follow-ups.
 - **Follow-up (Stage 7):** make the cache safe for concurrent writers (a file lock around
   the missing-embed-add step) before any further R1 or R2 run at more than one job.
 
+### MJ's standing instructions for the night (2026-12-07, about 02:50 UTC)
+
+1. If the slow part is loading data and the model from the network volume, copy the
+   processed datasets and checkpoint to local disk, but only if no output changes.
+2. If the projected total exceeds the $47 guard, do not ask. Drop from the bottom of this
+   order: (a) D2 main grid, (b) D3 main grid, (c) scgpt-ft-default on D2, (d)
+   scgpt-ft-default on D3. Log anything dropped as not run, with the reason.
+3. Push after each dataset. When everything is finished or the guard is reached, push,
+   then stop the pod as agreed.
+
+How I apply them:
+
+- **(1) does not apply.** A D2 scgpt-knn full-data run (seed 3, OOD) took 214 s:
+  `load_data_s` 3.9, embedding 50, and about 140 s of kNN fitting and selection on the
+  CPU. The network volume is not the slow part, so nothing is copied. (These figures are
+  read from the run record for this entry; they are not results.)
+- **(2): order and checkpoint.** The D2 grids already run in one tmux chain (knn, probe,
+  ft, ft-default). Stopping that chain early could kill the grid in flight, so the
+  D2 order stays. A watcher wakes me when the D2 scgpt-ft-default grid starts. I then
+  project the cost of what remains: D2 default, D3 main and D3 default, with times
+  measured on this pod and scoring and pushes added. If D2 default would push D3 main
+  past $47, I stop the D2 default grid (complete runs stay valid) and run D3 main first.
+  D3 is launched main grid first, then default. The $47 guard stays the last line, and
+  because of this order the guard drops (d), then (c), first.
+- **Pod stop.** `runpodctl config --apiKey $RUNPOD_API_KEY` then `runpodctl get pod
+  $RUNPOD_POD_ID` returns `Error: Unauthorized` (runpodctl 1.14.15), so `stop pod` may
+  be refused too. It is tried at the end after a successful push, and the outcome is
+  reported.
+
 ### Follow-ups
 
 - Stage 1: extend `config.py` with a dataset kind for real h5ad data and `runner.load_dataset`
