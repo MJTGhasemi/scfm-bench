@@ -160,6 +160,17 @@ How I apply them:
   (knn, probe, ft), then scgpt-ft-default on D2, then on D3. Scoring and a push follow each
   of these four steps. If the guard is reached, what is cut is (d) first, then (c).
 
+### MJ raises the spend guard to $57 (2026-12-07, about 13:00 UTC)
+
+MJ added RunPod credit and raised the guard from $47 to $57. Everything else in the
+standing instructions stays: the priority order, a push after each dataset, and stopping
+the pod when finished or when the guard is reached. My reading: `launch_stop_usd` goes
+to 57. `hard_stop_usd` (59) and `stop_usd` (60) keep their gaps of $2 and $3 above it,
+which leaves the same time to score and push after the launch stop. The guard process
+reads its thresholds once at start, so it is restarted after the commit. At that point
+(uptime 16.5 h, $14.85) the projection was about $45 in total, so nothing had been
+dropped and the higher guard leaves about 13 h of margin instead of about 2.
+
 ### Follow-ups
 
 - Stage 1: extend `config.py` with a dataset kind for real h5ad data and `runner.load_dataset`
