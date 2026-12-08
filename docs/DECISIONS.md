@@ -171,6 +171,28 @@ reads its thresholds once at start, so it is restarted after the commit. At that
 (uptime 16.5 h, $14.85) the projection was about $45 in total, so nothing had been
 dropped and the higher guard leaves about 13 h of margin instead of about 2.
 
+### Stage 5 post-pilot work complete (2026-12-08, 20:44 UTC)
+
+- **Everything MJ approved was run. Nothing was dropped.** The main scGPT grid (scgpt-knn,
+  scgpt-probe, scgpt-ft) ran on D2 and D3, and scgpt-ft-default ran on D1, D2 and D3:
+  105 + 105 + 3 x 35 = 315 runs, all complete and clean, each scored by `make score`.
+  The guard was never reached.
+- **How the runs were made.** D1 scgpt-ft-default and the first 13 D2 scgpt-knn runs used
+  2 jobs. Every later run used 1 job, after the cache race and the out-of-memory error
+  logged above. Each run records its `concurrent_jobs`.
+- **Spend.** At the last run, pod uptime was 48.3 h, $43.43 at $0.90/h. This covers the
+  rerun check, the throughput test, every run, scoring and pushes, and time between jobs.
+  The final scoring, push and pod stop add a few minutes. The 2026-12-06 forecast was
+  $32.83 (point estimate), and the projection on 2026-12-07 was about $45. Full-data
+  fine-tunes on D2 and D3 took about 1.3 to 1.4 times their forecast, and scgpt-knn plus
+  scgpt-probe about 2 times. Figures are from `scripts/spend_guard.py status` and the
+  grid logs (`results/logs/`). They are run accounting, not benchmark results.
+- **Tables.** `docs/PILOT.md` was regenerated (`make pilot`). The only change is the D1
+  scgpt-ft-default rows, as reading rule 4 requires. The tables for all datasets are
+  printed by `make score` from `results/summary.parquet`. The cross-dataset report is
+  Stage 7 (`make report`). README status updated.
+- **No verdict on the hypotheses** is drawn here. That is Stage 7, under reading rule 4.
+
 ### Follow-ups
 
 - Stage 1: extend `config.py` with a dataset kind for real h5ad data and `runner.load_dataset`

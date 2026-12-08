@@ -1,10 +1,12 @@
 # scfm-bench
 
-**Status: Stage 4 (baselines) is complete on D1, D2 and D3. No foundation model has been run yet.** The
-three datasets build from their public sources, their splits are frozen, the baselines B0
-to B5 are implemented, and saved predictions are scored into `results/summary.parquet`.
-Which baseline runs exist is whatever `make score` prints; there is no comparison with a
-foundation model until Stages 5 and 6.
+**Status: Stage 5 (scGPT) is complete on D1, D2 and D3. Geneformer (Stage 6) has not
+been run, and the analysis (Stage 7) has not been done.** The three datasets build from
+their public sources and their splits are frozen. The baselines B0 to B5 and scGPT
+(frozen kNN, linear probe, and two fine-tuning protocols) have run, and their saved
+predictions are scored into `results/summary.parquet`. Which runs exist is whatever
+`make score` prints. No verdict on the hypotheses is drawn before Stage 7; the scGPT
+pilot readout is in [docs/PILOT.md](docs/PILOT.md).
 
 ## The question
 
@@ -46,14 +48,18 @@ make majority   # majority-class baseline on the three datasets, both splits
 make baselines  # B0, then B1 to B5 over configs/experiment.yaml (DATASET=d1-pancreas for one)
 make score      # score every saved run into results/summary.parquet and print the tables
 make sanity     # exit 1 if a baseline fails a sanity check
+make setup-scgpt  # the separate scGPT environment (envs/scgpt); needs a CUDA GPU
+make fm           # scGPT R1, R2, R3 over the grids (DATASET=..., JOBS=n)
+make fm-default   # scgpt-ft-default, the post-pilot fine-tuning protocol
+make pilot        # regenerate docs/PILOT.md
 ```
 
 `make smoke` writes `results/smoke/<run_id>/predictions.parquet` and `run.json`.
 `make data` downloads about 3.4 GB into `data/raw/`, writes `data/processed/*.h5ad`,
 `data/manifest.json` and the data cards, and skips anything already built
 (`make data FORCE=1` rebuilds). The split files under `data/splits/` are committed and
-frozen: `make splits` fails if a build would change them. The targets `fm` and `report`
-are stubs that fail with the stage that will implement them.
+frozen: `make splits` fails if a build would change them. The target `report` is a stub
+that fails until Stage 7 implements it.
 
 On macOS, LightGBM needs the OpenMP runtime: `brew install libomp`. `make setup` installs
 the `scvi` extra (scvi-tools and PyTorch) for baseline B5; `make setup EXTRAS=` skips it.

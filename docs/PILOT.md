@@ -89,6 +89,7 @@ Whole test set, mean and spread over seeds (`report/tables.py`, `results_table`)
 | d1-pancreas | iid | full | mlp | 5 | 0.9805 | 0.0011 | [0.9702, 0.9888] | 0.9875 | 0.9827 | 0.0087 | 32.6000 | 35.3000 | contended |
 | d1-pancreas | iid | full | pca-knn | 5 | 0.9826 | 0.0009 | [0.9711, 0.9909] | 0.9887 | 0.9823 | 0.0064 | 1.7000 | 5.6000 | contended |
 | d1-pancreas | iid | full | scgpt-ft | 5 | 0.9797 | 0.0023 | [0.9704, 0.9874] | 0.9852 | 0.9846 | 0.0118 | 1920.9000 | 1926.9000 | sequential |
+| d1-pancreas | iid | full | scgpt-ft-default | 5 | 0.9734 | 0.0065 | [0.9611, 0.9835] | 0.9830 | 0.9744 | 0.0120 | 738.2000 | 749.3000 | contended |
 | d1-pancreas | iid | full | scgpt-knn | 5 | 0.8380 | 0.0081 | [0.8186, 0.8559] | 0.8874 | 0.8155 | 0.0231 | 78.3000 | 83.6000 | sequential |
 | d1-pancreas | iid | full | scgpt-probe | 5 | 0.9118 | 0.0037 | [0.8954, 0.9261] | 0.9337 | 0.9166 | 0.0175 | 238.7000 | 243.2000 | sequential |
 | d1-pancreas | iid | full | scvi-lr | 5 | 0.9618 | 0.0076 | [0.9437, 0.9750] | 0.9761 | 0.9537 | 0.0091 | 1244.5000 | 1248.4000 | contended |
@@ -97,6 +98,7 @@ Whole test set, mean and spread over seeds (`report/tables.py`, `results_table`)
 | d1-pancreas | ood | 5 | mlp | 5 | 0.7963 | 0.0443 | [0.7710, 0.8168] | 0.8042 | 0.8050 | 0.1407 | 3.4000 | 6.4000 | contended |
 | d1-pancreas | ood | 5 | pca-knn (rank rule chosen on D1 validation) | 5 | 0.4824 | 0.0804 | [0.4670, 0.4970] | 0.4454 | 0.5396 | 0.1503 | 0.1000 | 3.0000 | contended |
 | d1-pancreas | ood | 5 | scgpt-ft | 5 | 0.7311 | 0.0405 | [0.7093, 0.7498] | 0.7185 | 0.7690 | 0.2243 | 161.6000 | 175.9000 | sequential |
+| d1-pancreas | ood | 5 | scgpt-ft-default | 5 | 0.5683 | 0.0476 | [0.5467, 0.5873] | 0.4990 | 0.6265 | 0.1676 | 248.2000 | 275.6000 | contended |
 | d1-pancreas | ood | 5 | scgpt-knn | 5 | 0.5957 | 0.0138 | [0.5697, 0.6191] | 0.5258 | 0.6147 | 0.1175 | 74.4000 | 78.7000 | sequential |
 | d1-pancreas | ood | 5 | scgpt-probe | 5 | 0.5674 | 0.0613 | [0.5428, 0.5895] | 0.4432 | 0.5873 | 0.3857 | 74.5000 | 78.8000 | sequential |
 | d1-pancreas | ood | 5 | scvi-lr (semi-supervised) | 5 | 0.7211 | 0.0544 | [0.6990, 0.7411] | 0.8322 | 0.8407 | 0.1627 | 0.3000 | 3.0000 | contended |
@@ -105,6 +107,7 @@ Whole test set, mean and spread over seeds (`report/tables.py`, `results_table`)
 | d1-pancreas | ood | 10 | mlp | 5 | 0.8555 | 0.0358 | [0.8312, 0.8751] | 0.8800 | 0.8659 | 0.0674 | 3.5000 | 6.3000 | contended |
 | d1-pancreas | ood | 10 | pca-knn (rank rule chosen on D1 validation) | 5 | 0.6167 | 0.0476 | [0.5966, 0.6340] | 0.5480 | 0.6571 | 0.1389 | 0.1000 | 3.1000 | contended |
 | d1-pancreas | ood | 10 | scgpt-ft | 5 | 0.8113 | 0.0262 | [0.7917, 0.8288] | 0.8363 | 0.8490 | 0.1322 | 160.7000 | 174.2000 | sequential |
+| d1-pancreas | ood | 10 | scgpt-ft-default | 5 | 0.7533 | 0.0505 | [0.7323, 0.7718] | 0.7762 | 0.7948 | 0.1227 | 211.8000 | 232.5000 | contended |
 | d1-pancreas | ood | 10 | scgpt-knn | 5 | 0.5920 | 0.0234 | [0.5664, 0.6141] | 0.4848 | 0.6176 | 0.1291 | 74.6000 | 78.9000 | sequential |
 | d1-pancreas | ood | 10 | scgpt-probe | 5 | 0.5553 | 0.0267 | [0.5315, 0.5750] | 0.4275 | 0.5965 | 0.4179 | 73.9000 | 78.1000 | sequential |
 | d1-pancreas | ood | 10 | scvi-lr (semi-supervised) | 5 | 0.7556 | 0.0455 | [0.7318, 0.7774] | 0.8632 | 0.8605 | 0.1069 | 0.3000 | 2.9000 | contended |
@@ -113,6 +116,7 @@ Whole test set, mean and spread over seeds (`report/tables.py`, `results_table`)
 | d1-pancreas | ood | 25 | mlp | 5 | 0.8821 | 0.0298 | [0.8610, 0.8992] | 0.9023 | 0.8869 | 0.0517 | 3.7000 | 6.6000 | contended |
 | d1-pancreas | ood | 25 | pca-knn (rank rule chosen on D1 validation) | 5 | 0.8548 | 0.0293 | [0.8285, 0.8771] | 0.8986 | 0.8508 | 0.1268 | 0.1000 | 3.2000 | contended |
 | d1-pancreas | ood | 25 | scgpt-ft | 5 | 0.8402 | 0.0255 | [0.8178, 0.8592] | 0.8684 | 0.8847 | 0.1115 | 161.8000 | 173.9000 | sequential |
+| d1-pancreas | ood | 25 | scgpt-ft-default | 5 | 0.8049 | 0.0356 | [0.7831, 0.8234] | 0.8355 | 0.8415 | 0.0757 | 212.9000 | 235.2000 | contended |
 | d1-pancreas | ood | 25 | scgpt-knn | 5 | 0.6314 | 0.0310 | [0.6054, 0.6539] | 0.5428 | 0.6421 | 0.1236 | 74.6000 | 78.8000 | sequential |
 | d1-pancreas | ood | 25 | scgpt-probe | 5 | 0.5937 | 0.0616 | [0.5703, 0.6134] | 0.4886 | 0.6240 | 0.3664 | 73.9000 | 78.0000 | sequential |
 | d1-pancreas | ood | 25 | scvi-lr (semi-supervised) | 5 | 0.7491 | 0.0356 | [0.7250, 0.7709] | 0.8551 | 0.8512 | 0.0534 | 0.3000 | 2.9000 | contended |
@@ -121,6 +125,7 @@ Whole test set, mean and spread over seeds (`report/tables.py`, `results_table`)
 | d1-pancreas | ood | 50 | mlp | 5 | 0.8801 | 0.0194 | [0.8582, 0.8977] | 0.8996 | 0.8845 | 0.0689 | 3.7000 | 6.6000 | contended |
 | d1-pancreas | ood | 50 | pca-knn (rank rule chosen on D1 validation) | 5 | 0.9013 | 0.0317 | [0.8788, 0.9187] | 0.9245 | 0.8900 | 0.0318 | 0.1000 | 3.2000 | contended |
 | d1-pancreas | ood | 50 | scgpt-ft | 5 | 0.8017 | 0.0534 | [0.7827, 0.8192] | 0.8527 | 0.8680 | 0.1292 | 158.6000 | 170.4000 | sequential |
+| d1-pancreas | ood | 50 | scgpt-ft-default | 5 | 0.7977 | 0.0274 | [0.7795, 0.8145] | 0.8479 | 0.8606 | 0.1047 | 237.9000 | 260.5000 | contended |
 | d1-pancreas | ood | 50 | scgpt-knn | 5 | 0.6404 | 0.0126 | [0.6131, 0.6634] | 0.5401 | 0.6513 | 0.1320 | 74.4000 | 78.7000 | sequential |
 | d1-pancreas | ood | 50 | scgpt-probe | 5 | 0.6039 | 0.0110 | [0.5839, 0.6213] | 0.4944 | 0.6640 | 0.3610 | 74.3000 | 78.5000 | sequential |
 | d1-pancreas | ood | 50 | scvi-lr (semi-supervised) | 5 | 0.7444 | 0.0370 | [0.7209, 0.7659] | 0.8492 | 0.8512 | 0.0472 | 0.3000 | 3.0000 | contended |
@@ -129,6 +134,7 @@ Whole test set, mean and spread over seeds (`report/tables.py`, `results_table`)
 | d1-pancreas | ood | 100 | mlp | 5 | 0.8825 | 0.0155 | [0.8631, 0.8986] | 0.8972 | 0.8848 | 0.0800 | 3.8000 | 6.7000 | contended |
 | d1-pancreas | ood | 100 | pca-knn (rank rule chosen on D1 validation) | 5 | 0.8891 | 0.0319 | [0.8678, 0.9060] | 0.9090 | 0.8793 | 0.0543 | 0.1000 | 3.2000 | contended |
 | d1-pancreas | ood | 100 | scgpt-ft | 5 | 0.7522 | 0.0326 | [0.7360, 0.7679] | 0.7986 | 0.8257 | 0.1820 | 161.0000 | 172.3000 | sequential |
+| d1-pancreas | ood | 100 | scgpt-ft-default | 5 | 0.7504 | 0.0636 | [0.7323, 0.7672] | 0.7930 | 0.8299 | 0.1672 | 233.4000 | 255.2000 | contended |
 | d1-pancreas | ood | 100 | scgpt-knn | 5 | 0.6229 | 0.0235 | [0.5940, 0.6458] | 0.5076 | 0.6325 | 0.1692 | 74.7000 | 79.1000 | sequential |
 | d1-pancreas | ood | 100 | scgpt-probe | 5 | 0.6216 | 0.0353 | [0.5989, 0.6414] | 0.5318 | 0.6795 | 0.3331 | 74.2000 | 78.4000 | sequential |
 | d1-pancreas | ood | 100 | scvi-lr (semi-supervised) | 5 | 0.7211 | 0.0540 | [0.6986, 0.7407] | 0.8256 | 0.8408 | 0.0661 | 0.3000 | 2.9000 | contended |
@@ -138,6 +144,7 @@ Whole test set, mean and spread over seeds (`report/tables.py`, `results_table`)
 | d1-pancreas | ood | full | mlp | 5 | 0.8659 | 0.0087 | [0.8466, 0.8816] | 0.8880 | 0.8785 | 0.0981 | 32.4000 | 35.4000 | contended |
 | d1-pancreas | ood | full | pca-knn | 5 | 0.8733 | 0.0011 | [0.8538, 0.8895] | 0.8914 | 0.8689 | 0.0920 | 1.0000 | 4.9000 | contended |
 | d1-pancreas | ood | full | scgpt-ft | 5 | 0.8283 | 0.0518 | [0.8065, 0.8477] | 0.8793 | 0.8706 | 0.1025 | 741.6000 | 752.9000 | sequential |
+| d1-pancreas | ood | full | scgpt-ft-default | 5 | 0.7981 | 0.0619 | [0.7758, 0.8186] | 0.8673 | 0.8436 | 0.1108 | 488.3000 | 513.3000 | contended |
 | d1-pancreas | ood | full | scgpt-knn | 5 | 0.5916 | 0.0082 | [0.5621, 0.6150] | 0.6622 | 0.5977 | 0.1268 | 85.3000 | 100.0000 | sequential |
 | d1-pancreas | ood | full | scgpt-probe | 5 | 0.6297 | 0.0133 | [0.6064, 0.6506] | 0.6404 | 0.6824 | 0.2748 | 165.5000 | 169.8000 | sequential |
 | d1-pancreas | ood | full | scvi-lr | 5 | 0.7189 | 0.0510 | [0.6952, 0.7389] | 0.8241 | 0.8173 | 0.0981 | 996.1000 | 1000.3000 | contended |
@@ -152,6 +159,7 @@ OOD macro-F1 by training budget (`label_efficiency_table`):
 | d1-pancreas | mlp | 0.7963 ± 0.0443 (n=5) | 0.8555 ± 0.0358 (n=5) | 0.8821 ± 0.0298 (n=5) | 0.8801 ± 0.0194 (n=5) | 0.8825 ± 0.0155 (n=5) | 0.8659 ± 0.0087 (n=5) |
 | d1-pancreas | pca-knn (rank rule chosen on D1 validation at k < full) | 0.4824 ± 0.0804 (n=5) | 0.6167 ± 0.0476 (n=5) | 0.8548 ± 0.0293 (n=5) | 0.9013 ± 0.0317 (n=5) | 0.8891 ± 0.0319 (n=5) | 0.8733 ± 0.0011 (n=5) |
 | d1-pancreas | scgpt-ft | 0.7311 ± 0.0405 (n=5) | 0.8113 ± 0.0262 (n=5) | 0.8402 ± 0.0255 (n=5) | 0.8017 ± 0.0534 (n=5) | 0.7522 ± 0.0326 (n=5) | 0.8283 ± 0.0518 (n=5) |
+| d1-pancreas | scgpt-ft-default | 0.5683 ± 0.0476 (n=5) | 0.7533 ± 0.0505 (n=5) | 0.8049 ± 0.0356 (n=5) | 0.7977 ± 0.0274 (n=5) | 0.7504 ± 0.0636 (n=5) | 0.7981 ± 0.0619 (n=5) |
 | d1-pancreas | scgpt-knn | 0.5957 ± 0.0138 (n=5) | 0.5920 ± 0.0234 (n=5) | 0.6314 ± 0.0310 (n=5) | 0.6404 ± 0.0126 (n=5) | 0.6229 ± 0.0235 (n=5) | 0.5916 ± 0.0082 (n=5) |
 | d1-pancreas | scgpt-probe | 0.5674 ± 0.0613 (n=5) | 0.5553 ± 0.0267 (n=5) | 0.5937 ± 0.0616 (n=5) | 0.6039 ± 0.0110 (n=5) | 0.6216 ± 0.0353 (n=5) | 0.6297 ± 0.0133 (n=5) |
 | d1-pancreas | scvi-lr (semi-supervised at k < full) | 0.7211 ± 0.0544 (n=5) | 0.7556 ± 0.0455 (n=5) | 0.7491 ± 0.0356 (n=5) | 0.7444 ± 0.0370 (n=5) | 0.7211 ± 0.0540 (n=5) | 0.7189 ± 0.0510 (n=5) |
@@ -166,6 +174,7 @@ Robustness gap, IID minus OOD macro-F1 on matching classes (`robustness_gap_resu
 | d1-pancreas | mlp | 5 | 10 | 0.9805 | 0.8659 | 0.1146 | 0.0096 | [0.0961, 0.1355] |
 | d1-pancreas | pca-knn | 5 | 10 | 0.9826 | 0.8733 | 0.1094 | 0.0014 | [0.0910, 0.1282] |
 | d1-pancreas | scgpt-ft | 5 | 10 | 0.9797 | 0.8283 | 0.1514 | 0.0516 | [0.1306, 0.1755] |
+| d1-pancreas | scgpt-ft-default | 5 | 10 | 0.9734 | 0.7981 | 0.1754 | 0.0646 | [0.1527, 0.1997] |
 | d1-pancreas | scgpt-knn | 5 | 10 | 0.8380 | 0.5916 | 0.2465 | 0.0044 | [0.2153, 0.2801] |
 | d1-pancreas | scgpt-probe | 5 | 10 | 0.9118 | 0.6297 | 0.2821 | 0.0117 | [0.2555, 0.3098] |
 | d1-pancreas | scvi-lr | 5 | 10 | 0.9618 | 0.7189 | 0.2429 | 0.0571 | [0.2171, 0.2689] |
