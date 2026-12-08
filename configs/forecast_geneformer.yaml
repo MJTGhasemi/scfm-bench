@@ -1,0 +1,23 @@
+# Cost forecast and spend stops for Stage 6 (Geneformer, frozen embeddings only):
+# `uv run python scripts/forecast_geneformer.py`. Spend is this pod's uptime times the
+# hourly price (scripts/spend_guard.py); the pod was started for this stage. Items below
+# that are not measured are assumptions, stated so they can be checked afterwards.
+# MJ's stops for this stage (2026-12-08): no new launch at $20, hard stop at $25.
+launch_stop_usd: 20.0
+hard_stop_usd: 25.0
+margin: 1.5             # the pilot's safety factor, printed next to the point estimate
+# Measured inputs: results/smoke_geneformer/throughput_<dataset>.json (cells per second at
+# the configured batch size on 512 random IID training cells, and token lengths of every
+# cell). Embedding time is scaled from the sample to the dataset by total tokens.
+smoke_dir: results/smoke_geneformer
+model_config: configs/models/geneformer_knn.yaml
+# Heads (kNN, probe) run on the CPU like scGPT R1 and R2. Their time is taken from the
+# matching scGPT run records (run time minus scGPT's embedding time) and multiplied by the
+# ratio of embedding widths, 1152 / 512, as kNN distances and the lbfgs probe scale about
+# linearly with the width. An assumption, checked against the D1 runs.
+head_time_scale: 2.25
+# Per run: Python start-up and dataset load, not in the run records' run time.
+run_overhead_s: 20
+# Pod time that is not a run: scoring after each dataset (`make score` took about 15 min
+# for 951 runs on this pod), tables, CI checks, commits and pushes, waiting between jobs.
+non_run_pod_hours: 2.0

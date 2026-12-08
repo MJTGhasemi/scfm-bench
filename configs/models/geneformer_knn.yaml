@@ -1,0 +1,29 @@
+# F2 Geneformer, R1: frozen V2-316M embeddings + kNN. Committed before any Geneformer run.
+# Checkpoint: the repository's documented default, Geneformer-V2-316M, at the pinned revision
+# (docs/DECISIONS.md, Stage 6). Embedding settings are EmbExtractor's defaults (emb_mode cls,
+# emb_layer -1, full precision) and the V2 input size 4096; batch_size is the forward batch
+# (EmbExtractor default 100, reduced for memory; DECISIONS). The kNN head is scGPT R1's:
+# 10 neighbours, uniform vote, Euclidean, no tuning; few-shot runs cap the neighbours at k.
+name: geneformer-knn
+kind: geneformer_knn
+params:
+  checkpoint:
+    checkpoint_dir: /workspace/models/geneformer-V2-316M
+    checkpoint_sha256:
+      config.json: 2cc4af3442644e84af71814a607b61c958d7b4e5ebde6791ab77b5f534ac6f6e
+      model.safetensors: 965ceccea81953d362081ef3843560a0e4fef88d396c28017881f1e94b1246f3
+    dictionaries:
+      token: /workspace/models/geneformer-dicts-gc104M/token_dictionary_gc104M.pkl
+      median: /workspace/models/geneformer-dicts-gc104M/gene_median_dictionary_gc104M.pkl
+      mapping: /workspace/models/geneformer-dicts-gc104M/ensembl_mapping_dict_gc104M.pkl
+    dictionaries_sha256:
+      token: 67c445f4385127adfc48dcc072320cd65d6822829bf27dd38070e6e787bc597f
+      median: a51c53f6a771d64508dfaf61529df70e394c53bd20856926117ae5d641a24bf5
+      mapping: 0819bcbd869cfa14279449b037eb9ed1d09a91310e77bd1a19d927465030e95c
+  embedding:
+    max_len: 4096
+    emb_layer: -1
+    batch_size: 8
+    cache_dir: results/cache/geneformer_emb
+  grid:
+    n_neighbors: [10]

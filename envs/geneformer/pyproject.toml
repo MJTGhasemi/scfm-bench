@@ -1,0 +1,42 @@
+# The Geneformer environment (Stage 6). Separate from the baseline and scGPT environments:
+# Geneformer pins transformers==4.46 (its requirements.txt) and pulls in ray, optuna, peft
+# and bitsandbytes, none of which the other environments need (docs/DECISIONS.md, Stage 6).
+#
+#   cd envs/geneformer && uv sync --locked      (or `make setup-geneformer` from the repo root)
+#
+# Geneformer is installed from the official Hugging Face repository at a pinned revision.
+# Its large files (checkpoints, gene dictionaries) are Git LFS objects that are not fetched
+# here; they are downloaded once to /workspace/models and hash-checked by the configs.
+# torch is the same build as in envs/scgpt, from the PyTorch CUDA 12.8 index.
+[project]
+name = "scfm-bench-geneformer-env"
+version = "0.1.0"
+requires-python = "==3.11.*"
+dependencies = [
+    "scfm-bench",
+    "geneformer",
+    "torch==2.8.0",
+    # requirements.txt at the pinned revision says transformers==4.46 (setup.py leaves it
+    # unpinned); PEP 440 reads that as 4.46.0.
+    "transformers==4.46.0",
+    # Unpinned by Geneformer (requirements.txt: datasets>=2.12). Left alone, uv picks 2.14.4,
+    # which fails to import with this repository's pyarrow 26 (pa.PyExtensionType was
+    # removed); the bound only excludes those old releases.
+    "datasets>=3",
+]
+
+[dependency-groups]
+dev = ["pytest>=9.2.0"]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+scfm-bench = { path = "../..", editable = true }
+geneformer = { git = "https://huggingface.co/ctheodoris/Geneformer", rev = "1f7fbae4e469a5f4f1af8c111a529cfe1b3829f5" }
+torch = { index = "pytorch-cu128" }
+
+[[tool.uv.index]]
+name = "pytorch-cu128"
+url = "https://download.pytorch.org/whl/cu128"
+explicit = true

@@ -1,4 +1,4 @@
-.PHONY: fm-default pilot pilot-tokens setup test lint format typecheck check smoke data splits splits-proposal majority baselines fm score sanity report setup-scgpt test-scgpt
+.PHONY: fm-default pilot pilot-tokens setup test lint format typecheck check smoke data splits splits-proposal majority baselines fm score sanity report setup-scgpt test-scgpt setup-geneformer test-geneformer fm-geneformer
 
 # The scvi extra (scvi-tools, PyTorch) is needed by baseline B5 only. CI installs without
 # it (`make setup EXTRAS=`) and skips the B5 tests.
@@ -117,6 +117,30 @@ pilot-tokens:
 
 pilot:
 	uv run python -m scfm_bench.report.pilot write
+
+# Geneformer (Stage 6, frozen embeddings only) runs in its own environment, envs/geneformer
+# (transformers==4.46 and Geneformer's other pins; docs/DECISIONS.md, Stage 6). It needs a
+# CUDA GPU and the checkpoint and gene dictionaries under /workspace/models. Jobs run from
+# a local-disk copy of the locked environment, as for scGPT. Large files in Geneformer's
+# repository are Git LFS objects and are not fetched into the environment.
+GENEFORMER_LOCAL_ENV ?= /root/venvs/geneformer
+GENEFORMER_PY ?= $(GENEFORMER_LOCAL_ENV)/bin/python
+
+# Only the local-disk copy: a second copy on the volume hit its quota (docs/DECISIONS.md).
+setup-geneformer:
+	cd envs/geneformer && GIT_LFS_SKIP_SMUDGE=1 UV_PROJECT_ENVIRONMENT=$(GENEFORMER_LOCAL_ENV) uv sync --locked
+
+# The Geneformer checks: tokens equal the official tokenizer's on real cells of every
+# dataset, embeddings equal the official extractor's, every pretrained weight loads.
+test-geneformer:
+	$(GENEFORMER_PY) -m pytest -m "geneformer or gpu" tests/test_geneformer_env.py
+
+# R1 then R2 over the Geneformer grids, one run at a time (the embedding cache takes one
+# writer). Complete runs are skipped. Needs a clean git tree.
+fm-geneformer:
+	for r in knn probe; do \
+		$(GENEFORMER_PY) -m scfm_bench.grid --config configs/experiment_geneformer_$$r.yaml $(if $(DATASET),--dataset $(DATASET)) --jobs 1 || exit 1; \
+	done
 
 report:
 	@echo "make report: not implemented until Stage 7 (docs/PLAN.md)" >&2; exit 1

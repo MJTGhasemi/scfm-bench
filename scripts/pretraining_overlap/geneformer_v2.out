@@ -1,0 +1,81 @@
+rows: 2903, cells: 103568569
+
+D1 Baron 2016 (inDrop)  10.1016/j.cels.2016.08.011: 4 row(s)
+                                source_DOI  n_cells_passed_filtering    organ
+https://doi.org/10.1016/j.cels.2016.08.011                      3605 pancreas
+https://doi.org/10.1016/j.cels.2016.08.011                      1937 pancreas
+https://doi.org/10.1016/j.cels.2016.08.011                      1724 pancreas
+https://doi.org/10.1016/j.cels.2016.08.011                      1303 pancreas
+
+D1 Muraro 2016 (CEL-seq2)  10.1016/j.cels.2016.09.002: 1 row(s)
+                                source_DOI  n_cells_passed_filtering    organ
+https://doi.org/10.1016/j.cels.2016.09.002                      3069 pancreas
+
+D1 Grun 2016 (CEL-seq)  10.1016/j.stem.2016.05.010: 0 row(s)
+
+D1 Lawlor 2017 (Fluidigm C1)  10.1101/gr.212720.116: 1 row(s)
+                           source_DOI  n_cells_passed_filtering    organ
+https://doi.org/10.1101/gr.212720.116                      1145 pancreas
+
+D1 Segerstolpe 2016 (Smart-seq2)  10.1016/j.cmet.2016.08.020: 1 row(s)
+                                source_DOI  n_cells_passed_filtering    organ
+https://doi.org/10.1016/j.cmet.2016.08.020                      3514 pancreas
+
+D1 Xin 2016 (dropped from D1)  10.1016/j.cmet.2016.08.018: 0 row(s)
+
+D2 Oetjen 2018  10.1172/jci.insight.124928: 0 row(s)
+
+D2 Freytag 2018  10.12688/f1000research.15809.2: 0 row(s)
+
+D2 Sun 2019  10.1038/s41467-019-09639-3: 0 row(s)
+
+D3 Schirmer 2019  10.1038/s41586-019-1404-z: 1 row(s)
+                               source_DOI  n_cells_passed_filtering organ
+https://doi.org/10.1038/s41586-019-1404-z                    822989 brain
+
+rows whose source is not a DOI: 44
+                                                                                                                                                                                                                                                    source_DOI  n_cells_passed_filtering           organ
+                                                                                                                                                                                                                     https://cellxgene.cziscience.com/datasets                     72335         adipose
+                                                                                                                                                                                                                     https://cellxgene.cziscience.com/datasets                     92676     bone marrow
+                                                                                                                                                  https://singlecell.broadinstitute.org/single_cell/study/SCP2247/neuronal-diversity-in-the-human-hypothalamus                    155183           brain
+                                                                                                                                                                                                                     https://cellxgene.cziscience.com/datasets                    124917           brain
+                                                                                                                                                               https://singlecell.broadinstitute.org/single_cell/study/SCP1964/pten-mutated-cortical-organoids                     57356           brain
+                                                                                                                                                               https://singlecell.broadinstitute.org/single_cell/study/SCP1964/pten-mutated-cortical-organoids                     42871           brain
+                                                                                                                                                               https://singlecell.broadinstitute.org/single_cell/study/SCP1964/pten-mutated-cortical-organoids                     38836           brain
+                                                                                                                                                                                                                     https://cellxgene.cziscience.com/datasets                     35637           brain
+                                                                                                                                                               https://singlecell.broadinstitute.org/single_cell/study/SCP1964/pten-mutated-cortical-organoids                     31846           brain
+                                                                                                                                                               https://singlecell.broadinstitute.org/single_cell/study/SCP1964/pten-mutated-cortical-organoids                     26795           brain
+                                                                                                                                                                                                                     https://cellxgene.cziscience.com/datasets                     20470           brain
+                                                                                                                                               https://singlecell.broadinstitute.org/single_cell/study/SCP2167/slide-tags-snrna-seq-on-human-prefrontal-cortex                     14165           brain
+                                                                                                                                                                                                                     https://cellxgene.cziscience.com/datasets                   1058909          immune
+                                                                                                                                                                         https://data.humancellatlas.org/explore/projects/cc95ff89-2e68-4a08-a234-480eca21ce79                    417002          immune
+                                                                                                                                                                         https://data.humancellatlas.org/explore/projects/cc95ff89-2e68-4a08-a234-480eca21ce79                    415436          immune
+                                                                                                                                                                                                                     https://cellxgene.cziscience.com/datasets                    133405          immune
+https://www.10xgenomics.com/resources/datasets?menu%5Bproducts.name%5D=Single%20Cell%20Gene%20Expression&query=&page=1&configure%5Bfacets%5D%5B0%5D=chemistryVersionAndThroughput&configure%5Bfacets%5D%5B1%5D=pipeline.version&configure%5BhitsPerPage%5D=500                     63628          immune
+https://www.10xgenomics.com/resources/datasets?menu%5Bproducts.name%5D=Single%20Cell%20Gene%20Expression&query=&page=1&configure%5Bfacets%5D%5B0%5D=chemistryVersionAndThroughput&configure%5Bfacets%5D%5B1%5D=pipeline.version&configure%5BhitsPerPage%5D=500                     29079          immune
+https://www.10xgenomics.com/resources/datasets?menu%5Bproducts.name%5D=Single%20Cell%20Gene%20Expression&query=&page=1&configure%5Bfacets%5D%5B0%5D=chemistryVersionAndThroughput&configure%5Bfacets%5D%5B1%5D=pipeline.version&configure%5BhitsPerPage%5D=500                      8488          immune
+                                                                                                                                                           https://singlecell.broadinstitute.org/single_cell/study/SCP1317/sars-cov-2-antibodies#study-summary                      6051          immune
+                                                                                                                                                                                                                     https://cellxgene.cziscience.com/datasets                     48783          kidney
+                                                                                                                                               https://singlecell.broadinstitute.org/single_cell/study/SCP2167/slide-tags-snrna-seq-on-human-prefrontal-cortex                      9360           mouth
+                                                                             https://singlecell.broadinstitute.org/single_cell/study/SCP817/comparison-of-ace2-and-tmprss2-expression-in-human-duodenal-and-ileal-tissue-and-organoid-derived-epithelial-cells                      3430 small intestine
+                                                                             https://singlecell.broadinstitute.org/single_cell/study/SCP817/comparison-of-ace2-and-tmprss2-expression-in-human-duodenal-and-ileal-tissue-and-organoid-derived-epithelial-cells                      1182 small intestine
+                                                                                                                                                                         https://data.humancellatlas.org/explore/projects/e88714c2-2e78-49da-8146-5a60b50628b4                      9003          testis
+                                                                                                                                                                         https://data.humancellatlas.org/explore/projects/e88714c2-2e78-49da-8146-5a60b50628b4                      4934          testis
+                                                                                                                                                                         https://data.humancellatlas.org/explore/projects/e88714c2-2e78-49da-8146-5a60b50628b4                      3919          testis
+                                                                                                                                                                         https://data.humancellatlas.org/explore/projects/e88714c2-2e78-49da-8146-5a60b50628b4                      3191          testis
+                                                                                                                                                                         https://data.humancellatlas.org/explore/projects/e88714c2-2e78-49da-8146-5a60b50628b4                      2036          testis
+                                                                                                                                                                                                                     https://cellxgene.cziscience.com/datasets                    685024          immune
+                                                                                                                                                                                                                     https://cellxgene.cziscience.com/datasets                      2965            bone
+                                                                                                                                                                                                                     https://cellxgene.cziscience.com/datasets                       783           brain
+                                                                                                                                                                                                                     https://cellxgene.cziscience.com/datasets                      8479          breast
+                                                                                                                                                                                                                     https://cellxgene.cziscience.com/datasets                    136071           liver
+                                                                                                                                                                                                                     https://cellxgene.cziscience.com/datasets                      2381            skin
+                                                                                                                                                                                                                     https://cellxgene.cziscience.com/datasets                     32963     soft tissue
+                                                                                                                                                                                                                     https://cellxgene.cziscience.com/datasets                      4954            bone
+                                                                                                                                                                                                                     https://cellxgene.cziscience.com/datasets                      3278          breast
+                                                                                                                                                                                                                     https://cellxgene.cziscience.com/datasets                     44183           liver
+                                                                                                                                                                                                                     https://cellxgene.cziscience.com/datasets                      2962            lung
+                                                                                                                                                                                                                     https://cellxgene.cziscience.com/datasets                     13926     soft tissue
+                                                                                                                                                                                                                     https://cellxgene.cziscience.com/datasets                    304989          kidney
+                                                                                                                                                                                                                     https://cellxgene.cziscience.com/datasets                     96059            skin
+                                                                                                                                                                                                                     https://cellxgene.cziscience.com/datasets                    225177          kidney

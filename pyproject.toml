@@ -60,17 +60,18 @@ strict = true
 # with the scvi extra, and scgpt lives in envs/scgpt; CI installs none of them
 # (`make setup EXTRAS=`). Where torch is installed mypy still checks against its types.
 module = [
-    "anndata", "anndata.*", "sklearn.*", "lightgbm", "scanpy", "scvi", "scgpt", "scgpt.*",
+    "anndata", "anndata.*", "sklearn.*", "lightgbm", "scanpy", "scvi", "scgpt", "scgpt.*", "geneformer", "geneformer.*", "transformers",
     "torch", "torch.*",
 ]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-ra --strict-markers -m 'not realdata and not scvi and not scgpt and not gpu'"
+addopts = "-ra --strict-markers -m 'not realdata and not scvi and not scgpt and not geneformer and not gpu'"
 markers = [
     "realdata: checks the downloaded datasets under data/; run by `make data`, not by CI",
     "scvi: needs the scvi extra and its own process (`pytest -m scvi`, run by `make test`)",
     "scgpt: needs the scGPT environment (envs/scgpt); run by `make test-scgpt`",
-    "gpu: needs a CUDA GPU; run by `make test-scgpt` on the GPU machine",
+    "geneformer: needs the Geneformer environment (envs/geneformer); run by `make test-geneformer`",
+    "gpu: needs a CUDA GPU; run by `make test-scgpt` or `make test-geneformer` on the GPU machine",
 ]

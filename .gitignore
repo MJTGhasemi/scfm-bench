@@ -26,3 +26,4 @@ results/archive/*
 
 # Logs written while building and checking the scGPT environment on the GPU pod.
 envs/scgpt/*.log
+envs/geneformer/*.log

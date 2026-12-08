@@ -1,0 +1,16 @@
+# Geneformer (F2) grid, R2, linear probe on frozen embeddings: the same datasets, splits, few-shot k and seeds as the baseline
+# grid (configs/experiment.yaml). Run in the Geneformer environment, one run at a time (the embedding cache is not safe for concurrent writers):
+# `make fm-geneformer DATASET=d1-pancreas`.
+results_dir: results/runs
+regime: linear_probe
+datasets:
+  - configs/runs/d1-pancreas.dataset.yaml
+  - configs/runs/d2-immune.dataset.yaml
+  - configs/runs/d3-ms.dataset.yaml
+models:
+  - configs/models/geneformer_probe.yaml
+seeds: [0, 1, 2, 3, 4]
+splits: [ood, iid]
+fewshot:
+  split: ood
+  ks: [5, 10, 25, 50, 100]

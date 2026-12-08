@@ -1,18 +1,20 @@
 """Billed spend on this pod, and the guard that enforces MJ's stop (Stage 5, after the gate).
 
 Usage:
-  uv run python scripts/spend_guard.py status   # print spend; exit 1 at or past the launch stop
-  uv run python scripts/spend_guard.py watch    # check every minute until killed (run in tmux)
+  uv run python scripts/spend_guard.py status [config]  # print spend; exit 1 at the launch stop
+  uv run python scripts/spend_guard.py watch [config]   # check every minute (run in tmux)
+
+`config` defaults to configs/forecast_post_pilot.yaml (Stage 5); Stage 6 passes
+configs/forecast_geneformer.yaml.
 
 Spend is the pod's uptime times the hourly price: the pod is billed for every second it
 is up, and that already contains every run made on it, so run-record costs are printed
 as a cross-check and not added (adding them would count run time twice). The pod's start
-is the start time of the container's first process. Thresholds are in
-configs/forecast_post_pilot.yaml:
+is the start time of the container's first process. Thresholds are in the config:
 - at `launch_stop_usd` the grid launchers are terminated (SIGTERM to `scfm_bench.grid`
   processes only); runs already started finish and are complete, nothing new starts;
   `results/STOP_SPEND` is written so no further grid is launched by hand;
-- at `hard_stop_usd` every scGPT run process is terminated too. An interrupted run leaves
+- at `hard_stop_usd` every run process is terminated too. An interrupted run leaves
   only its temporary directory (runs are written to a temp path and renamed), so it is
   never counted as complete.
 """
@@ -77,7 +79,7 @@ def _terminate(pattern: str) -> None:
 
 def main(argv: list[str]) -> int:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s")
-    cfg = read_yaml_mapping(CONFIG)
+    cfg = read_yaml_mapping(Path(argv[1]) if len(argv) > 1 else CONFIG)
     launch_stop, hard_stop = float(cfg["launch_stop_usd"]), float(cfg["hard_stop_usd"])
     mode = argv[0] if argv else "status"
     if mode == "status":

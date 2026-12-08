@@ -64,13 +64,20 @@ def render(table: pd.DataFrame) -> str:
     return "\n".join(lines)
 
 
-def update_doc(text: str, path: Path = DOC_PATH) -> None:
+def update_doc(
+    text: str, path: Path = DOC_PATH, *, begin: str = DOC_BEGIN, end: str = DOC_END
+) -> None:
+    """Replace the text between the `begin` and `end` markers of `path` with `text`.
+
+    Raises:
+        ValueError: if either marker is missing.
+    """
     doc = path.read_text()
-    if DOC_BEGIN not in doc or DOC_END not in doc:
+    if begin not in doc or end not in doc:
         raise ValueError(f"{path} lacks the coverage-table markers")
-    head, rest = doc.split(DOC_BEGIN, 1)
-    _, tail = rest.split(DOC_END, 1)
-    path.write_text(f"{head}{DOC_BEGIN}\n\n{text}\n\n{DOC_END}{tail}")
+    head, rest = doc.split(begin, 1)
+    _, tail = rest.split(end, 1)
+    path.write_text(f"{head}{begin}\n\n{text}\n\n{end}{tail}")
 
 
 def main(argv: Sequence[str] | None = None) -> None:

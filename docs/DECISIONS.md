@@ -1556,3 +1556,315 @@ the other, wall-clock and exit status to `results/throughput/levels.jsonl`),
   more than one concurrent job: one run per model, regime and dataset, alone on one GPU.
   Timings from concurrent runs are contended and are not the cost of a run.
 - Stage 7: apply the reading rule of decision 4 to every verdict.
+
+## 2026-12-08: Stage 6 (Geneformer), reduced form
+
+A new pod on the same network volume (1x RTX 4090, $0.90 per hour). The previous pod's
+GPU slot was lost; nothing under `/workspace` changed; tools outside it were reinstalled.
+This entry was committed before any Geneformer benchmark run. It records sources, rules
+and reasons, not results; scores are in `results/summary.parquet`.
+
+### Scope decided by MJ (2026-12-08)
+
+- **Frozen embeddings only.** R1 (zero-shot embeddings + kNN) and R2 (linear probe) on D1,
+  D2 and D3, both splits, full data and the five few-shot k, five seeds: 2 x 35 runs per
+  dataset, 210 runs.
+- **Geneformer fine-tuning (R3) is cut**, under plan section 13 (its cut order: F3, then
+  D3, then "Geneformer fine-tuning (keep its linear probe)"). MJ's reason: on D2 and D3 the
+  scGPT probe matched scGPT fine-tuning, and the budget goes to analysis in Stage 7. F3 was
+  never started; D3 is kept. The plan's Stage 6 acceptance criterion "reproduction check:
+  the fine-tuned score is within a few points of the published number" therefore does not
+  apply to this stage (it is about the fine-tuned model); the fidelity checks below take
+  its place for the frozen model.
+- **Rules as for scGPT**, so the two models are comparable: R1 and R2 heads, grids and
+  selection rule are scGPT's; few-shot runs get no validation labels (they take the
+  full-data run's hyperparameters, as every few-shot run does); embeddings are cached per
+  dataset and reused across seeds and regimes; one job at a time (the D2 cache race,
+  Stage 5); smallest run first.
+- **Spend:** forecast printed before the first real run; stop and ask if it exceeds $20.
+  Launch stop $20, hard stop $25, enforced by `scripts/spend_guard.py watch
+  configs/forecast_geneformer.yaml`. Spend is this pod's uptime times $0.90, as in Stage 5.
+
+### Pre-flight (2026-12-08)
+
+- **Runs.** `results/runs/` holds 951 complete runs (`run.json` status `complete` and a
+  predictions file): 531 baselines, 315 scGPT main-grid runs, 105 `scgpt-ft-default` runs.
+- **Rescoring.** The scorer (`make score`'s code path, `summary_path` pointed at a scratch
+  file) rebuilt 2,173 rows from 951 runs; sorted by run, scope and group, every value equals
+  the committed `results/summary.parquet` (`pandas.testing.assert_frame_equal`, exact).
+- **Hardware.** RTX 4090 (24 GiB), driver 595.112.07; the pod reports 21 CPUs and 41 GB of
+  RAM (`RUNPOD_CPU_COUNT`, `RUNPOD_MEM_GB`); local disk 100 GB, 100 GB free.
+- **scGPT environment.** Rebuilt on local disk with `make setup-scgpt` (31 s, from
+  `envs/scgpt/uv.lock`). `make test-scgpt`: 6 passed (checkpoint hashes, every weight
+  loads, tokens equal scGPT's, embeddings unit-norm and order-independent). An end-to-end
+  scGPT run (`d1-pancreas`, OOD, `scgpt-knn`, full data, seed 0) into a scratch directory
+  gave the same prediction as the stored run for all 6,278 test cells.
+
+### Verified facts (official sources, 2026-12-08)
+
+- **Repository and licence.** `https://huggingface.co/ctheodoris/Geneformer`, pinned to
+  revision `1f7fbae4e469a5f4f1af8c111a529cfe1b3829f5` (main on 2026-12-08, last modified
+  2026-09-12, per the Hugging Face API). Licence Apache-2.0 (model card metadata). Package
+  `geneformer` version 0.1.0 (`setup.py`), not taken from PyPI.
+- **Default checkpoint.** The README: "The current default model in the main directory of
+  the repository is Geneformer-V2-316M." The root `model.safetensors` and the one in
+  `Geneformer-V2-316M/` have the same LFS SHA-256, and the two `config.json` files are
+  identical. So the default is **Geneformer-V2-316M**: 18 layers, 18 heads, hidden size
+  1152, `max_position_embeddings` 4096, vocabulary 20,275 (config.json); 1,265,455,076
+  bytes. Other sizes in the repository: V1-10M (input 2048, ~25K genes), V2-104M, and
+  V2-104M_CLcancer (cancer-tuned). **Chosen: the documented default**, because the plan
+  says "current default checkpoint on the official Hugging Face repo" and choosing by
+  score is not allowed. No other size was tried.
+- **Files and hashes** (downloaded with curl from `.../resolve/<revision>/<path>`, checked
+  against the LFS SHA-256 the Hugging Face API lists; the configs carry them and the loader
+  refuses a mismatch): `Geneformer-V2-316M/model.safetensors`
+  965ceccea81953d362081ef3843560a0e4fef88d396c28017881f1e94b1246f3; `config.json`
+  2cc4af3442644e84af71814a607b61c958d7b4e5ebde6791ab77b5f534ac6f6e (not an LFS file;
+  hash computed here); `geneformer/token_dictionary_gc104M.pkl`
+  67c445f4385127adfc48dcc072320cd65d6822829bf27dd38070e6e787bc597f;
+  `gene_median_dictionary_gc104M.pkl`
+  a51c53f6a771d64508dfaf61529df70e394c53bd20856926117ae5d641a24bf5;
+  `ensembl_mapping_dict_gc104M.pkl`
+  0819bcbd869cfa14279449b037eb9ed1d09a91310e77bd1a19d927465030e95c. Stored under
+  `/workspace/models/geneformer-V2-316M/` and `/workspace/models/geneformer-dicts-gc104M/`.
+  The token dictionary has 20,275 entries: `<pad>` 0, `<mask>` 1, `<cls>` 2, `<eos>` 3 and
+  20,271 Ensembl gene IDs, each with a median.
+- **Python and torch.** `setup.py`: `python_requires=">=3.10"`, `torch` unpinned.
+  `requirements.txt`: `torch>=2.0.1`, `transformers==4.46`, `datasets>=2.12`,
+  `numpy>=1.23`, `anndata>=0.9`, `scanpy>=1.9`. Chosen: Python 3.11 (the repository's),
+  torch 2.8.0+cu128 (the build scGPT uses here; it satisfies >=2.0.1), transformers 4.46.0
+  (PEP 440 reads `==4.46` as 4.46.0). PyPI marks 4.46.0 as yanked with the reason "does
+  not work with 3.8"; this environment is Python 3.11, so the pin is kept as written.
+- **Tokenizer input** (`geneformer/tokenizer.py` docstring and code): raw counts without
+  feature selection, a gene attribute `ensembl_id`, a cell attribute `n_counts` (total
+  counts). Genes are mapped through `ensembl_mapping_dict_gc104M.pkl` (Ensembl ID,
+  upper-cased, to a vocabulary Ensembl ID); genes mapping to the same ID are summed; only
+  vocabulary genes are kept. Per cell: counts / `n_counts` x 10,000 / the gene's nonzero
+  median over the pretraining corpus, zeros left out, genes ordered by that value, highest
+  first (`np.argsort` of the negated values). V2: input size 4096, the encoding is cut to
+  4,094 genes, then `<cls>` is put first and `<eos>` last (`special_token=True`; the
+  docstring: "For V2 model series, special_token must be True and model_input_size is
+  4096").
+- **Embedding recipe** (`EmbExtractor` defaults, `emb_extractor.py` and
+  `perturber_utils.py`): `model_type="Pretrained"` loads `BertForMaskedLM` in eval mode at
+  full precision (no dtype or autocast is set); `emb_mode="cls"`; `emb_layer=-1`, which
+  selects hidden state `n_layers - 1` (the docstring: "-1: 2nd to last layer"); cells
+  sorted by length, longest first, padded per batch with `<pad>` and an attention mask;
+  `forward_batch_size=100`. No normalisation of the output.
+- **Pretraining corpus.** Genecorpus-104M (README; dataset card
+  `https://huggingface.co/datasets/theodoris-lab/Genecorpus-104M`, revision 28eda697):
+  ~104 million cells from 2,903 public datasets, raw counts, cancer cells and cell lines
+  excluded; sources include GEO, SRA, CELLxGENE, HCA, EMBL-EBI Single Cell Expression
+  Atlas, figshare and 10x Genomics. The paper is Chen, Venkatesh et al., Nature
+  Computational Science 2026 (DOI 10.1038/s43588-026-00972-4, confirmed through Crossref).
+  Its Supplementary Table 1, "Dataset composition of Genecorpus-104M", lists the source of
+  every dataset; it was taken from the open-access copy PMC13215881 (Europe PMC
+  supplementary-files endpoint; file `43588_2026_972_MOESM3_ESM.xlsx`, MD5
+  2097f9a5d887675d7c1f9bfcfd6017c3, which equals the MD5 in the article's metadata).
+
+### Pretraining overlap (checked 2026-12-08)
+
+`scripts/pretraining_overlap/geneformer_v2.py` searches Supplementary Table 1 by the source
+studies' DOIs (the same DOIs checked for scGPT); its output is
+`scripts/pretraining_overlap/geneformer_v2.out`. Unlike scGPT's corpus, Geneformer V2's
+corpus contains most of this benchmark's source studies:
+
+- **D1: yes, four of five technologies.** Baron 2016 (inDrop, the OOD training side),
+  Muraro 2016 (CEL-seq2), Lawlor 2017 (Fluidigm C1) and Segerstolpe 2016 (Smart-seq2) are
+  listed, all as pancreas. Grün 2016 (CEL-seq) is not found by DOI. So three of the four
+  OOD test technologies were seen, unlabelled, in pretraining.
+- **D2: not found by DOI, not ruled out.** Oetjen 2018, Freytag 2018 and Sun 2019 have no
+  row. The OOD test side of D2 is the 10x Genomics PBMC 10k v3 sample, which has no DOI;
+  the table has three rows whose source is the 10x Genomics datasets portal (organ
+  "immune"), so it may be in the corpus.
+- **D3: yes.** Schirmer 2019 is listed (organ brain). The row's cell count is far larger
+  than the study's own dataset, which this check cannot explain; it does not change the
+  answer that the study is in the corpus.
+- 44 rows have a portal URL instead of a DOI (CELLxGENE, HCA, Broad, 10x); a DOI search
+  cannot rule those out. Matching is by DOI, not by cell.
+- **Consequence**, as the plan says for this caveat: overlap favours Geneformer, so a
+  baseline win over Geneformer is more convincing and a Geneformer win is less so,
+  particularly on D1 and D3 where the overlap is certain. The README states this per
+  dataset.
+
+### The Geneformer environment
+
+- `envs/geneformer/` is its own uv project with its own `uv.lock` (134 packages), built on
+  local disk into `/root/venvs/geneformer` (`make setup-geneformer`; jobs run from there).
+  The second copy on the volume (`envs/geneformer/.venv`) failed with "Disk quota exceeded"
+  (the volume holds about 39 GB, 20 GB of it the uv cache); the partial copy was deleted.
+  `/root` does not survive the pod: rebuild with `make setup-geneformer`. It cannot be the scGPT environment: transformers==4.46 and
+  Geneformer's other dependencies (ray, optuna, peft, bitsandbytes, loompy, tdigest) are
+  not wanted there, and scGPT's `datasets<3` would conflict.
+- Geneformer is installed from the Hugging Face git repository at the pinned revision with
+  `GIT_LFS_SKIP_SMUDGE=1`: large files (checkpoints, dictionaries) are not fetched into the
+  environment; the configs point at the hash-checked copies above.
+- `datasets>=3` is added: Geneformer leaves it unpinned (`>=2.12`), and uv's first
+  resolution picked datasets 2.14.4, which fails to import with this repository's pyarrow
+  26 (`pa.PyExtensionType` was removed). The bound only excludes those old releases.
+
+### Gene coverage against the Geneformer vocabulary
+
+All three datasets carry Ensembl IDs (`var.ensembl_id`, Stage 1: release 107 by exact
+symbol match for D1 and D2, native for D3); genes without one are dropped, as the
+tokenizer drops unmapped genes. Generated by `python -m
+scfm_bench.models.geneformer.coverage`:
+
+<!-- geneformer-coverage-table:begin (generated by scfm_bench.models.geneformer.coverage; do not edit) -->
+
+| dataset | genes | genes with an Ensembl ID | genes in vocabulary | share of genes | share of counts | tokens used | share of vocabulary | genes sharing a token |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| d1-pancreas | 19093 | 18093 | 17368 | 0.910 | 0.944 | 17368 | 0.857 | 0 |
+| d2-immune | 12303 | 12058 | 11946 | 0.971 | 0.944 | 11946 | 0.589 | 0 |
+| d3-ms | 44252 | 44252 | 19040 | 0.430 | 0.851 | 19021 | 0.938 | 37 |
+
+<!-- geneformer-coverage-table:end -->
+
+The vocabulary holds protein-coding genes only (20,271), so most of D3's 44,252 Ensembl
+genes (non-coding included) are outside it; the share of counts shows that those genes
+carry a small part of the counts. On D3 a few genes map to the same vocabulary gene and
+are summed per cell, as the official tokenizer does.
+
+### Rounded count estimates and the rank-value encoding
+
+D1's CEL-seq, CEL-seq2 and Fluidigm C1 groups and all of D3 hold count estimates rounded
+to the nearest integer in Stage 1 (figures in the data cards). Geneformer sees them as the
+rounded integers:
+
+- The per-cell factor (10,000 / `n_counts`) does not change the order of genes within a
+  cell. The order depends only on the counts and the corpus medians.
+- Rounding can merge values into ties: two genes with the same rounded count and the same
+  median get equal values, and their order is then set by `np.argsort`, which is not
+  stable, so by their column positions. This implementation keeps the official column
+  order so it gives the same order (tested).
+- Values below 0.5 round to zero (ties to even), and a gene with zero count is left out
+  of the cell's encoding. The share of entries rounded to zero is in the data cards; for
+  those cells the encoding is shorter than with the unrounded values.
+- Rounding changes counts by at most 0.5, so a gene's position can move only among genes
+  whose median-scaled values are within that distance. This is a limitation of the input,
+  not of the model, and applies equally to scVI (B5).
+
+### Choices made while building (before any benchmark run)
+
+- **Tokenisation and embedding are reimplemented and tested against the official code**,
+  as for scGPT: `models/geneformer/genes.py` and `tokens.py` (pure), `backbone.py`
+  (torch). The official classes write and read files per call; the runner hands models
+  AnnData objects. `make test-geneformer` checks, in the Geneformer environment:
+  (1) for 400 random cells of each dataset, the tokens equal
+  `TranscriptomeTokenizer.tokenize_anndata` plus `create_dataset` exactly, cell by cell
+  (D3 includes the summing path); (2) on 24 D1 cells, the embeddings equal
+  `EmbExtractor(model_type="Pretrained", emb_mode="cls", emb_layer=-1).extract_embs`
+  within 1e-4; (3) every pretrained weight loads (no missing or unexpected key);
+  (4) embeddings do not depend on which other cells share the batch, up to float error.
+  No labels are read by these checks.
+- **The masked-LM head is not run**; the hidden states are read from `model.bert`, the
+  same encoder pass the official `model(...)` makes before its head. This saves the
+  20,275-way output per position.
+- **Forward batch size: 8**, not the default 100. The default holds all 19 hidden
+  states of 100 cells at up to 4,096 tokens, more than 24 GB. Measured below. Padding is
+  masked, so the batch size changes only float rounding (check 4).
+- **Precision:** full precision as `EmbExtractor` (scGPT's own embedding code uses fp16
+  autocast; each model uses its authors' recipe).
+- **No L2 normalisation** before kNN: the official recipe returns raw `<cls>` vectors, and
+  scGPT's recipe normalises them. The heads are identical (10 neighbours, uniform vote,
+  Euclidean; probe on training-standardised features); what each model's embedding recipe
+  does to the vectors is the model's. A test pins the heads to scGPT's
+  (`test_heads_equal_scgpt_heads`) and the grids and experiment settings to scGPT's
+  (`test_geneformer_grids_equal_scgpt_grids`).
+- **Cache.** `results/cache/geneformer_emb`, keyed by checkpoint and dictionary hashes,
+  input size, layer, batch size, package versions and the dataset's gene columns, not by
+  seed: the encoding has no randomness, so a cell's embedding is the same in every run. The
+  checkpoint is loaded (and hash-checked) only when a run has cells to embed. The first run
+  of a dataset pays the embedding time; later runs record cache hits.
+- **Local disk.** Not used for data or checkpoint: each dataset is embedded once, so the
+  checkpoint is read from the volume about three times, and loading a dataset took about
+  4 s in Stage 5. The environment runs from local disk, as for scGPT.
+- **Cells with no vocabulary gene** would be dropped by the official tokenizer; here every
+  cell needs a prediction, so the embedder raises an error instead. None occurred in the
+  coverage or smoke checks.
+
+### Smallest runs first (2026-12-08)
+
+`python -m scfm_bench.models.geneformer.smoke`, training and validation cells only, output
+under `results/smoke_geneformer/` (not in git):
+
+1. **subset** (D1, IID split): 1,000 stratified training cells and all validation cells
+   embedded. Shapes (cells, 1152), every value finite; R1's kNN head fitted on the training
+   cells, validation macro-F1 far above the majority class's (`passed: true`; the file
+   holds the figures).
+2. **throughput** (each dataset): 512 random IID training cells embedded at batch sizes
+   8, 16, 32, 64 and 100, longest cells first; peak memory, cells per second, and the token
+   length of every cell. Batch sizes 32, 64 and 100 ran out of memory on every dataset;
+   8 and 16 ran at the same speed, and 8 needs about half the memory of 16 (figures in
+   `throughput_<dataset>.json`). **Chosen: 8**, the same speed with room for the
+   longest batches. On D1 a large share of cells reach the 4,096-token input and are cut
+   (`share_truncated` in the same files): those cells lose their lowest-ranked genes, as
+   in the official recipe.
+3. A CPU check of the heads at both widths (scratch script, synthetic features of D3's
+   IID shape, not kept): kNN fit and predict and 100 lbfgs iterations take seconds at 512
+   and at 1,152 dimensions. So the head is not what made scGPT's R1 and R2 runs take 80 to
+   530 s each: scGPT's few-shot runs, whose heads see at most 100 cells per class, took
+   78 to 298 s, which is fixed per-run work (mostly scGPT's checkpoint load and hash on
+   the volume, a Stage 5 follow-up). Geneformer runs that hit the cache do not load the
+   checkpoint.
+
+### Forecast
+
+`uv run python scripts/forecast_geneformer.py` (method in the script; inputs and
+assumptions in `configs/forecast_geneformer.yaml`, fixed before the measurement above).
+Output, copied for this log entry:
+
+```
+spent so far: 2.51 h, $2.26; embedding batch size 8; head time scale 2.25
+dataset | item | runs | hours | usd
+d1-pancreas | embed all cells once | - | 0.30 | 0.27
+d1-pancreas | knn heads | 35 | 1.92 | 1.73
+d1-pancreas | probe heads | 35 | 2.70 | 2.43
+d2-immune | embed all cells once | - | 0.31 | 0.28
+d2-immune | knn heads | 35 | 5.65 | 5.08
+d2-immune | probe heads | 35 | 3.90 | 3.51
+d3-ms | embed all cells once | - | 0.67 | 0.61
+d3-ms | knn heads | 35 | 3.29 | 2.96
+d3-ms | probe heads | 35 | 4.64 | 4.18
+all | scoring, pushes, checks | - | 2.00 | 1.80
+remaining: 25.39 h, $22.85 ($34.27 with the 1.5x margin)
+stage total: $25.10 point, $36.53 with margin; launch stop $20.00, hard stop $25.00
+EXCEEDS the launch stop
+```
+
+**It exceeds MJ's $20 launch stop, so no benchmark run was started; put to MJ.** The
+measurement in step 3 shows that the factor 2.25 is applied to time that is mostly not head
+time, so this figure is likely too high. The same script with `--head-time-scale 1.0`
+(scGPT's per-run times taken as they are, which still includes scGPT's checkpoint loading):
+
+```
+spent so far: 2.51 h, $2.26; embedding batch size 8; head time scale 1.0
+dataset | item | runs | hours | usd
+d1-pancreas | embed all cells once | - | 0.30 | 0.27
+d1-pancreas | knn heads | 35 | 0.96 | 0.86
+d1-pancreas | probe heads | 35 | 1.31 | 1.18
+d2-immune | embed all cells once | - | 0.31 | 0.28
+d2-immune | knn heads | 35 | 2.62 | 2.36
+d2-immune | probe heads | 35 | 1.84 | 1.66
+d3-ms | embed all cells once | - | 0.67 | 0.61
+d3-ms | knn heads | 35 | 1.57 | 1.41
+d3-ms | probe heads | 35 | 2.17 | 1.95
+all | scoring, pushes, checks | - | 2.00 | 1.80
+remaining: 13.76 h, $12.38 ($18.57 with the 1.5x margin)
+stage total: $14.64 point, $20.83 with margin; launch stop $20.00, hard stop $25.00
+WITHIN the launch stop
+```
+
+Neither variant has been checked against a real Geneformer run; the first D1 runs would
+give the measured per-run time. Spend so far is pod uptime since 21:13 UTC, including the
+environment build, checks and the smoke measurements.
+
+### Follow-ups
+
+- **Volume quota (MJ):** the network volume is at its quota. Runs need space for the
+  embedding caches and 210 run directories. Pruning the uv cache (`uv cache prune`) or
+  raising the quota is MJ's call; nothing else was deleted.
+- Stage 7: Geneformer runs record `concurrent_jobs: 1`; their timings are sequential.
+- Stage 7: the README's pretraining-overlap caveat now differs by model (scGPT: none
+  found; Geneformer: D1 and D3 certain, D2 open); every verdict involving Geneformer on D1
+  or D3 carries it.

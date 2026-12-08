@@ -1,0 +1,29 @@
+# F2 Geneformer, R2: L2 logistic regression on standardised frozen V2-316M embeddings.
+# Committed before any Geneformer run. Same embeddings as R1 (shared cache). Head, grid
+# (6 candidates) and selection rule are scGPT R2's, which are B1's L2 grid: strength C and
+# class weighting (null = unweighted), selected on validation macro-F1.
+name: geneformer-probe
+kind: geneformer_probe
+params:
+  checkpoint:
+    checkpoint_dir: /workspace/models/geneformer-V2-316M
+    checkpoint_sha256:
+      config.json: 2cc4af3442644e84af71814a607b61c958d7b4e5ebde6791ab77b5f534ac6f6e
+      model.safetensors: 965ceccea81953d362081ef3843560a0e4fef88d396c28017881f1e94b1246f3
+    dictionaries:
+      token: /workspace/models/geneformer-dicts-gc104M/token_dictionary_gc104M.pkl
+      median: /workspace/models/geneformer-dicts-gc104M/gene_median_dictionary_gc104M.pkl
+      mapping: /workspace/models/geneformer-dicts-gc104M/ensembl_mapping_dict_gc104M.pkl
+    dictionaries_sha256:
+      token: 67c445f4385127adfc48dcc072320cd65d6822829bf27dd38070e6e787bc597f
+      median: a51c53f6a771d64508dfaf61529df70e394c53bd20856926117ae5d641a24bf5
+      mapping: 0819bcbd869cfa14279449b037eb9ed1d09a91310e77bd1a19d927465030e95c
+  embedding:
+    max_len: 4096
+    emb_layer: -1
+    batch_size: 8
+    cache_dir: results/cache/geneformer_emb
+  max_iter_lbfgs: 1000
+  grid:
+    C: [0.01, 0.1, 1.0]
+    class_weight: [null, balanced]

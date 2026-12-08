@@ -5,6 +5,7 @@ from __future__ import annotations
 from scfm_bench.config import ModelConfig
 from scfm_bench.models.base import CellTypeModel
 from scfm_bench.models.gbm import LightGbmModel
+from scfm_bench.models.geneformer.models import GeneformerKnnModel, GeneformerProbeModel
 from scfm_bench.models.knn import PcaKnnModel
 from scfm_bench.models.lr import LogisticRegressionModel
 from scfm_bench.models.majority import MajorityClassModel
@@ -22,6 +23,8 @@ MODEL_KINDS: dict[str, type[CellTypeModel]] = {
     "scgpt_knn": ScGptKnnModel,
     "scgpt_probe": ScGptProbeModel,
     "scgpt_finetune": ScGptFineTuneModel,
+    "geneformer_knn": GeneformerKnnModel,
+    "geneformer_probe": GeneformerProbeModel,
 }
 
 
