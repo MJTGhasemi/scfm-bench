@@ -1859,11 +1859,69 @@ Neither variant has been checked against a real Geneformer run; the first D1 run
 give the measured per-run time. Spend so far is pod uptime since 21:13 UTC, including the
 environment build, checks and the smoke measurements.
 
+### Decisions by MJ after the forecast (2026-12-09)
+
+1. **Go, with new stops.** For this stage, counting all spend since this pod started,
+   idle time included: no new launch at $28, hard stop at $32 (were $20 and $25). Run
+   D1, re-forecast from the measured D1 times, log it, and continue to D2 and D3 without
+   waiting as long as the re-forecast stage total is under $28. If it is over, run what
+   fits in dataset order (D1, D2, D3), then push, stop the pod, and report what was not
+   run.
+2. **Disk.** Run `uv cache prune`; if the volume is still above 40 GB used, clean the uv
+   cache fully and point `UV_CACHE_DIR` at local disk from now on. Nothing under
+   `results/` or `data/` is deleted.
+3. **Pretraining overlap: keep going, flag it everywhere.** Every table and the README
+   mark Geneformer results on D1 and D3 as "source studies present in the pretraining
+   corpus (unlabelled)" and on D2 as "not found, not ruled out". Stage 7 follow-up: this
+   is a confound when comparing Geneformer with scGPT, whose corpus had none of the three.
+4. **Raw embeddings for the Geneformer kNN: approved**, on the rule that **each model
+   follows its own official recipe**. scGPT's kNN uses unit-length embeddings (its
+   official reference-mapping recipe); Geneformer's uses the raw CLS vectors that the
+   official `EmbExtractor` returns. The heads are otherwise identical (same code path,
+   grid and selection rule), so this one difference is by design, not an oversight.
+5. **README limitations** gain: Geneformer covers 85% of D3 counts (protein-coding
+   vocabulary), and 28% of D1 cells are truncated at the 4,096-token limit. (Both figures
+   are produced by code: the coverage table above and the throughput smoke file.)
+
+Standing instruction: do not wait for MJ at any point; a waiter on every long job; push
+after each dataset; when all three are scored or a guard is reached, push, then stop the
+pod with `runpodctl`.
+
+### How the decisions are implemented (2026-12-09, before any benchmark run)
+
+- **Stops.** `configs/forecast_geneformer.yaml` now has `launch_stop_usd: 28`,
+  `hard_stop_usd: 32`. Spend is still pod uptime x $0.90 since the container's first
+  process started (2026-12-08 21:13:43 UTC), so the idle hours waiting for the decision
+  count. `scripts/spend_guard.py watch configs/forecast_geneformer.yaml` runs in tmux for
+  the whole stage (terminates grid launchers at $28, every run at $32).
+- **Re-forecast method, fixed before D1 runs.** `scripts/forecast_geneformer.py
+  --calibrate-on d1-pancreas` (method in its docstring): head time scale per regime =
+  measured Geneformer head seconds / scGPT head seconds on D1; per-run overhead = median
+  gap between consecutive D1 runs; embedding hours scaled by measured / smoke-estimated
+  D1 embedding time. D1 is then in the spend so far; D2 and D3 are forecast. **Rule:**
+  continue to D2 only if the printed point "stage total" is under $28. Before D3, the
+  same script is rerun (still calibrated on D1, with D2 now in the spend so far) and the
+  same rule applied: a forecast that lists D2 and D3 while D2 is done is reread for D3
+  only, the D2 lines being spent already. The point estimate is the criterion, as MJ's
+  rule names no margin; the 1.5x margin figure is printed next to it.
+- **Disk (done 2026-12-09 03:13 UTC).** `uv cache prune` removed 913 files (3.5 MiB); the
+  volume stayed at 41.2 GB allocated (`du --block-size=1`; 39 GiB), above 40 GB, so
+  `uv cache clean` emptied `/workspace/.cache/uv`; the volume is at 33.2 GB. The pod
+  template sets `UV_CACHE_DIR=/workspace/.cache/uv/`; `/root/.bashrc` now exports
+  `UV_CACHE_DIR=/root/.cache/uv` (local disk), and every command of this stage is run with
+  it. A new pod needs the same line again (follow-up below). Nothing under `results/` or
+  `data/` was touched.
+- **Flags.** The overlap label becomes a column of the generated tables (from a small
+  committed mapping model -> dataset -> label in code, tested), so no label is typed into
+  the README by hand; the README limitations cite it.
+
 ### Follow-ups
 
-- **Volume quota (MJ):** the network volume is at its quota. Runs need space for the
-  embedding caches and 210 run directories. Pruning the uv cache (`uv cache prune`) or
-  raising the quota is MJ's call; nothing else was deleted.
+- **Volume (resolved 2026-12-09):** see "How the decisions are implemented". A future pod
+  must set `UV_CACHE_DIR` to local disk again, or the pod template should be changed (MJ).
+- Stage 7: pretraining overlap is a confound when comparing Geneformer with scGPT: the
+  Geneformer-V2 corpus contains the D1 and D3 source studies (D2 not found, not ruled
+  out); scGPT's corpus had none of the three (MJ, 2026-12-09).
 - Stage 7: Geneformer runs record `concurrent_jobs: 1`; their timings are sequential.
 - Stage 7: the README's pretraining-overlap caveat now differs by model (scGPT: none
   found; Geneformer: D1 and D3 certain, D2 open); every verdict involving Geneformer on D1

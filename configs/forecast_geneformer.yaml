@@ -2,9 +2,11 @@
 # `uv run python scripts/forecast_geneformer.py`. Spend is this pod's uptime times the
 # hourly price (scripts/spend_guard.py); the pod was started for this stage. Items below
 # that are not measured are assumptions, stated so they can be checked afterwards.
-# MJ's stops for this stage (2026-12-08): no new launch at $20, hard stop at $25.
-launch_stop_usd: 20.0
-hard_stop_usd: 25.0
+# MJ's stops for this stage, revised 2026-12-09 (first set 2026-12-08 at $20 and $25):
+# no new launch at $28, hard stop at $32, counting all spend since this pod started,
+# idle time included.
+launch_stop_usd: 28.0
+hard_stop_usd: 32.0
 margin: 1.5             # the pilot's safety factor, printed next to the point estimate
 # Measured inputs: results/smoke_geneformer/throughput_<dataset>.json (cells per second at
 # the configured batch size on 512 random IID training cells, and token lengths of every
