@@ -1915,6 +1915,33 @@ pod with `runpodctl`.
   committed mapping model -> dataset -> label in code, tested), so no label is typed into
   the README by hand; the README limitations cite it.
 
+### D1 run and re-forecast (2026-12-09)
+
+`make fm-geneformer DATASET=d1-pancreas` ran 03:16 to 04:12 UTC: 70 runs, 0 failed, all
+at commit 714d31b with a clean tree, few-shot runs without validation labels. The first run
+embedded all 12,875 D1 cells once (1,028 s); every later run read the cache. Re-forecast,
+`scripts/forecast_geneformer.py --calibrate-on d1-pancreas`, output copied:
+
+```
+spent so far: 7.01 h, $6.31; embedding batch size 8; head time scale knn 0.070, probe 0.428; overhead 4.3 s per run; embedding factor 1.025 (calibrated on d1-pancreas)
+dataset | item | runs | hours | usd
+d2-immune | embed all cells once | - | 0.32 | 0.29
+d2-immune | knn heads | 35 | 0.21 | 0.19
+d2-immune | probe heads | 35 | 0.75 | 0.67
+d3-ms | embed all cells once | - | 0.69 | 0.62
+d3-ms | knn heads | 35 | 0.14 | 0.12
+d3-ms | probe heads | 35 | 0.89 | 0.80
+all | scoring, pushes, checks | - | 2.00 | 1.80
+remaining: 4.99 h, $4.50 ($6.74 with the 1.5x margin)
+stage total: $10.80 point, $13.05 with margin; launch stop $28.00, hard stop $32.00
+WITHIN the launch stop
+```
+
+The point stage total is under MJ's $28, so D2 and D3 run without waiting (rule above).
+The measured head time is far below the scGPT-based assumption (kNN 0.07x, probe 0.43x of
+scGPT's per-run head time), which confirms that scGPT's per-run time was mostly checkpoint
+loading; Geneformer runs after the first read cached embeddings and load no checkpoint.
+
 ### Follow-ups
 
 - **Volume (resolved 2026-12-09):** see "How the decisions are implemented". A future pod
