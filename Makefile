@@ -1,4 +1,4 @@
-.PHONY: fm-default pilot pilot-tokens setup test lint format typecheck check smoke data splits splits-proposal majority baselines fm score sanity report setup-scgpt test-scgpt setup-geneformer test-geneformer fm-geneformer
+.PHONY: analysis fm-default pilot pilot-tokens setup test lint format typecheck check smoke data splits splits-proposal majority baselines fm score sanity report setup-scgpt test-scgpt setup-geneformer test-geneformer fm-geneformer
 
 # The scvi extra (scvi-tools, PyTorch) is needed by baseline B5 only. CI installs without
 # it (`make setup EXTRAS=`) and skips the B5 tests.
@@ -142,5 +142,13 @@ fm-geneformer:
 		$(GENEFORMER_PY) -m scfm_bench.grid --config configs/experiment_geneformer_$$r.yaml $(if $(DATASET),--dataset $(DATASET)) --jobs 1 || exit 1; \
 	done
 
-report:
-	@echo "make report: not implemented until Stage 7 (docs/PLAN.md)" >&2; exit 1
+# Stage 7. `analysis` computes every comparison from saved predictions (eval/stage7.py: the
+# two-level bootstrap over seeds and test cells, 10,000 replicates, about two minutes on
+# 18 cores; JOBS sets the processes) into results/analysis/. `report` runs it, then writes
+# docs/REPORT.md, docs/REPORT_TABLES.md and docs/figures/ from results/ only.
+ANALYSIS_JOBS ?= 8
+analysis:
+	uv run python -m scfm_bench.eval.stage7 --runs results/runs --out results/analysis --jobs $(ANALYSIS_JOBS)
+
+report: analysis
+	uv run python -m scfm_bench.report.stage7

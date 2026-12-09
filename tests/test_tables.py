@@ -103,9 +103,9 @@ def test_results_table_aggregates_over_seeds(tmp_path: Path) -> None:
     assert row["macro-F1 mean"] == pytest.approx(runs["macro_f1"].mean(), abs=1e-4)
     assert row["std over seeds"] == pytest.approx(runs["macro_f1"].std(ddof=1), abs=1e-4)
     assert row["std over seeds"] > 0
-    assert row["mean per-seed 95% CI"] == (
-        f"[{runs['macro_f1_ci_low'].mean():.4f}, {runs['macro_f1_ci_high'].mean():.4f}]"
-    )
+    # The mean of per-seed interval bounds is not an interval of the mean: no longer shown.
+    assert "mean per-seed 95% CI" not in row
+    assert tables.SEED_MEAN_CI not in row
     assert row["fit s / run"] == 1.5
 
     # One seed: the spread is shown as missing, not as zero.
@@ -172,9 +172,7 @@ def test_robustness_gap_results_average_the_per_seed_gaps(tmp_path: Path) -> Non
     assert lr["IID macro-F1 mean"] - lr["OOD macro-F1 mean"] == pytest.approx(
         lr["gap mean"], abs=2e-4
     )
-    assert lr["mean per-seed gap 95% CI"] == (
-        f"[{gaps['gap_ci_low'].mean():.4f}, {gaps['gap_ci_high'].mean():.4f}]"
-    )
+    assert "mean per-seed gap 95% CI" not in lr
 
 
 def test_default_render_has_the_aggregated_sections_and_the_sanity_checks(tmp_path: Path) -> None:
@@ -330,3 +328,22 @@ def test_the_overlap_mark_is_applied_once_and_kept_after_other_marks() -> None:
     ]
     assert overlap.flag(once).equals(once)
     assert overlap.flag(pd.DataFrame({"model": ["geneformer-knn"]}))["model"][0] == "geneformer-knn"
+
+
+def test_results_table_takes_the_two_level_interval_of_the_seed_mean(tmp_path: Path) -> None:
+    summary = _grid_summary(tmp_path)
+    test_rows = summary[(summary["scope"] == "test") & (summary["split"] == "ood")]
+    keys = test_rows.assign(k=["full" if pd.isna(v) else str(int(v)) for v in test_rows["k"]])[
+        ["dataset", "split", "k", "model"]
+    ].drop_duplicates()
+    intervals = keys.assign(
+        macro_f1_low=0.1, macro_f1_high=0.9, deterministic=keys["model"] == "lr"
+    )
+
+    table = tables.results_table(summary, intervals)
+
+    ood = table[table["split"] == "ood"]
+    assert set(ood[tables.SEED_MEAN_CI]) <= {"[0.1000, 0.9000]", "[0.1000, 0.9000] (cells only)"}
+    lr = ood[ood["model"] == "lr"][tables.SEED_MEAN_CI].tolist()
+    assert all(v.endswith("(cells only)") for v in lr)
+    assert set(table[table["split"] == "iid"][tables.SEED_MEAN_CI]) == {"-"}

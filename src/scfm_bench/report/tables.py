@@ -2,12 +2,15 @@
 
 Usage: python -m scfm_bench.report.tables --summary results/summary.parquet [--per-run]
 
-The default output aggregates over seeds: the mean and the standard deviation over seeds,
-and the mean of the per-seed bootstrap interval bounds (each seed's interval is a 95%
-bootstrap over test cells). Timings are marked "contended" when the runs were made
-several at a time. A model that learned from unlabelled cells in a run is marked
-semi-supervised in every table, and a foundation model whose pretraining corpus contains
-the dataset's source studies is marked too (`report/overlap.py`).
+The default output aggregates over seeds: the mean and the standard deviation over seeds.
+The interval of a seed mean is the two-level bootstrap of Stage 7 (seeds and test cells,
+`eval/stage7.py`), read from `results/analysis/` when it exists; it replaced the mean of
+the per-seed interval bounds, which is not an interval of the mean (docs/DECISIONS.md,
+Stage 7). Rows without such an interval (per-group rows) show none. Timings are marked
+"contended" when the runs were made several at a time. A model that learned from
+unlabelled cells in a run is marked semi-supervised in every table, and a foundation
+model whose pretraining corpus contains the dataset's source studies is marked too
+(`report/overlap.py`).
 """
 
 from __future__ import annotations
@@ -110,8 +113,6 @@ def _aggregate(rows: pd.DataFrame, keys: list[str]) -> pd.DataFrame:
         runs=("seed", "size"),
         mean=("macro_f1", "mean"),
         std=("macro_f1", "std"),
-        low=("macro_f1_ci_low", "mean"),
-        high=("macro_f1_ci_high", "mean"),
         accuracy=("accuracy", "mean"),
         balanced=("balanced_accuracy", "mean"),
         ece=("ece", "mean"),
@@ -127,9 +128,6 @@ def _aggregate(rows: pd.DataFrame, keys: list[str]) -> pd.DataFrame:
             "seeds": table["seeds"],
             "macro-F1 mean": table["mean"].round(DECIMALS),
             "std over seeds": table["std"].round(DECIMALS),
-            "mean per-seed 95% CI": [
-                _interval(lo, hi) for lo, hi in zip(table["low"], table["high"], strict=True)
-            ],
             "accuracy": table["accuracy"].round(DECIMALS),
             "balanced accuracy": table["balanced"].round(DECIMALS),
             "ECE": table["ece"].round(DECIMALS),
@@ -140,14 +138,50 @@ def _aggregate(rows: pd.DataFrame, keys: list[str]) -> pd.DataFrame:
     )
 
 
-def results_table(summary: pd.DataFrame) -> pd.DataFrame:
+SEED_MEAN_CI = "95% CI of the seed mean (seeds and cells)"
+
+
+def _with_seed_mean_interval(
+    table: pd.DataFrame, raw_models: pd.Series, intervals: pd.DataFrame | None, keys: list[str]
+) -> pd.DataFrame:
+    """`table` with the two-level interval of each row's seed mean, when `intervals` is given."""
+    if intervals is None or table.empty:
+        return table
+    out = table.copy()
+    out["_model"] = raw_models.to_numpy()
+    merged = out.merge(
+        intervals.rename(columns={"model": "_model"}), on=[*keys, "_model"], how="left"
+    )
+    position = list(out.columns).index("std over seeds") + 1
+    values = [
+        "-" if pd.isna(lo) else _interval(lo, hi) + (" (cells only)" if det else "")
+        for lo, hi, det in zip(merged["low"], merged["high"], merged["deterministic"], strict=True)
+    ]
+    out.insert(position, SEED_MEAN_CI, values)
+    return out.drop(columns="_model")
+
+
+def results_table(summary: pd.DataFrame, intervals: pd.DataFrame | None = None) -> pd.DataFrame:
     """Per dataset, split, training budget and model: scores on the whole test set, over seeds.
+
+    `intervals` (`results/analysis/rows.parquet`) adds the two-level interval of each seed
+    mean; IID rows have none there (their Stage 7 interval is over the OOD classes).
 
     Raises:
         ValueError: if a seed has two runs of the same dataset, split, k and model.
     """
-    rows = _labelled(summary[summary["scope"] == SCOPE_TEST])
-    table = _aggregate(rows, ["dataset", "split", "k", "model"])
+    raw = summary[summary["scope"] == SCOPE_TEST].reset_index(drop=True)
+    rows = _labelled(raw)
+    rows["_model"] = raw["model"].to_numpy()
+    table = _aggregate(rows, ["dataset", "split", "k", "model", "_model"])
+    if not table.empty:
+        ivals = None
+        if intervals is not None:
+            ivals = intervals[intervals["split"] == "ood"].rename(
+                columns={"macro_f1_low": "low", "macro_f1_high": "high"}
+            )[["dataset", "split", "k", "model", "low", "high", "deterministic"]]
+        models = table.pop("_model")
+        table = _with_seed_mean_interval(table, models, ivals, ["dataset", "split", "k"])
     return (
         table if table.empty else overlap.flag(_sorted(table, ["dataset", "split", "k", "model"]))
     )
@@ -260,8 +294,11 @@ def robustness_gap(summary: pd.DataFrame) -> pd.DataFrame:
     return overlap.flag(table)
 
 
-def robustness_gap_results(summary: pd.DataFrame) -> pd.DataFrame:
-    """The robustness gap per dataset and model, over seeds."""
+def robustness_gap_results(summary: pd.DataFrame, gaps: pd.DataFrame | None = None) -> pd.DataFrame:
+    """The robustness gap per dataset and model, over seeds.
+
+    `gaps` (`results/analysis/gaps.parquet`) adds the two-level interval of the mean gap.
+    """
     pairs = _gap_rows(summary)
     if pairs.empty:
         return pd.DataFrame()
@@ -274,8 +311,6 @@ def robustness_gap_results(summary: pd.DataFrame) -> pd.DataFrame:
             ood=("macro_f1_ood", "mean"),
             gap=("gap", "mean"),
             std=("gap", "std"),
-            low=("gap_ci_low", "mean"),
-            high=("gap_ci_high", "mean"),
         )
         .reset_index()
     )
@@ -289,11 +324,16 @@ def robustness_gap_results(summary: pd.DataFrame) -> pd.DataFrame:
             "OOD macro-F1 mean": table["ood"].round(DECIMALS),
             "gap mean": table["gap"].round(DECIMALS),
             "gap std over seeds": table["std"].round(DECIMALS),
-            "mean per-seed gap 95% CI": [
-                _interval(lo, hi) for lo, hi in zip(table["low"], table["high"], strict=True)
-            ],
         }
     )
+    if gaps is not None:
+        merged = out[["dataset", "model"]].merge(gaps, on=["dataset", "model"], how="left")
+        out["95% CI of the mean gap (seeds and cells)"] = [
+            "-" if pd.isna(lo) else _interval(lo, hi) + (" (cells only)" if det else "")
+            for lo, hi, det in zip(
+                merged["gap_low"], merged["gap_high"], merged["deterministic"], strict=True
+            )
+        ]
     return overlap.flag(out)
 
 
@@ -318,8 +358,16 @@ def _cell(value: object) -> str:
     return str(value)
 
 
-def render(summary: pd.DataFrame, *, per_run: bool = False) -> str:
-    """Every table as markdown: aggregated over seeds, or one row per run with `per_run`."""
+def render(summary: pd.DataFrame, *, per_run: bool = False, analysis: Path | None = None) -> str:
+    """Every table as markdown: aggregated over seeds, or one row per run with `per_run`.
+
+    With `analysis` (a directory holding Stage 7's `rows.parquet` and `gaps.parquet`), the
+    aggregated tables carry the two-level intervals of the seed means.
+    """
+    intervals = gaps = None
+    if analysis is not None and (analysis / "rows.parquet").is_file():
+        intervals = pd.read_parquet(analysis / "rows.parquet")
+        gaps = pd.read_parquet(analysis / "gaps.parquet")
     if per_run:
         sections = [
             ("Scores on the whole test set, per run", scores_table(summary)),
@@ -328,14 +376,14 @@ def render(summary: pd.DataFrame, *, per_run: bool = False) -> str:
         ]
     else:
         sections = [
-            ("Results on the whole test set, over seeds", results_table(summary)),
+            ("Results on the whole test set, over seeds", results_table(summary, intervals)),
             (
                 "Label efficiency: OOD macro-F1 by labelled cells per class",
                 label_efficiency_table(summary),
             ),
             (
                 "Robustness gap on matching classes (full training data)",
-                robustness_gap_results(summary),
+                robustness_gap_results(summary, gaps),
             ),
             ("Results per group, over seeds", group_results_table(summary)),
             (
@@ -359,8 +407,13 @@ def main(argv: Sequence[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="Print the result tables as markdown.")
     parser.add_argument("--summary", type=Path, required=True, help="results/summary.parquet")
     parser.add_argument("--per-run", action="store_true", help="one row per run, not per model")
+    parser.add_argument(
+        "--analysis", type=Path, default=Path("results/analysis"), help="Stage 7 tables"
+    )
     args = parser.parse_args(argv)
-    sys.stdout.write(render(read_summary(args.summary), per_run=args.per_run))
+    sys.stdout.write(
+        render(read_summary(args.summary), per_run=args.per_run, analysis=args.analysis)
+    )
 
 
 if __name__ == "__main__":
