@@ -4,7 +4,7 @@ import pandas as pd
 import pytest
 
 from scfm_bench.eval import score
-from scfm_bench.report import sanity, tables
+from scfm_bench.report import overlap, sanity, tables
 
 from .test_score import make_run, random_labels, scoring_config
 
@@ -285,3 +285,48 @@ def test_a_models_few_shot_note_is_shown_only_on_its_dataset_and_only_at_few_sho
         "other": "pca-knn",
     }
     assert marked in tables.render(summary, per_run=True)
+
+
+def test_geneformer_rows_carry_the_pretraining_overlap_mark_in_every_table(
+    tmp_path: Path,
+) -> None:
+    y_true, y_pred = random_labels(seed=1)
+    for dataset in ("d1-pancreas", "d2-immune", "d3-ms"):
+        for model in ("geneformer-knn", "scgpt-knn"):
+            make_run(tmp_path, y_true, y_pred, dataset=dataset, model=model)
+            make_run(tmp_path, y_true, y_pred, dataset=dataset, model=model, k=5)
+    summary = score.build_summary(scoring_config(tmp_path))
+
+    expected = {
+        ("d1-pancreas", "geneformer-knn"): f"geneformer-knn [{overlap.PRESENT}]",
+        ("d2-immune", "geneformer-knn"): f"geneformer-knn [{overlap.NOT_FOUND}]",
+        ("d3-ms", "geneformer-knn"): f"geneformer-knn [{overlap.PRESENT}]",
+        ("d1-pancreas", "scgpt-knn"): "scgpt-knn",
+        ("d2-immune", "scgpt-knn"): "scgpt-knn",
+        ("d3-ms", "scgpt-knn"): "scgpt-knn",
+    }
+    for table in (
+        tables.results_table(summary),
+        tables.scores_table(summary),
+        tables.label_efficiency_table(summary),
+    ):
+        labels = {
+            (r["dataset"], r["model"].split(" [")[0]): r["model"] for _, r in table.iterrows()
+        }
+        assert labels == expected
+    rendered = tables.render(summary)
+    assert rendered.count(f"[{overlap.PRESENT}]") >= 4
+    assert f"[{overlap.PRESENT}] [{overlap.PRESENT}]" not in rendered
+
+
+def test_the_overlap_mark_is_applied_once_and_kept_after_other_marks() -> None:
+    table = pd.DataFrame(
+        {"dataset": ["d3-ms", "d3-ms"], "model": ["geneformer-probe (semi-supervised)", "b1"]}
+    )
+    once = overlap.flag(table)
+    assert list(once["model"]) == [
+        f"geneformer-probe (semi-supervised) [{overlap.PRESENT}]",
+        "b1",
+    ]
+    assert overlap.flag(once).equals(once)
+    assert overlap.flag(pd.DataFrame({"model": ["geneformer-knn"]}))["model"][0] == "geneformer-knn"

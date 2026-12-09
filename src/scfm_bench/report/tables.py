@@ -6,7 +6,8 @@ The default output aggregates over seeds: the mean and the standard deviation ov
 and the mean of the per-seed bootstrap interval bounds (each seed's interval is a 95%
 bootstrap over test cells). Timings are marked "contended" when the runs were made
 several at a time. A model that learned from unlabelled cells in a run is marked
-semi-supervised in every table.
+semi-supervised in every table, and a foundation model whose pretraining corpus contains
+the dataset's source studies is marked too (`report/overlap.py`).
 """
 
 from __future__ import annotations
@@ -19,7 +20,7 @@ from pathlib import Path
 import pandas as pd
 
 from scfm_bench.eval.summary import SCOPE_GROUP, SCOPE_OOD_CLASSES, SCOPE_TEST, read_summary
-from scfm_bench.report import sanity
+from scfm_bench.report import overlap, sanity
 
 RUN_KEYS = ["dataset", "model", "regime", "seed"]
 DECIMALS = 4
@@ -96,7 +97,7 @@ def scores_table(summary: pd.DataFrame) -> pd.DataFrame:
     rows = _labelled(summary[summary["scope"] == SCOPE_TEST])
     head = rows[["dataset", "split", "model", "regime", "k", "seed"]]
     table = pd.concat([head, _score_columns(rows)], axis=1)
-    return _sorted(table, ["dataset", "model", "regime", "k", "seed", "split"])
+    return overlap.flag(_sorted(table, ["dataset", "model", "regime", "k", "seed", "split"]))
 
 
 def _aggregate(rows: pd.DataFrame, keys: list[str]) -> pd.DataFrame:
@@ -147,7 +148,9 @@ def results_table(summary: pd.DataFrame) -> pd.DataFrame:
     """
     rows = _labelled(summary[summary["scope"] == SCOPE_TEST])
     table = _aggregate(rows, ["dataset", "split", "k", "model"])
-    return table if table.empty else _sorted(table, ["dataset", "split", "k", "model"])
+    return (
+        table if table.empty else overlap.flag(_sorted(table, ["dataset", "split", "k", "model"]))
+    )
 
 
 def label_efficiency_table(summary: pd.DataFrame) -> pd.DataFrame:
@@ -183,14 +186,14 @@ def label_efficiency_table(summary: pd.DataFrame) -> pd.DataFrame:
     budgets: list[str] = sorted([str(c) for c in wide.columns], key=_k_order)
     wide = wide[budgets].fillna("-")
     wide.columns = [f"k={k}" for k in wide.columns]
-    return wide.reset_index()
+    return overlap.flag(wide.reset_index())
 
 
 def group_table(summary: pd.DataFrame) -> pd.DataFrame:
     """One row per run and group (D1: technology): the secondary scores."""
     rows = _labelled(summary[summary["scope"] == SCOPE_GROUP])
     head = rows[["dataset", "split", "model", "k", "seed", "group"]]
-    return pd.concat([head, _score_columns(rows)], axis=1)
+    return overlap.flag(pd.concat([head, _score_columns(rows)], axis=1))
 
 
 def group_results_table(summary: pd.DataFrame) -> pd.DataFrame:
@@ -200,7 +203,7 @@ def group_results_table(summary: pd.DataFrame) -> pd.DataFrame:
     if table.empty:
         return table
     table = table.drop(columns=["fit s / run", "total s / run", "timing"])
-    return _sorted(table, ["dataset", "group", "k", "model"])
+    return overlap.flag(_sorted(table, ["dataset", "group", "k", "model"]))
 
 
 def _gap_rows(summary: pd.DataFrame) -> pd.DataFrame:
@@ -238,7 +241,7 @@ def robustness_gap(summary: pd.DataFrame) -> pd.DataFrame:
         ValueError: if a pair's two sides average over different class sets.
     """
     pairs = _gap_rows(summary)
-    return pd.DataFrame(
+    table = pd.DataFrame(
         {
             "dataset": pairs["dataset"],
             "model": pairs["model"],
@@ -254,6 +257,7 @@ def robustness_gap(summary: pd.DataFrame) -> pd.DataFrame:
             ],
         }
     )
+    return overlap.flag(table)
 
 
 def robustness_gap_results(summary: pd.DataFrame) -> pd.DataFrame:
@@ -275,7 +279,7 @@ def robustness_gap_results(summary: pd.DataFrame) -> pd.DataFrame:
         )
         .reset_index()
     )
-    return pd.DataFrame(
+    out = pd.DataFrame(
         {
             "dataset": table["dataset"],
             "model": table["model"],
@@ -290,6 +294,7 @@ def robustness_gap_results(summary: pd.DataFrame) -> pd.DataFrame:
             ],
         }
     )
+    return overlap.flag(out)
 
 
 def to_markdown(table: pd.DataFrame) -> str:
@@ -342,7 +347,12 @@ def render(summary: pd.DataFrame, *, per_run: bool = False) -> str:
                 sanity.iid_not_below_ood(summary),
             ),
         ]
-    return "\n\n".join(f"## {title}\n\n{to_markdown(table)}" for title, table in sections) + "\n"
+    return (
+        "\n\n".join(
+            f"## {title}\n\n{to_markdown(overlap.flag(table))}" for title, table in sections
+        )
+        + "\n"
+    )
 
 
 def main(argv: Sequence[str] | None = None) -> None:
