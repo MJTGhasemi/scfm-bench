@@ -2196,3 +2196,72 @@ from the frozen split files and the training labels.
   the paired probe-minus-B1 differences, labelled sensitivity.
 - **(e) Pretraining overlap.** A written section in `docs/REPORT.md` on what can and cannot
   be concluded about Geneformer on D1 and D3.
+
+### Implementation notes (2026-12-09, after the plan was pushed)
+
+- **The plan was pushed (a0e910f) before `eval/stage7.py` was run on real predictions.**
+  The first real run of it followed; its tables are committed under `results/analysis/`.
+  Rerunning `make analysis` gives byte-identical parquet files (checked by SHA-256).
+- **Check of the analysis against the scorer:** every row estimate in
+  `results/analysis/rows.parquet` equals the seed mean of the committed summary (largest
+  absolute difference 2.2e-16, 237 rows), and every interval contains its estimate.
+- **The "mean per-seed 95% CI" columns are gone from `report/tables.py`** (`make score`
+  output). In their place the results and robustness-gap tables show the two-level interval
+  from `results/analysis/` when it exists (IID rows of the results table show none, as
+  their Stage 7 interval is over the OOD classes); per-technology rows show none.
+- **Report text has no number of its own.** `docs/report/REPORT.template.md` holds the
+  prose; `make report` fills every `{{block}}` from `results/` (`report/stage7.py`), and the
+  verdicts are computed by `analysis/verdicts.py` from the rules above.
+- **Figures** use the reference categorical palette's first seven slots in fixed order (B1
+  and the six FM rows), the other baselines in gray. The palette validator of the dataviz
+  guide needs node, which this pod lacks, so it was not run; every figure has a table with
+  the same numbers.
+
+### Timing pass forecast (2026-12-09, before any timing run)
+
+`uv run python scripts/forecast_timing.py` (method in its docstring: each run's stored
+seed-0 OOD `total_s`, plus the embedding or scVI time the stored run saved through a
+cache, plus 30 s start-up; the stored baselines ran on the Mac several at a time, so this
+pod's speed is unknown). Output, copied:
+
+```
+timing pass: 69 runs, 14.97 h, $13.47 point; $20.20 with the 1.5x margin; limit $10.00
+EXCEEDS the limit
+```
+
+**Over $10, so the k=25 timing runs are dropped (MJ's rule) and MJ is told.** Without them
+(`--without-k25`):
+
+```
+timing pass: 36 runs, 10.80 h, $9.72 point; $14.58 with the 1.5x margin; limit $10.00
+WITHIN the limit
+```
+
+Spend at this point: $2.00 (uptime 2.22 h). Projection: follow-ups about $1, timing pass
+$9.72 at the point estimate, report and pushes about $1: about $14, under the $18 launch
+stop; with the margin the timing pass could reach the launch stop, where the guard's stop
+file ends it (no run is started after it; runs already started finish). The cost column
+therefore covers full-data runs only.
+
+### Follow-up runs (2026-12-09)
+
+- Made from a clean detached worktree at 4cacb23 (`/root/runwt`) with its own three
+  environments, so editing in the development worktree cannot change a running job.
+  Outputs under `results/followups/` (on the volume, not in git); copies of the embedding
+  caches on local disk (`/root/followup_cache`), so the benchmark caches are only read.
+- After the first runs, the run worktree's `data/processed` was pointed at a local-disk
+  copy of the three processed files (SHA-256 equal to the volume's; the runner checks the
+  data hash on every run), because loading took most of each run. The timing pass reads the
+  data from the volume, as the benchmark runs did.
+- (b) and (d) B1 runs ran eight at a time, the GPU-family runs one at a time per family;
+  their timings are not a cost.
+- **CPU quota and threads (found while the follow-ups ran).** The container's cgroup quota
+  is 17.85 CPUs (`cpu.cfs_quota_us` 1785000 per 100000), while Python sees 128 host
+  cores, so BLAS and OpenMP pools start about 128 threads per process. With ten follow-up
+  processes each got about 11% of a core (cgroup throttling). The queues were stopped
+  (complete runs kept; the runner writes atomically, interrupted runs left only temporary
+  directories, removed) and restarted with `OMP_NUM_THREADS` and the BLAS equivalents set
+  so that the threads fit the quota; each process then ran at a full core. Results do not
+  depend on this. **The timing pass sets 17 threads** (the floor of the quota) for every
+  run, one run at a time; LightGBM's `n_jobs` stays at its configured 8. Earlier stages did
+  not set threads, so their recorded times include whatever throttling their pods had.

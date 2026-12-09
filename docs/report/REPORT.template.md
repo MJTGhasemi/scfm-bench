@@ -8,6 +8,20 @@ before any comparison was computed (docs/DECISIONS.md, Stage 7).
 
 **Verdicts:** {{verdict_line}}
 
+**The answer depends on the dataset, and the direction is the same at almost every
+labelled budget within a dataset.** On D1, where the test cells come from sequencing
+technologies absent from training, logistic regression on highly variable genes (B1) is
+ahead of every primary foundation-model row at every few-shot budget, and no FM row is
+ahead of B1 (or of the strongest baseline) at any budget. On D3, where the test donors have multiple sclerosis, every primary FM
+row is ahead of B1 at every budget, full data included. On D2, a held-out study of
+immune cells, the FM rows are ahead only with the fewest labels, B1 is ahead at the
+largest few-shot budget, and with full labels no difference is shown. The Geneformer
+results on D1 and D3 carry a pretraining-overlap confound (section 7e). On D2 and D3
+scGPT's frozen linear probe is about as far from B1 as its fine-tuned rows, so there most
+of what scGPT adds comes from its frozen embeddings; on D1 fine-tuning is what keeps scGPT
+closest to B1. Under the reading rule, no sentence below says a baseline matches or beats
+scGPT unless it holds against both fine-tuning variants.
+
 ## 1. What was compared
 
 Three datasets with an out-of-distribution (OOD) test set: D1 pancreas (held-out
@@ -156,4 +170,45 @@ test technologies, and the training technology) and of D3; D2 was not found by D
 not ruled out. scGPT's corpus had none of the three (docs/DECISIONS.md, Stages 5 and 6).
 The cells were seen without labels, during masked-gene pretraining.
 
+What can be concluded:
+
+- **A baseline win over Geneformer on D1 is, if anything, conservative.** Overlap can only
+  help a model that has seen the test technologies' cells; on D1 the Geneformer probe is
+  still below B1 at every budget and both Geneformer rows are below the strongest baseline
+  at every budget. That conclusion stands with the confound.
+- **Geneformer's D3 lead is not clean evidence of transfer.** On D3 the Geneformer probe is
+  the best row with full labels and ahead of B1 at every budget, but the multiple sclerosis study is in its
+  corpus, so its embeddings may encode those very donors' cells. The lead cannot be
+  separated from memorised, label-free exposure with these runs.
+- **scGPT is the cleaner witness on D3.** Its corpus contains none of the three studies, and
+  three primary rows are also ahead of B1 at every budget on D3. So an FM advantage on D3 does not
+  rest on overlap alone; how much of Geneformer's extra margin over scGPT on D3 does is not
+  known.
+- **Comparisons between Geneformer and scGPT on D1 and D3 are confounded** and are not
+  interpreted as one model being better than the other. D2 (overlap not found, not ruled
+  out) is the least confounded of the three, and there the Geneformer probe and the scGPT
+  rows are not separable from B1 with full labels.
+
+What cannot be concluded: that pretraining on unlabelled cells of the test donors does or
+does not help; the overlap was found by matching studies by DOI, not cells, and no
+overlap-free Geneformer checkpoint was run.
+
 ## 8. Limitations
+
+- **Three datasets, one task**, one held-out condition each; the D2 test set has fewer
+  classes than its training set, and D1 has no donor column (studies stand in for donors).
+- **Five seeds.** The seed level of the two-level bootstrap has only five units, so the
+  intervals of rows that vary by seed are somewhat narrow (the plan states the size of this
+  effect); rows whose seeds are identical have test-cell intervals only.
+- **The best FM in H1 and the strongest baseline in the secondary comparisons are chosen
+  on the test set**; their intervals do not account for that choice.
+- **Post-pilot changes.** `scgpt-ft-default`, class weighting for B1, B3 and B4, the B2
+  few-shot rule and B1's saga cap were decided after some test scores were seen
+  (docs/DECISIONS.md); each is reported as such. Geneformer fine-tuning was cut.
+- **Counts.** Some D1 batches and all of D3 are rounded count estimates, not raw counts
+  (data cards); Geneformer covers part of D3's counts and truncates many D1 cells.
+- **Timing.** The cost column is one run per model and dataset at full data on one pod;
+  the k=25 timing runs were dropped by the cost rule, and the baseline grid's own timings
+  (laptop, several runs at once) are not used.
+- **Reproduction check.** scGPT's fine-tuning was checked against the authors' tutorial
+  output, not the paper's number.

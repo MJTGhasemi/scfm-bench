@@ -19,6 +19,7 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -28,6 +29,19 @@ from pathlib import Path
 import yaml
 
 STOP_FILE = Path("/workspace/scfm-bench/results/STOP_SPEND")
+# The pod's CPU quota is 17.85 CPUs (cgroup cpu.cfs_quota_us) while the container sees 128
+# host cores, so BLAS and OpenMP would start 128 threads and be throttled. Every timing run
+# gets the floor of the quota (docs/DECISIONS.md, Stage 7). LightGBM's n_jobs is in its config.
+THREADS = "17"
+THREAD_ENV = {
+    name: THREADS
+    for name in (
+        "OMP_NUM_THREADS",
+        "OPENBLAS_NUM_THREADS",
+        "MKL_NUM_THREADS",
+        "NUMEXPR_NUM_THREADS",
+    )
+}
 CACHE = Path("/root/timing_cache")
 DATASETS = ("d1-pancreas", "d2-immune", "d3-ms")
 # (name, model config, regime, environment, config key of its cache or None)
@@ -124,7 +138,13 @@ def main(argv: list[str]) -> int:
                     cmd += ["--k", str(k)]
                 started = dt.datetime.now(dt.UTC)
                 start = time.perf_counter()
-                done = subprocess.run(cmd, capture_output=True, text=True, check=False)
+                done = subprocess.run(
+                    cmd,
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                    env={**os.environ, **THREAD_ENV},
+                )
                 entry = {
                     "dataset": dataset,
                     "model": name,
