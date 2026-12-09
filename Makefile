@@ -1,4 +1,4 @@
-.PHONY: analysis fm-default pilot pilot-tokens setup test lint format typecheck check smoke data splits splits-proposal majority baselines fm score sanity report setup-scgpt test-scgpt setup-geneformer test-geneformer fm-geneformer
+.PHONY: analysis followups-prepare followups-score timing-forecast timing-collect fm-default pilot pilot-tokens setup test lint format typecheck check smoke data splits splits-proposal majority baselines fm score sanity report setup-scgpt test-scgpt setup-geneformer test-geneformer fm-geneformer
 
 # The scvi extra (scvi-tools, PyTorch) is needed by baseline B5 only. CI installs without
 # it (`make setup EXTRAS=`) and skips the B5 tests.
@@ -152,3 +152,22 @@ analysis:
 
 report: analysis
 	uv run python -m scfm_bench.report.stage7
+
+# Stage 7 follow-ups (b), (c), (d): `followups-prepare` writes their splits, configs and
+# plan (results/followups/plan.json; needs the data and the embedding caches); the runs are
+# made with scripts/run_followups.py; `followups-score` writes the Geneformer kNN diagnosis
+# (training and validation cells) and scores the runs into results/analysis/.
+followups-prepare:
+	uv run python -m scfm_bench.analysis.followups prepare --out results/followups
+
+followups-score:
+	uv run python -m scfm_bench.analysis.gf_knn_diag --out results/analysis/gf_knn_diag.json
+	uv run python -m scfm_bench.eval.followups --followups results/followups --out results/analysis
+
+# Stage 7 timing pass: forecast first, then one OOD run per model and dataset, alone, into
+# results/timing/ (scripts/timing_pass.py), then collect results/timing/timings.parquet.
+timing-forecast:
+	uv run python scripts/forecast_timing.py --without-k25
+
+timing-collect:
+	uv run python -m scfm_bench.analysis.timing --timing results/timing
