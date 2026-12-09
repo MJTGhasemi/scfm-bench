@@ -2265,3 +2265,12 @@ therefore covers full-data runs only.
   depend on this. **The timing pass sets 17 threads** (the floor of the quota) for every
   run, one run at a time; LightGBM's `n_jobs` stays at its configured 8. Earlier stages did
   not set threads, so their recorded times include whatever throttling their pods had.
+- **Follow-up runs finished** (18:19 UTC): 105 runs (b 40, c 35, d 30), all complete,
+  from a clean tree at 4cacb23. Scored by `make followups-score` (`eval/followups.py`,
+  same two-level bootstrap and settings as the main analysis, separate streams) into
+  `results/analysis/followup_*.parquet`, plus `gf_knn_diag.json`. Results are in
+  docs/REPORT.md section 7, generated; none is a benchmark row.
+- **Timing pass launched** at 18:21 UTC from a third clean worktree at d2fa9e2 (own
+  environments, data read from the volume), with the follow-ups finished and nothing else
+  computing. During it only text was edited: no analysis, tests or report rendering ran
+  (they would share the CPU quota); the GitHub push and CI check wait for its end.

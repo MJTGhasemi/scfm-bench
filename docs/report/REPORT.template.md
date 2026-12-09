@@ -147,12 +147,36 @@ _Figure 4. OOD macro-F1 at full data against the wall-clock time of one run._
 
 {{followup_b}}
 
+Each subsample arm keeps the seed's full-data hyperparameters, so the arms differ only in
+which training cells B1 sees. "Balanced" caps every class at the stated number of cells;
+"random" draws the same number of cells at the full set's class proportions.
+
+- **D2: class imbalance is part of the answer, not all of it.** Both kinds of subsample
+  score above full data. The balanced arm is ahead of the random arm at the smaller cap
+  but not at the larger one. Because a random subsample has the same class proportions as
+  the full set, its lead over full data cannot come from balance. With the regularisation
+  held fixed, fewer cells means a relatively stronger penalty (scikit-learn's `C` scales a
+  summed loss), so an under-regularised full-data fit is one candidate explanation. These
+  runs do not test it.
+- **D1: class balance does not explain it.** Neither balanced arm is separable from full
+  data, and the balanced arm is ahead of the random one only at the smaller cap. The
+  advantage of the k=100 rows (with their own hyperparameter selection and their own
+  draws) over full data is not reproduced by any subsample here.
+
 ### (c) Geneformer kNN on D1: raw against unit-length embeddings
 
 Diagnosis on training and validation cells only, then one sensitivity row (not the
 official recipe; the main rows stay as run).
 
 {{followup_c}}
+
+On validation cells, unit-length embeddings change macro-F1 only slightly, in opposite
+directions on the two splits. The raw embedding norm tracks each cell's total counts and
+detected genes, so the norm carries depth rather than identity, but removing it does not
+help: on the test cells the unit-length rows are, if anything, slightly below the rows as
+run (the interval excludes zero at full data and at some budgets, and includes it at the
+others and on the IID split). Embedding scale does not explain Geneformer kNN's weak OOD
+result on D1. The main rows stand as run.
 
 ### (d) D3 sensitivity: uncertain labels and removed classes
 
@@ -162,6 +186,12 @@ two probes, hyperparameters fixed at each seed's main selection. Sensitivity, no
 benchmark row.
 
 {{followup_d}}
+
+Both probes stay ahead of B1 under both variants: every interval of the difference lies
+above zero, as in the main rows. Removing the uncertain labels raises every model's
+score, and keeping the two rare classes lowers it, but neither changes the D3 conclusion.
+The point estimate of each probe's lead is larger in both variants than in the main rows.
+The test sets differ, so that difference between the lead estimates is not tested.
 
 ### (e) Pretraining overlap: what can and cannot be concluded about Geneformer on D1 and D3
 

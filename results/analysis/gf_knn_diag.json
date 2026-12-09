@@ -1,0 +1,62 @@
+{
+  "dataset": "d1-pancreas",
+  "n_neighbors": 10,
+  "splits": {
+    "ood": {
+      "n_train": 6597,
+      "n_val": 1909,
+      "val_macro_f1": {
+        "raw": 0.9388596503189879,
+        "unit_length": 0.9444916371641654
+      },
+      "train_norm": {
+        "median": 10.125860926146792,
+        "p05": 9.723077479806976,
+        "p95": 10.51139972575892,
+        "spearman_total_counts": 0.8312160823980279,
+        "spearman_detected_genes": 0.8672284895889919,
+        "median_by_class": {
+          "acinar": 10.315449477904906,
+          "activated_stellate": 10.381636412099121,
+          "alpha": 10.050215245957293,
+          "beta": 10.107891558256576,
+          "delta": 9.996772135119327,
+          "ductal": 10.341928599753013,
+          "endothelial": 10.252238552951276,
+          "gamma": 9.99775927465875,
+          "macrophage": 10.320989820912319,
+          "quiescent_stellate": 10.099637047099687
+        }
+      },
+      "val_norm_median": 10.121340025019911
+    },
+    "iid": {
+      "n_train": 10349,
+      "n_val": 1478,
+      "val_macro_f1": {
+        "raw": 0.9045822862390918,
+        "unit_length": 0.9030943825631376
+      },
+      "train_norm": {
+        "median": 10.318549462697328,
+        "p05": 9.78646848034586,
+        "p95": 10.747539285841789,
+        "spearman_total_counts": 0.8492523718684224,
+        "spearman_detected_genes": 0.8929552524700936,
+        "median_by_class": {
+          "acinar": 10.442472786829862,
+          "activated_stellate": 10.490979442642981,
+          "alpha": 10.266842211221366,
+          "beta": 10.208997650139708,
+          "delta": 10.140843097857783,
+          "ductal": 10.450457129827418,
+          "endothelial": 10.27512945351784,
+          "gamma": 10.324919616828868,
+          "macrophage": 10.474406177012122,
+          "quiescent_stellate": 10.11224228803944
+        }
+      },
+      "val_norm_median": 10.32963902785869
+    }
+  }
+}
