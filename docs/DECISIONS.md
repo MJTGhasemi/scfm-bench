@@ -1942,6 +1942,33 @@ The measured head time is far below the scGPT-based assumption (kNN 0.07x, probe
 scGPT's per-run head time), which confirms that scGPT's per-run time was mostly checkpoint
 loading; Geneformer runs after the first read cached embeddings and load no checkpoint.
 
+### D2 run and the check before D3 (2026-12-09)
+
+`make fm-geneformer DATASET=d2-immune` ran 04:27 to 06:44 UTC: 70 runs, 0 failed, all at
+commit deed406 with a clean tree, few-shot runs without validation labels. It took 2.3 h
+against the 1.3 h forecast from D1: D2's probe runs took up to about 50 s each against
+about 10 s on D1, so the D1-calibrated probe scale under-forecast D2. Rerun of the
+re-forecast before D3, output copied:
+
+```
+spent so far: 9.54 h, $8.58; embedding batch size 8; head time scale knn 0.070, probe 0.428; overhead 4.3 s per run; embedding factor 1.025 (calibrated on d1-pancreas)
+dataset | item | runs | hours | usd
+d2-immune | embed all cells once | - | 0.32 | 0.29
+d2-immune | knn heads | 35 | 0.21 | 0.19
+d2-immune | probe heads | 35 | 0.75 | 0.67
+d3-ms | embed all cells once | - | 0.69 | 0.62
+d3-ms | knn heads | 35 | 0.14 | 0.12
+d3-ms | probe heads | 35 | 0.89 | 0.80
+all | scoring, pushes, checks | - | 2.00 | 1.80
+remaining: 4.99 h, $4.50 ($6.74 with the 1.5x margin)
+stage total: $13.08 point, $15.33 with margin; launch stop $28.00, hard stop $32.00
+WITHIN the launch stop
+```
+
+Read for D3 only (the D2 lines are spent already, rule above): spend so far plus the D3
+lines plus the "scoring, pushes, checks" line is about $12, under the $28 stop, so D3 runs.
+Even at twice the forecast D3 time the total stays under $28.
+
 ### Follow-ups
 
 - **Volume (resolved 2026-12-09):** see "How the decisions are implemented". A future pod
