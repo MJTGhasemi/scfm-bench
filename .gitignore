@@ -27,3 +27,9 @@ results/archive/*
 # Logs written while building and checking the scGPT environment on the GPU pod.
 envs/scgpt/*.log
 envs/geneformer/*.log
+# Stage 7 analysis tables (small parquet and JSON) that docs/REPORT.md is generated from, and
+# the timing pass's records.
+!results/analysis/
+!results/timing/
+results/timing/*
+!results/timing/timings.parquet

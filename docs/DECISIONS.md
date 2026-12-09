@@ -2003,3 +2003,196 @@ Observations for Stage 7, from reading the generated tables (no conclusion drawn
 - Stage 7: the README's pretraining-overlap caveat now differs by model (scGPT: none
   found; Geneformer: D1 and D3 certain, D2 open); every verdict involving Geneformer on D1
   or D3 carries it.
+
+## 2026-12-09: Stage 7 (analysis)
+
+A new pod on the same network volume (1x RTX 4090, $0.90 per hour). This entry, up to
+and including "Analysis plan", was committed and pushed before any test-set comparison of
+this stage was computed. It records rules, not results; numbers are generated into
+`docs/REPORT.md` and `results/analysis/` by `make report`.
+
+### Pre-flight (2026-12-09)
+
+- **Runs.** `results/runs/` holds 1,161 complete runs (`run.json` status `complete` and a
+  predictions file), all made from a clean tree: 531 baselines, 420 scGPT
+  (scgpt-knn, scgpt-probe, scgpt-ft, scgpt-ft-default, 105 each), 210 Geneformer
+  (geneformer-knn, geneformer-probe, 105 each).
+- **Rescoring.** `make score`'s scorer with `summary_path` pointed at a scratch file:
+  rebuilt 2,653 rows from 1,161 runs; sorted by run, scope and group, every column and
+  value equals the committed `results/summary.parquet` (`pandas.testing.assert_frame_equal`,
+  exact).
+- **Environment.** The pod template sets `UV_CACHE_DIR` on the volume; it is exported as
+  `/root/.cache/uv` (local disk) for every command of this stage, as decided in Stage 6.
+  The three environments were built on local disk from their lock files: the main one at
+  `/root/venvs/main` (`UV_PROJECT_ENVIRONMENT`, `uv sync --locked --extra scvi`; the
+  volume copy `.venv` is not used because importing from the volume is slow), scGPT at
+  `/root/venvs/scgpt`, Geneformer at `/root/venvs/geneformer` (`make setup-geneformer`).
+- **Hardware.** RTX 4090 (24 GiB), driver 595.112.07; host CPU AMD EPYC 7B13, the pod is
+  allotted 21 vCPUs (`RUNPOD_CPU_COUNT`; the container sees 128 and no cgroup quota is
+  visible) and 41 GB of RAM (`RUNPOD_MEM_GB`).
+- **Spend.** Pod start = start of the container's first process, 2026-12-09 15:10:16 UTC.
+  MJ's stops for this stage, counting all spend since then, idle time included: no new
+  launch at $18, hard stop at $22 (`configs/spend_stage7.yaml`, enforced by
+  `scripts/spend_guard.py watch configs/spend_stage7.yaml` in tmux, as in Stages 5 and 6).
+  If the timing-pass forecast exceeds $10, its k=25 runs are dropped first (MJ).
+
+### Where the analysis code lives (my reading of the test-label rule)
+
+CLAUDE.md says test data is scored only by `eval/score.py` from saved predictions. The
+Stage 7 statistics need macro-F1 on resampled test cells, so the code that reads labels is
+in `eval/` and reads predictions only through `eval/score.py`'s `load_run` (hash-checked):
+`eval/hierarchical.py` (the two-level bootstrap) and `eval/stage7.py` (every comparison,
+written to `results/analysis/*.parquet`). Code outside `eval/` (`report/`, `analysis/`)
+reads those tables, never a label. Development happens in a git worktree on local disk
+(`/root/dev`, branch `stage7`, pushed to `main`), so editing never dirties the tree a run is
+recorded from; runs are made from a separate clean worktree at a commit.
+
+### Analysis plan (fixed before any test-set comparison; MJ's points 1 to 6)
+
+Notation. A *row* is (dataset, split, k, model) with its five seeds; k is 5, 10, 25,
+50, 100 or full. B1 is `lr`. The primary foundation-model (FM) rows are `scgpt-ft`,
+`scgpt-ft-default`, `scgpt-probe` and `geneformer-probe`; `scgpt-knn` and
+`geneformer-knn` are reported but not in the primary family. Macro-F1 is the scorer's
+(classes with test support; a class that draws no cell in a resample is left out of that
+resample's average, as in `eval/score.py`). All analysis code reads saved predictions
+through `eval/score.py`'s loaders (`load_run`, which checks the predictions hash), and the
+test labels are read nowhere else.
+
+**Seed handling (applies to every interval below).** The estimate for a row is the mean
+over its five seeds of the macro-F1 on all test cells. Its interval is a two-level
+(hierarchical) percentile bootstrap: each replicate draws five seeds with replacement from
+the five, and the test cells with replacement; the statistic is the mean over the drawn
+seeds of macro-F1 on the drawn cells. In a comparison, both rows (and every k of a model)
+use the same seed draw, so seed s of one row is paired with seed s of the other (the same
+few-shot subset; at full data the same training cells), and every run on one test set
+uses the same cell draw. 10,000 replicates, generator seed 20261209, 95% two-sided
+percentile intervals. With five seeds the seed level reproduces the between-seed
+variance times 4/5, so the seed part of an interval is somewhat narrow; this is stated
+next to the tables. **Deterministic rows** (all five seeds have identical predictions,
+by predictions hash: for example B1 with L2 at full data, Geneformer at full data) gain
+nothing from the seed draw: their interval comes from resampling test cells only, and the
+tables mark them so. This replaces the "mean per-seed 95% CI" column, which is not an
+interval of the mean.
+
+**p-values.** From the same replicates, by inverting the percentile interval:
+p = min(1, 2 min((1 + #{d* <= 0}) / (B + 1), (1 + #{d* >= 0}) / (B + 1))), with d* the
+replicate differences and B = 10,000.
+
+1. **Primary comparisons.** OOD split, per dataset and per k in {5, 10, 25, 50, 100, full}:
+   each primary FM row minus B1, paired as above. Family = 4 models x 6 k = 24 tests per
+   dataset; Holm's step-down correction at 0.05 within each dataset. Reported: the
+   difference in seed-mean macro-F1, its 95% interval (unadjusted), the raw and the Holm
+   adjusted p, and the decision: "FM better" or "B1 better" when the adjusted p is at most
+   0.05, otherwise "no difference shown". The unadjusted interval can exclude zero while
+   the adjusted decision is "no difference shown"; the decision is the adjusted one.
+2. **Secondary, post hoc and descriptive.** For each of the six FM rows and each
+   (dataset, k) on OOD: the FM row minus the strongest baseline in that cell, the
+   baseline among B1 to B5 with the highest seed-mean OOD macro-F1 (chosen on the test set,
+   which is why this is post hoc). Difference and unadjusted interval, no p-value, no
+   correction, labelled post hoc and descriptive. B5 is marked semi-supervised at k < full.
+3. **Reading rule** (Stage 5, decision 4): any statement that a baseline matches or beats
+   scGPT must hold against both `scgpt-ft` and `scgpt-ft-default`. It is applied to every
+   verdict and every sentence of `docs/REPORT.md`.
+4. **Verdicts on H1, H2 and H3**, worded as in the plan:
+   - **H1** ("with full training labels, logistic regression on highly variable genes is
+     within 2 macro-F1 points of the best foundation model on at least 2 of 3
+     datasets"). Per dataset, at full data on OOD: the best FM is the FM row (of all six)
+     with the highest seed-mean macro-F1. Comparators = {best FM, scgpt-ft,
+     scgpt-ft-default} (the reading rule). For each comparator, d = comparator minus B1
+     with its 95% interval. H1 holds on the dataset if, for every comparator, the upper
+     bound of d is at most +0.02 (B1 shown to be no more than 2 points behind). H1 holds
+     if it holds on at least 2 of the 3 datasets. Also reported, not part of the verdict:
+     the literal two-sided reading (interval of d inside [-0.02, +0.02]); where B1 is
+     ahead by more than 2 points (upper bound of d below -0.02), the report says that the
+     literal "within 2 points" fails in the baseline's favour. The best FM is chosen on
+     the test set as the hypothesis requires; its interval does not account for that
+     choice, which is stated.
+   - **H2** ("foundation models gain their largest advantage in the few-shot regime, 25
+     or fewer labelled cells per class"). For each primary FM row and dataset, the
+     advantage at k is A_k = FM minus B1 (point 1). Test: the contrast
+     C = mean(A_5, A_10, A_25) - mean(A_50, A_100, A_full), with its paired interval (same
+     seed and cell draws across k). Per (FM, dataset): "supported" if C's interval is
+     above zero, the largest A_k is at k <= 25, and that A_k is "FM better" in point 1;
+     "contradicted" if C's interval is below zero, or if no k has "FM better" in point 1
+     (no advantage to have); otherwise "not shown". H2 holds if supported in a majority
+     of the 12 (FM, dataset) pairs, is wrong if contradicted in a majority, and is
+     otherwise reported as mixed with the counts.
+   - **H3** ("the gap between in-distribution and out-of-distribution macro-F1 is not
+     smaller for foundation models than for baselines"). Gap = IID macro-F1 over the
+     classes scored in the dataset's OOD test set (the summary's `ood_classes` scope) minus
+     OOD macro-F1, at full data. Test: for each primary FM row, gap(FM) minus gap(B1), with
+     seeds paired and drawn as above and the IID and OOD test cells resampled
+     independently, both models on the same cell draws of each side. Holm within each
+     dataset over the 4 FM rows. H3 is contradicted on a dataset if any primary FM row
+     has a gap smaller than B1's at Holm-adjusted p <= 0.05. H3 holds if it is
+     contradicted on no dataset, is wrong if contradicted on at least 2 of 3, and is
+     otherwise mixed. A gap is also limited by how high the IID score can go (D1 IID
+     macro-F1 is near 1); this is stated with the verdict.
+   A wrong hypothesis is reported as wrong.
+5. **Interval for seed means**: every reported row mean (main table, label-efficiency
+   curves, cost against quality) carries the two-level interval above, with
+   deterministic rows marked "test cells only".
+6. **Robustness gap**: for every model with IID runs (all except B0, which is shown
+   without an interval as its gap is not meaningful, Stage 3), the seed-mean gap with the
+   two-level interval (seeds, IID cells, OOD cells). Paired comparison of gaps between
+   models: the H3 tests above, plus each FM row minus each baseline B1 to B5, descriptive
+   (unadjusted intervals, no p).
+
+**Figures and tables** (`make report`, from `results/` only): (i) main table: OOD
+macro-F1 at full data per model and dataset, seed mean with interval, and the primary
+comparisons; (ii) label-efficiency curves, one panel per dataset, seed mean and interval
+per k; (iii) robustness gap with intervals; (iv) cost against quality: OOD full-data
+macro-F1 against the measured wall-clock of the timing pass (below); (v) per-class wins
+and losses, rare against common classes: for each primary FM row against B1 on OOD at
+full data, per-class F1 difference of seed means with its two-level interval; "win" if the
+interval is above zero, "loss" if below, else "tie"; a class is "rare" if its number of
+OOD training cells is below the dataset's median over classes, otherwise "common". Counts
+of wins, ties and losses by rare and common, and the Spearman correlation between log
+training cells and the difference. Descriptive, no correction. Training-cell counts come
+from the frozen split files and the training labels.
+
+### Follow-ups closed in this stage, fixed before running them
+
+- **(a) Timing pass.** On this pod, alone, one job at a time, nothing else computing
+  (file edits only): for every model and regime that has OOD runs (B0 to B5, scgpt-knn,
+  scgpt-probe, scgpt-ft, scgpt-ft-default, geneformer-knn, geneformer-probe) and every
+  dataset, one OOD full-data run and one OOD k=25 run (B0: full data only), seed 0, written
+  to `results/timing/runs/` (not `results/runs/`; never scored into the summary). Each run
+  starts with empty caches: models with an embedding or scVI cache use a copy of their
+  config whose `cache_dir` points under `results/timing/cache/`, emptied before every
+  run, so a run pays for every embedding and scVI model it needs. A k=25 run reads its
+  hyperparameters from the timing pass's own full-data run of the same model, as in the
+  grid. The cost column of every report table uses only these runs: wall-clock hours
+  (`total_s`) and dollars at $0.90 per hour for every model (the whole pod is rented,
+  whether a model uses the GPU or the CPU), and GPU-hours for the FM runs. Hardware as
+  above. Forecast printed first (`scripts/forecast_timing.py`); over $10, the k=25 runs
+  are dropped first and MJ is told.
+- **(b) Why B1 does better from few-shot subsets than from full data on D1 and D2 (OOD).**
+  B1 refitted on subsets of the full OOD training set, with each seed's full-data
+  hyperparameters (as few-shot runs get them; no validation labels, no reselection), seeds
+  0 to 4. Arms: *balanced*: min(n_c, m) cells per class, m in {250, 1000}; *random*: a
+  uniform random subsample of the same total size, keeping the full set's class
+  proportions. References: the k=100 and full-data runs. Reading, fixed now: if balanced
+  beats random at the same size (paired, seed-mean interval above zero), class balance
+  explains the effect; if balanced and random are alike and both are above full data, it
+  is training-set size (with fixed C, fewer cells means relatively stronger
+  regularisation), not balance. Scored by `eval/score.py` from saved predictions into
+  `results/analysis/`, reported as an analysis, not a benchmark row.
+- **(c) Geneformer kNN on D1.** Diagnosis on training and validation cells only (OOD and
+  IID splits, cached embeddings): validation macro-F1 of the kNN head (10 neighbours,
+  Euclidean, as configured) on raw against unit-length embeddings; how the raw norm varies
+  with class, cell length in tokens and total counts on training cells. Then one
+  sensitivity row: geneformer-knn on unit-length embeddings, D1, OOD at every k and IID at
+  full data, five seeds, scored like every run and labelled "sensitivity: unit-length
+  embeddings (not the official recipe)". The main rows stay as run.
+- **(d) D3 sensitivity.** Two variants, each changing one thing: (d1) cells whose label
+  ends in "?" ("mixed glial cell?", "pyramidal neuron?") removed from train, validation and
+  test; (d2) T cell and oligodendrocyte B, removed by the 10-training-cell rule, kept on
+  every side of the frozen OOD split (B cell has no training cell and stays out). Models
+  B1, scgpt-probe and geneformer-probe, OOD at full data, seeds 0 to 4, hyperparameters
+  fixed at each seed's main full-data selection (no reselection, so only the label set
+  changes). Cells not in the embedding caches are embedded with the configured recipe into
+  a copy of the caches on local disk (`/root/followup_cache`). Reported next to the main rows and with
+  the paired probe-minus-B1 differences, labelled sensitivity.
+- **(e) Pretraining overlap.** A written section in `docs/REPORT.md` on what can and cannot
+  be concluded about Geneformer on D1 and D3.

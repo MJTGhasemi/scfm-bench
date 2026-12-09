@@ -189,6 +189,15 @@ def probe_head(
 class GeneformerKnnParams(GridParams):
     checkpoint: GeneformerCheckpoint
     embedding: GeneformerEmbedSettings
+    # Stage 7 sensitivity only (docs/DECISIONS.md): unit-length embeddings before the kNN
+    # head. The official recipe, and every main run, uses the raw vectors (False).
+    normalize: bool = False
+
+
+def unit_length(features: FloatArray) -> FloatArray:
+    """Rows scaled to unit Euclidean length (a zero row stays zero)."""
+    norms = np.linalg.norm(features, axis=1, keepdims=True)
+    return np.asarray(features / np.where(norms > 0, norms, 1.0), dtype=np.float64)
 
 
 class GeneformerKnnModel(GridSearchModel):
@@ -204,12 +213,12 @@ class GeneformerKnnModel(GridSearchModel):
         self.embedder = GeneformerEmbedder(self.settings.checkpoint, self.settings.embedding)
         features = self.embedder.embed(train)
         self.fit_info_ = {**self.fit_info_, "embedding": self.embedder.info}
-        return features
+        return unit_length(features) if self.settings.normalize else features
 
     def _features(self, adata: AnnData) -> FloatArray:
         features = self.embedder.embed(adata)
         self.fit_info_ = {**self.fit_info_, "embedding": self.embedder.info}
-        return features
+        return unit_length(features) if self.settings.normalize else features
 
     def _fit_estimator(
         self, X: FloatArray, y: Sequence[str], candidate: dict[str, Any]
