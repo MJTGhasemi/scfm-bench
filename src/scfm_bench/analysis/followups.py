@@ -218,6 +218,8 @@ def plan_c(planner: Planner, cache_root: Path) -> None:
 
 def d3_variant_splits(variant: str) -> Split:
     """The D3 OOD split for a (d) variant, built from the frozen split and the OOD rule."""
+    if variant not in ("noq", "keep"):
+        raise ValueError(f"unknown variant {variant!r}")
     frozen = read_split(Path("data/splits") / D3, "ood")
     obs = _obs(D3)
     labels = obs[LABEL].astype(str)
@@ -229,8 +231,6 @@ def d3_variant_splits(variant: str) -> Split:
             tuple(b for b in frozen.val if b in keep),
             tuple(b for b in frozen.test if b in keep),
         )
-    if variant != "keep":
-        raise ValueError(f"unknown variant {variant!r}")
     meta = json.loads((Path("data/splits") / D3 / META_FILE).read_text())["ood"]
     added = obs[labels.isin(D3_KEPT)]
     test = added.index[added[meta["test_col"]].astype(str).isin(meta["test_groups"])]
