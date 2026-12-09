@@ -1,10 +1,12 @@
 # scfm-bench
 
-**Status: Stage 5 (scGPT) is complete on D1, D2 and D3. Geneformer (Stage 6) has not
-been run, and the analysis (Stage 7) has not been done.** The three datasets build from
-their public sources and their splits are frozen. The baselines B0 to B5 and scGPT
-(frozen kNN, linear probe, and two fine-tuning protocols) have run, and their saved
-predictions are scored into `results/summary.parquet`. Which runs exist is whatever
+**Status: Stage 6 (Geneformer, frozen embeddings only) is complete on D1, D2 and D3.
+The analysis (Stage 7) has not been done.** The three datasets build from their public
+sources and their splits are frozen. The baselines B0 to B5, scGPT (frozen kNN, linear
+probe, and two fine-tuning protocols) and Geneformer (frozen kNN and linear probe; its
+fine-tuning was cut) have run, and their saved predictions are scored into
+`results/summary.parquet`. Geneformer rows are marked in every table where its
+pretraining corpus contains the dataset's source studies (see Geneformer limitations). Which runs exist is whatever
 `make score` prints. No verdict on the hypotheses is drawn before Stage 7; the scGPT
 pilot readout is in [docs/PILOT.md](docs/PILOT.md).
 
