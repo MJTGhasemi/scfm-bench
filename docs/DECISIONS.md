@@ -1969,6 +1969,28 @@ Read for D3 only (the D2 lines are spent already, rule above): spend so far plus
 lines plus the "scoring, pushes, checks" line is about $12, under the $28 stop, so D3 runs.
 Even at twice the forecast D3 time the total stays under $28.
 
+### D3 run, scoring and the end of the stage (2026-12-09)
+
+`make fm-geneformer DATASET=d3-ms` ran 07:01 to 08:55 UTC: 70 runs, 0 failed. All 210
+Geneformer runs are complete, made from a clean tree, and their few-shot runs had no
+validation labels; `results/runs` holds 1,161 runs (951 before this stage). `make score`
+rebuilt `results/summary.parquet`; `make sanity` passed. The tables are printed by
+`python -m scfm_bench.report.tables --summary results/summary.parquet` (Geneformer next to
+scGPT and the baselines, with the pretraining-overlap marks); no number was copied here.
+Spend at the end of D3 was $10.52 of pod time (spend guard log), under both stops; the
+pod is stopped after the final push.
+
+Observations for Stage 7, from reading the generated tables (no conclusion drawn here):
+- Geneformer full-data runs have zero spread over seeds. Expected: the embedding is
+  deterministic (fp32, eval mode) and both heads are deterministic given the embeddings,
+  and full-data runs share one split across seeds; only few-shot subsets vary by seed.
+  Their seed intervals therefore show no model variance; the bootstrap intervals over
+  test cells still apply.
+- On D1 OOD, Geneformer's kNN on raw embeddings is far below its linear probe and below
+  scGPT's kNN, while on D2 and D3 it is not. The raw-vs-unit-length choice (decision 4
+  above) is a candidate explanation, not checked; any check belongs to Stage 7 and must
+  not use test labels to choose a recipe.
+
 ### Follow-ups
 
 - **Volume (resolved 2026-12-09):** see "How the decisions are implemented". A future pod
@@ -1976,7 +1998,8 @@ Even at twice the forecast D3 time the total stays under $28.
 - Stage 7: pretraining overlap is a confound when comparing Geneformer with scGPT: the
   Geneformer-V2 corpus contains the D1 and D3 source studies (D2 not found, not ruled
   out); scGPT's corpus had none of the three (MJ, 2026-12-09).
-- Stage 7: Geneformer runs record `concurrent_jobs: 1`; their timings are sequential.
+- Stage 7: Geneformer runs record `concurrent_jobs: 1`; their timings are sequential:
+  no other job ran during the three grids (scoring and CI checks ran between datasets).
 - Stage 7: the README's pretraining-overlap caveat now differs by model (scGPT: none
   found; Geneformer: D1 and D3 certain, D2 open); every verdict involving Geneformer on D1
   or D3 carries it.
