@@ -1,6 +1,7 @@
 """The data build end to end on tiny local files (no network)."""
 
 import gzip
+import os
 from pathlib import Path
 from typing import Any
 
@@ -14,7 +15,7 @@ from scfm_bench.data.build import REFERENCE_GROUP, build
 from scfm_bench.data.cards import card_path
 from scfm_bench.data.download import DownloadError, file_digests
 from scfm_bench.data.loaders import SourceFormatError
-from scfm_bench.data.manifest import read_manifest
+from scfm_bench.data.manifest import read_manifest, write_manifest
 from scfm_bench.data.preprocess import PreprocessError
 from scfm_bench.data.schema import validate_adata
 from scfm_bench.data.spec import DataConfig
@@ -209,6 +210,62 @@ def test_build_is_idempotent_and_deterministic(data_config: DataConfig, tmp_path
     assert build(data_config, ["tiny-h5ad"], docs, force=True) == ["tiny-h5ad"]
     again = read_manifest(data_config.manifest_path).datasets["tiny-h5ad"]
     assert again.data_sha256 == first.data_sha256
+
+
+def _tracked_bytes(config: DataConfig, docs: Path, name: str) -> tuple[bytes, bytes]:
+    return config.manifest_path.read_bytes(), card_path(docs, name).read_bytes()
+
+
+def _age(path: Path, seconds: int) -> None:
+    stat = path.stat()
+    os.utime(path, (stat.st_atime - seconds, stat.st_mtime - seconds))
+
+
+def test_rebuild_of_unchanged_content_leaves_manifest_and_card_untouched(
+    data_config: DataConfig, tmp_path: Path
+) -> None:
+    """A fresh clone downloads and builds again: same bytes, so no tracked file changes."""
+    docs = tmp_path / "docs"
+    build(data_config, ["tiny-h5ad"], docs)
+    before = _tracked_bytes(data_config, docs, "tiny-h5ad")
+    first = read_manifest(data_config.manifest_path).datasets["tiny-h5ad"]
+    # What a fresh clone looks like: the tracked manifest is there, the raw files carry a
+    # new download time, the processed file is missing, and the clock has moved on.
+    source = data_config.dataset("tiny-h5ad").source("h5ad")
+    _age(data_config.raw_path("tiny-h5ad", source), 3600)
+    _age(data_config.raw_path(REFERENCE_GROUP, data_config.gene_annotation), 3600)
+    data_config.processed_path("tiny-h5ad").unlink()
+    stale = first.model_copy(update={"built_at_utc": "2020-01-01T00:00:00+00:00"})
+    manifest = read_manifest(data_config.manifest_path)
+    manifest.datasets["tiny-h5ad"] = stale
+    write_manifest(manifest, data_config.manifest_path)
+    recorded = data_config.manifest_path.read_bytes()
+
+    assert build(data_config, ["tiny-h5ad"], docs) == ["tiny-h5ad"]
+    assert data_config.manifest_path.read_bytes() == recorded
+    again = read_manifest(data_config.manifest_path)
+    assert again.datasets["tiny-h5ad"].built_at_utc == "2020-01-01T00:00:00+00:00"
+    assert again.datasets["tiny-h5ad"].sources == first.sources
+    assert again.gene_annotation == manifest.gene_annotation
+    assert card_path(docs, "tiny-h5ad").read_bytes() == before[1]
+
+
+def test_rebuild_with_changed_content_records_a_new_build_time(
+    data_config: DataConfig, tmp_path: Path
+) -> None:
+    docs = tmp_path / "docs"
+    build(data_config, ["tiny-h5ad"], docs)
+    manifest = read_manifest(data_config.manifest_path)
+    first = manifest.datasets["tiny-h5ad"]
+    manifest.datasets["tiny-h5ad"] = first.model_copy(
+        update={"built_at_utc": "2020-01-01T00:00:00+00:00"}
+    )
+    write_manifest(manifest, data_config.manifest_path)
+    changed = data_config.model_copy(update={"min_cells_per_type": 1})
+    build(changed, ["tiny-h5ad"], docs)
+    again = read_manifest(changed.manifest_path).datasets["tiny-h5ad"]
+    assert again.built_at_utc != "2020-01-01T00:00:00+00:00"
+    assert again.sources == first.sources  # same files: download times kept
 
 
 def test_changed_config_triggers_a_rebuild(data_config: DataConfig, tmp_path: Path) -> None:

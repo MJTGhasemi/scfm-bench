@@ -4,6 +4,11 @@ Usage: python -m scfm_bench.data.build --config configs/data.yaml [--dataset NAM
 
 A dataset is skipped when its processed file exists and the manifest records the same
 build config hash. Processed files are written to a temporary path and renamed.
+
+The manifest's download and build times are the times a content was first recorded. A
+source file downloaded again with the same bytes, or a dataset rebuilt into the same
+record, keeps the time already in the manifest, so a build that changes no content leaves
+`data/manifest.json` and the data cards byte-identical (a fresh clone stays clean).
 """
 
 from __future__ import annotations
@@ -55,6 +60,28 @@ def _source_record(source: SourceFile, path: Path) -> SourceRecord:
         md5=md5,
         downloaded_at_utc=downloaded,
     )
+
+
+def _keep_download_time(new: SourceRecord, old: Sequence[SourceRecord]) -> SourceRecord:
+    """`new` with the recorded download time of the same file content, if `old` has it."""
+    for record in old:
+        kept = new.model_copy(update={"downloaded_at_utc": record.downloaded_at_utc})
+        if kept == record:
+            return record
+    return new
+
+
+def _keep_times(new: DatasetRecord, old: DatasetRecord | None) -> DatasetRecord:
+    """`new` with the times of `old` wherever the recorded content is unchanged.
+
+    A source keeps its download time when every other field (hashes, size, URL) is equal.
+    The build time is kept only when the whole record, sources included, is then equal.
+    """
+    if old is None:
+        return new
+    sources = [_keep_download_time(source, old.sources) for source in new.sources]
+    kept = new.model_copy(update={"sources": sources, "built_at_utc": old.built_at_utc})
+    return old if kept == old else new.model_copy(update={"sources": sources})
 
 
 def _value_counts(column: pd.Series) -> dict[str, int]:
@@ -142,7 +169,10 @@ def build(
     manifest = read_manifest(config.manifest_path)
     annotation_path = config.raw_path(REFERENCE_GROUP, config.gene_annotation)
     ensure_file(config.gene_annotation, annotation_path)
-    manifest.gene_annotation = _source_record(config.gene_annotation, annotation_path)
+    recorded = [manifest.gene_annotation] if manifest.gene_annotation is not None else []
+    manifest.gene_annotation = _keep_download_time(
+        _source_record(config.gene_annotation, annotation_path), recorded
+    )
     annotation: pd.DataFrame | None = None
 
     built: list[str] = []
@@ -159,7 +189,7 @@ def build(
         else:
             if annotation is None:
                 annotation = read_gtf_genes(annotation_path)
-            manifest.datasets[name] = build_dataset(config, spec, annotation)
+            manifest.datasets[name] = _keep_times(build_dataset(config, spec, annotation), existing)
             built.append(name)
             write_manifest(manifest, config.manifest_path)
         write_card(manifest.datasets[name], docs_dir)

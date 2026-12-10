@@ -5,11 +5,12 @@ Run from the root of a fresh clone, with no environment built yet:
     python3 scripts/repro_check.py run --stored <repo with stored runs>/results/runs \
         --out <where to write>/repro_check.json
 
-It runs `make setup`, `make data`, `make check` and `make splits` (which fails if a build
-would change a frozen split file), then reruns the D1 baselines for seed 0 on the OOD
-split (B0 at full data; B1 to B5 at full data and every few-shot budget) and compares each
-prediction file with the stored run of the same run id. Nothing is scored: the comparison
-reads predicted labels and probabilities only, never the true labels.
+It runs `make setup`, `make data` (after which the tree must still be clean), `make check`
+and `make splits` (which fails if a build would change a frozen split file), then reruns
+the D1 baselines for seed 0 on the OOD split (B0 at full data; B1 to B5 at full data and
+every few-shot budget) and compares each prediction file with the stored run of the same
+run id. Nothing is scored: the comparison reads predicted labels and probabilities only,
+never the true labels.
 
 A rerun matches when its `predictions.parquet` has the same SHA-256 as the stored run
 records. When the files differ, the predicted labels and probabilities are compared so the
@@ -72,9 +73,17 @@ def _runner_commands() -> list[list[str]]:
     return commands
 
 
+def _dirty() -> str:
+    """The changed tracked or untracked paths of the clone, on one line; empty when clean."""
+    status = subprocess.run(
+        ["git", "status", "--porcelain"], capture_output=True, text=True, check=True
+    ).stdout
+    return "; ".join(line.strip() for line in status.splitlines())
+
+
 def run(stored: Path, out: Path, log: Path) -> None:
     """Build, check and rerun in this clone, then hand over to `compare` inside the environment."""
-    if subprocess.run(["git", "status", "--porcelain"], capture_output=True).stdout.strip():
+    if _dirty():
         sys.exit("the clone has uncommitted changes; run this from a fresh clone")
     steps = []
     for step in STEPS:
@@ -88,6 +97,19 @@ def run(stored: Path, out: Path, log: Path) -> None:
         )
         if code != 0:
             break
+        if step == "data":
+            # `make data` downloads and rebuilds everything; the tracked manifest and data
+            # cards must come out byte-identical, or `make baselines` would refuse to run.
+            dirty = _dirty()
+            steps.append(
+                {
+                    "step": "tree clean after make data",
+                    "result": "passed" if not dirty else f"failed ({dirty})",
+                    "minutes": "0.0",
+                }
+            )
+            if dirty:
+                break
     failed = []
     if all(s["result"] == "passed" for s in steps):
         for command in _runner_commands():
