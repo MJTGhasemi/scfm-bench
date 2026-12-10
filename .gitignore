@@ -33,3 +33,6 @@ envs/geneformer/*.log
 !results/timing/
 results/timing/*
 !results/timing/timings.parquet
+
+# A verified copy of the GPU pod's results, merged into results/ (docs/DECISIONS.md, Stage 8).
+pod_backup_results/

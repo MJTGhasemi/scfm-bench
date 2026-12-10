@@ -1,4 +1,4 @@
-.PHONY: analysis followups-prepare followups-score timing-forecast timing-collect fm-default pilot pilot-tokens setup test lint format typecheck check smoke data splits splits-proposal majority baselines fm score sanity report setup-scgpt test-scgpt setup-geneformer test-geneformer fm-geneformer
+.PHONY: release-docs repro-check analysis followups-prepare followups-score timing-forecast timing-collect fm-default pilot pilot-tokens setup test lint format typecheck check smoke data splits splits-proposal majority baselines fm score sanity report setup-scgpt test-scgpt setup-geneformer test-geneformer fm-geneformer
 
 # The scvi extra (scvi-tools, PyTorch) is needed by baseline B5 only. CI installs without
 # it (`make setup EXTRAS=`) and skips the B5 tests.
@@ -171,3 +171,15 @@ timing-forecast:
 
 timing-collect:
 	uv run python -m scfm_bench.analysis.timing --timing results/timing
+
+# Stage 8. `release-docs` writes README.md, docs/ARTICLE.md and docs/WEBSITE_CARD.md from the
+# templates under docs/report/ and the committed result tables (report/release.py); it runs
+# no analysis. `make release-docs CHECK=1` writes nothing and fails if a file is out of date.
+release-docs:
+	uv run python -m scfm_bench.report.release $(if $(CHECK),--check)
+
+# The fresh-clone check, run from a fresh clone (scripts/repro_check.py): setup, data,
+# check, splits, then the D1 seed-0 OOD baselines compared with the stored runs under
+# STORED. Writes OUT (docs/repro_check.json in the working repository).
+repro-check:
+	python3 scripts/repro_check.py run --stored $(STORED) --out $(OUT)

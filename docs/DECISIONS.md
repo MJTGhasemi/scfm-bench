@@ -2327,3 +2327,103 @@ therefore covers full-data runs only.
   the run record, or an L2-only timing run, would settle the share (not done; needs MJ's
   decision, as it changes the run record schema or adds a run).
 - Stage 8: confirm the GitHub CI result for the Stage 7 commits.
+
+## 2026-12-10: Stage 8 (write-up and release)
+
+Run on MJ's Mac (no GPU). No experiment was run or changed and no result was changed.
+Numbers in this entry are counts of files and runs observed while doing the housekeeping;
+every score in the release documents is generated (see "How the documents are generated").
+
+### Housekeeping (2026-12-10)
+
+- **Pod backup merged into `results/`.** `pod_backup_results/` (3,105 files) was compared
+  with `results/` (1,848 files) by SHA-256 before anything was copied: 1,106 files exist
+  in both and all 1,106 are identical; **no file differs.** 1,999 files existed only in
+  the backup (630 foundation-model runs, the follow-ups, the timing pass, throughput and
+  rerun checks, logs, smoke runs, the pilot, the reproduction check) and 742 only in
+  `results/` (the baseline archive, the scVI and embedding caches, the smoke run). The
+  backup was copied with `rsync --ignore-existing`, so nothing in `results/` was
+  overwritten; afterwards every file of both hash lists verified. `results/runs/` now
+  holds 1,161 runs. `pod_backup_results/` is left in place and added to `.gitignore`.
+- **`make score` reproduces the committed summary.** All 1,161 runs were rescored on the
+  Mac; `results/summary.parquet` has the same SHA-256 as the committed file.
+- **`make report`:** see "make report on the Mac" below.
+- **GitHub CI.** The `ci` run for `85d9c05` (the Stage 7 tip of `main`) completed with
+  conclusion `success` (`gh run list`, run 48493207131). This closes the Stage 7
+  follow-up.
+
+### How the documents are generated
+
+- **`make release-docs`** (`src/scfm_bench/report/release.py`) writes `README.md`,
+  `docs/ARTICLE.md` and `docs/WEBSITE_CARD.md` from templates under `docs/report/`. A
+  template holds prose and `{{names}}`; each name is a table of the Stage 7 report or one
+  formatted fact read from `results/analysis/`, `results/summary.parquet`,
+  `results/timing/timings.parquet` or `docs/repro_check.json`. An unknown name is an
+  error. Rejected alternative: writing the three files by hand and checking them by
+  script, as was done for `docs/STAGE7_SUMMARY.md`; that check found three copying errors
+  there, so generation is the safer route.
+- **Tests** (`tests/test_release.py`, run by CI): the three committed files equal a fresh
+  render; no template contains a score, an interval bound, a percentage or a price; the
+  article's prose is within 1,200 to 1,800 words.
+- **What is still typed in the templates:** design constants that are configuration, not
+  results (the label budgets, 2,000 highly variable genes, the 12 settings of B1's grid,
+  the 2-point margin and 25-cell threshold of the hypotheses), and qualitative statements
+  ("ahead at every budget", "all at 100 cells per class"). I checked each qualitative
+  statement against the generated tables of `docs/REPORT.md` when writing it; they are
+  not recomputed by code, so a change in results would need them reread.
+- **Two figures that the old README quoted by hand were removed** rather than retyped
+  (Geneformer's share of D3 counts and the share of truncated D1 cells; both remain in
+  this file, Stage 6) and the download size of `make data` (the data cards give the file
+  sizes).
+
+### Choices made while writing (mine, for MJ to review)
+
+- **The article's title** states both directions and the failed prediction: "Single-cell
+  foundation models lost on unseen sequencing technologies and won on unseen patients.
+  My main prediction was wrong."
+- **The website card's "best foundation model" leaves out rows with the pretraining-overlap
+  flag** (Geneformer on D1 and D3), so that picking a "best" never ranks a flagged
+  Geneformer row against scGPT. On D2 Geneformer's mark is "not found, not ruled out" and
+  the row is eligible; it is shown with its mark.
+- **The card's third number is a run-time ratio, not a GPU-hours ratio.** Baselines use
+  no GPU, so the plan's "GPU-hours ratio" is undefined. The card gives the wall-clock time
+  of the best foundation-model run divided by that of the best baseline run, both from
+  the timing pass, per dataset, and says so. On D3 the best baseline is logistic
+  regression, whose time is that of its 12-setting search, so the ratio is below one.
+- **"The scGPT linear probe is the cheapest foundation-model option" is stated as "the
+  cheapest of the four main foundation-model rows".** In the timing pass the kNN on the
+  same frozen scGPT embeddings (not a primary row) took slightly less time than the probe
+  on every dataset, so the unqualified sentence would be wrong by a few seconds of a run.
+- **H2 is worded "holds on D2 and D3"**, with the per-dataset counts of supported rows
+  generated; the overall verdict of the pre-registered rule is unchanged.
+- **Old README detail** (the baseline grid rules, the scoring rules, the per-model
+  limitations) is condensed; the full text of each rule is in this file and in
+  `docs/REPORT.md`.
+
+### Licences (checked 2026-12-10)
+
+- **Code: MIT** (`LICENSE`). The direct dependencies are permissive (installed package
+  metadata: anndata, scanpy, scikit-learn, scipy, pandas and scvi-tools BSD-3-Clause;
+  lightgbm, pydantic and pyyaml MIT; pyarrow Apache-2.0; numpy and torch BSD or Apache
+  with small permissive components). None is vendored. Transitive dependencies were not
+  audited one by one. Nothing found forbids MIT.
+- **Data:** D1 and D2 CC BY 4.0, D3 under the EMBL-EBI terms with CC BY 4.0 on the
+  Expression Atlas site (Stage 1 entries). The repository redistributes no expression
+  data; the split files hold cell barcodes only.
+- **Models:** scGPT's repository is MIT (GitHub API, `repos/bowang-lab/scGPT/license`,
+  2026-12-10); Geneformer is Apache-2.0 (Stage 6). **Not verified:** a licence for the
+  scGPT whole-human checkpoint itself, which the authors distribute through a link in
+  their README; the README says so and the repository does not redistribute it.
+
+### `make report` on the Mac (2026-12-10)
+
+- **Text and tables: unchanged.** `make report` (which reruns `make analysis`: 10,000
+  replicates, generator seed 20261209) wrote `docs/REPORT.md`, `docs/REPORT_TABLES.md`,
+  every file of `results/analysis/` and `results/timing/timings.parquet` with the same
+  SHA-256 as the committed files.
+- **Figures: same pixels, different bytes.** The four PNGs under `docs/figures/` came out
+  with different SHA-256 from the committed files (made on the pod). Decoded, each has the
+  same shape and **every pixel is identical** (matplotlib 3.11.2 on both; the difference is
+  in the PNG encoding or metadata, not the picture). The committed files were restored
+  with `git checkout` so the commit does not churn four binary files for no visible
+  change. Follow-up below.
