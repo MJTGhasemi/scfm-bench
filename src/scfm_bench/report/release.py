@@ -84,6 +84,7 @@ class Release(Report):
         out.update(self._run_facts())
         out.update(self._sensitivity_facts())
         out.update(self._data_facts())
+        out.update(self._donor_facts())
         out.update(self._repro_facts())
         return out
 
@@ -237,6 +238,24 @@ class Release(Report):
             out[f"count_groups_rounded_{d}"] = str(sum(g["action"] == "rounded" for g in kept))
             out[f"count_groups_{d}"] = str(len(kept))
         return out
+
+    def _donor_facts(self) -> dict[str, str]:
+        """The D3 donor-level sensitivity analysis (post-hoc; report/donor.py).
+
+        Raises:
+            FileNotFoundError: if the analysis has not run.
+            ValueError: if a D3 decision changed. The templates' prose (for example
+                "foundation models win at every label budget" on D3) was written for the
+                outcome that none did, and must be rewritten by hand before release.
+        """
+        if self.donor is None:
+            raise FileNotFoundError("the release documents need results/analysis/donor_d3*")
+        if self.donor.n_changed:
+            raise ValueError(
+                f"{self.donor.n_changed} D3 decisions change under donor-level intervals; "
+                "the README, article and card prose must say so before they are generated"
+            )
+        return self.donor.facts()
 
     def _repro_facts(self) -> dict[str, str]:
         names = ["commit", "date", "platform", "runs", "file_matches", "file_mismatches"]

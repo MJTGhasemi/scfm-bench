@@ -2625,3 +2625,54 @@ number of D3 test donors and their cell counts (below), and every main result.
 - **Code.** `eval/donor_sensitivity.py` (it reads labels, so it lives in `eval/` and
   reads predictions only through `load_run`), `make donor-sensitivity`, output
   `results/analysis/donor_d3.parquet`, `donor_d3_h1.parquet` and `donor_d3_meta.json`.
+
+### Result of the donor-level sensitivity analysis (2026-12-10, post-hoc)
+
+Run once, as planned above, with `make donor-sensitivity` (commit `d19a026` holds the
+code and tests; they were committed before the run). No method choice was changed after
+the result was seen.
+
+- **0 of the 24 D3 primary decisions change.** All 24 are "FM better" under the
+  cell-level and under the donor-level intervals, after Holm.
+- **The intervals widen**, by a factor of 1.0 to 2.6 (median 1.3). The widening is
+  largest at full data, where the cell-level intervals were narrowest, and smallest where
+  seed-to-seed variation already dominated (few-shot rows and `scgpt-ft-default`). The
+  smallest lower bound is +0.005 (`scgpt-ft-default` at k=25), the same row that was
+  closest to zero in the main analysis.
+- **H1 on D3 is unchanged**: every comparator's upper bound stays above 0.02, so H1 does
+  not hold on D3 with either interval, and the overall verdict is unchanged.
+- Point estimates equal the main analysis (the code refuses to write otherwise).
+- These numbers are in `results/analysis/donor_d3.parquet`, `donor_d3_h1.parquet` and
+  `donor_d3_meta.json`; the tables in the report (section 7f), README and article are
+  generated from them. The generated sentence would have listed every changed decision
+  had there been any, and `report/release.py` refuses to generate the README, article
+  and card if a decision changes, because their D3 prose would then need rewriting.
+- Limits, as planned: 12 donors, so the donor-level interval is approximate; H2, H3 and
+  the secondary comparisons were not repeated; nothing comparable is possible on D1 or
+  D2. The analysis needs the saved predictions, which are not in git, so it cannot be
+  rerun from a clone without them.
+
+### Independence limitation and causal wording (2026-12-10, post-hoc)
+
+- **Limitation added** to the report (section 8), README and article: the main intervals
+  treat test cells as independent; D3 has the donor-level analysis; D2's OOD test set is
+  a single sample, so its results describe that sample; D1's test technologies have no
+  donor labels. The D2 cell count is generated. The donor column gives one value for
+  D2's test sample; nothing more about its donor is claimed.
+- **Article title changed** to "Single-cell foundation models against simple baselines:
+  the winner depended on the dataset". The earlier title ("lost on new sequencing
+  technologies and won on new patients") implied that the kind of shift explains the
+  reversal. The study cannot show that: tissue and kind of shift change together across
+  the three datasets. The subtitle is kept.
+- **Same check elsewhere.** Article: the paragraph in Finding 3 now presents the
+  technology-shift idea as a hypothesis the study cannot test, and the closing section
+  names datasets, not shift types, as what the answer depended on. README: the summary
+  paragraph and the "why the datasets differ" bullet say the same; the limitation says
+  the hypothesis cannot be tested here. Website card: a note was added; its title
+  already said "depends on the dataset". The card's "D1, unseen technologies" lines
+  describe each test set and are kept. The report's lead describes each dataset's test
+  set without attributing the result to it and is unchanged.
+- **Article length.** The additions took the article past the plan's 1,800 words, so
+  some sentences elsewhere were shortened (the note on L1 fits in the cost section, a few
+  framing sentences). No finding or caveat was removed; the L1 detail remains in the
+  README and the report.

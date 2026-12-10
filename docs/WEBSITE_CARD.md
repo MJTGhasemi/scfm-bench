@@ -24,6 +24,8 @@ Links:    Article | Code
 - On D1 and D3 the Geneformer tests carry the pretraining-overlap flag: its corpus
   contains source studies of those datasets. The counts for scGPT alone point the same
   way on both.
+- The three datasets differ in tissue and in kind of shift at the same time. Which of the
+  two explains the difference is not shown.
 - The cost is one run with full labels at 0.90 USD per hour, from the
   published checkpoint. Pretraining is not included.
 - Links: Article is docs/ARTICLE.md (not published yet). Code is this repository.

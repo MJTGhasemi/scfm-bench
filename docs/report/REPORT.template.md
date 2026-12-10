@@ -63,6 +63,9 @@ Decisions per dataset:
 
 {{primary_counts}}
 
+These intervals resample individual test cells. A post-hoc sensitivity analysis that
+resamples the D3 test donors instead is in section 7f: {{donor_d3_outcome}}
+
 {{fig_label_efficiency}}
 
 _Figure 1. OOD macro-F1 against the labelled budget, one panel per dataset; bands are the
@@ -258,10 +261,43 @@ What cannot be concluded: that pretraining on unlabelled cells of the test donor
 does not help; the overlap was found by matching studies by DOI, not cells, and no
 overlap-free Geneformer checkpoint was run.
 
+### (f) D3 with donors as the resampled unit (post-hoc sensitivity analysis)
+
+Added after an outside review, after every result was seen; the plan was committed before
+any donor-level number was computed (docs/DECISIONS.md, 2026-12-10). The main analysis
+above is the pre-specified one and is unchanged.
+
+The main bootstrap resamples seeds and individual test cells, which treats the cells of
+one donor as independent. Here one replicate draws the test donors with replacement and
+keeps each drawn donor's cells together; seeds are resampled as in the main analysis,
+with the same draws. Point estimates are the same; only intervals and decisions can
+differ. {{donor_d3_design}}
+
+{{donor_d3_table}}
+
+{{donor_d3_outcome}}
+
+The D3 rows of H1 (rule: every upper bound at most 2 points):
+
+{{donor_d3_h1}}
+
+With this few donors a percentile bootstrap interval is itself approximate and tends to
+be somewhat too narrow; no small-sample correction is applied. The donor-level interval
+is a better guide than the cell-level one where donors differ, not an exact interval.
+This analysis covers the D3 primary comparisons and H1 only. H2, H3 and the secondary
+comparisons were not repeated. It cannot be run on D2, whose OOD test set is
+{{donor_d2_test}}, or on D1, whose test technologies have no donor column.
+
 ## 8. Limitations
 
 - **Three datasets, one task**, one held-out condition each; the D2 test set has fewer
   classes than its training set, and D1 has no donor column (studies stand in for donors).
+- **Test cells are treated as independent.** The main intervals resample individual
+  test cells, although cells of one donor are not independent. On D3 the donor-level
+  analysis (section 7f) addresses this for the primary comparisons and H1. On D2 the OOD
+  test set is {{donor_d2_test}}, so no donor-level inference is possible and the results
+  describe that sample. On D1 donors are identified only within inDrop, the training
+  side, so the same limit applies.
 - **Five seeds.** The seed level of the two-level bootstrap has only five units, so the
   intervals of rows that vary by seed are somewhat narrow (the plan states the size of this
   effect); rows whose seeds are identical have test-cell intervals only.

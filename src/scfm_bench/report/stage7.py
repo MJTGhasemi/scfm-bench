@@ -22,6 +22,7 @@ import pandas as pd
 
 from scfm_bench.analysis import verdicts
 from scfm_bench.report import figures, overlap
+from scfm_bench.report.donor import DonorSensitivity
 
 logger = logging.getLogger(__name__)
 
@@ -75,6 +76,7 @@ class Report:
         self.h1 = verdicts.h1(self.t["h1"])
         self.h2 = verdicts.h2(self.t["h2"], self.t["primary"])
         self.h3 = verdicts.h3(self.t["gap_comparisons"])
+        self.donor = DonorSensitivity.load(analysis)
 
     # ---- small facts used in prose -------------------------------------------------
     def b_meta(self) -> str:
@@ -572,6 +574,28 @@ class Report:
             )
         )
 
+    # ---- donor-level sensitivity (post-hoc) ------------------------------------------
+    def _donor(self, block: str, *args: str) -> str:
+        if self.donor is None:
+            return "_The donor-level sensitivity analysis has not run yet._"
+        text: str = getattr(self.donor, block)(*args)
+        return text
+
+    def donor_d3_table(self) -> str:
+        return self._donor("table")
+
+    def donor_d3_h1(self) -> str:
+        return self._donor("h1_table")
+
+    def donor_d3_design(self) -> str:
+        return self._donor("design")
+
+    def donor_d3_outcome(self) -> str:
+        return self._donor("outcome")
+
+    def donor_d2_test(self) -> str:
+        return self._donor("single_sample", "d2-immune")
+
     # ---- figures --------------------------------------------------------------------
     def make_figures(self) -> dict[str, str]:
         self.figures_dir.mkdir(parents=True, exist_ok=True)
@@ -614,6 +638,11 @@ class Report:
             "followup_b",
             "followup_c",
             "followup_d",
+            "donor_d3_table",
+            "donor_d3_h1",
+            "donor_d3_design",
+            "donor_d3_outcome",
+            "donor_d2_test",
         ]
         return {n: getattr(self, n) for n in names}
 

@@ -16,7 +16,9 @@ shown (0.868 against 0.841). On brain cells from unseen patients with
 multiple sclerosis (D3), foundation models win at every label budget: scGPT's linear
 probe scores 0.902 against 0.834 with full labels and is ahead in
 every comparison. My main prediction, that logistic regression would stay within 2 points
-of the best foundation model on most datasets, did not hold.
+of the best foundation model on most datasets, did not hold. The three datasets differ in
+tissue and in kind of shift at the same time, so this study does not show which of the
+two explains the difference.
 
 This is a replication and extension of earlier work, not a new model. Macro-F1 runs from
 0 to 1. All numbers on this page are generated from saved predictions by
@@ -103,11 +105,53 @@ How to read it:
 - **D3, unseen patients: foundation models win at every budget.** All 24
   comparisons favour the foundation model. By point estimate, scGPT's frozen linear
   probe does at least as well as fine-tuning here.
-- **Why the datasets differ is not established.** One explanation is that
+- **Why the datasets differ is not established.** One hypothesis is that
   foundation-model embeddings fail when the sequencing technology changes and transfer
-  well across donors and disease. This is a hypothesis. It rests on three datasets, each
-  with a different kind of shift, so the kind of shift cannot be separated from the
-  dataset.
+  well across donors and disease. This study cannot show it: tissue and kind of shift
+  change together across the three datasets, so the kind of shift cannot be separated
+  from the dataset.
+
+### D3 with donors as the resampled unit (post-hoc sensitivity analysis)
+
+The intervals above resample individual test cells, which treats the cells of one donor
+as independent. After an outside review, and after all results were seen, I added a
+donor-level analysis for D3: one replicate draws the test donors with replacement and
+keeps each donor's cells together. The plan was committed before it was computed
+([docs/DECISIONS.md](docs/DECISIONS.md), 2026-12-10). The main analysis stays the
+pre-specified one. The D3 OOD test set has 12 donors, with 580 to 3,544 test cells each (30,209 in all). 10,000 replicates, 95% percentile intervals, Holm at 0.05 over the 24 tests.
+
+| k | model | FM minus B1 | main interval (cells) | main decision | donor-level interval | donor-level decision | changed |
+|---|---|---|---|---|---|---|---|
+| 5 | geneformer-probe§ | +0.222 | [+0.189, +0.257] | FM better | [+0.179, +0.259] | FM better | no |
+| 5 | scgpt-ft | +0.185 | [+0.160, +0.212] | FM better | [+0.157, +0.213] | FM better | no |
+| 5 | scgpt-ft-default | +0.103 | [+0.086, +0.121] | FM better | [+0.079, +0.124] | FM better | no |
+| 5 | scgpt-probe | +0.223 | [+0.194, +0.257] | FM better | [+0.178, +0.261] | FM better | no |
+| 10 | geneformer-probe§ | +0.146 | [+0.118, +0.173] | FM better | [+0.109, +0.176] | FM better | no |
+| 10 | scgpt-ft | +0.097 | [+0.081, +0.112] | FM better | [+0.077, +0.112] | FM better | no |
+| 10 | scgpt-ft-default | +0.079 | [+0.061, +0.096] | FM better | [+0.059, +0.096] | FM better | no |
+| 10 | scgpt-probe | +0.126 | [+0.102, +0.152] | FM better | [+0.091, +0.156] | FM better | no |
+| 25 | geneformer-probe§ | +0.087 | [+0.079, +0.096] | FM better | [+0.072, +0.101] | FM better | no |
+| 25 | scgpt-ft | +0.036 | [+0.028, +0.045] | FM better | [+0.024, +0.050] | FM better | no |
+| 25 | scgpt-ft-default | +0.030 | [+0.005, +0.052] | FM better | [+0.005, +0.056] | FM better | no |
+| 25 | scgpt-probe | +0.054 | [+0.045, +0.066] | FM better | [+0.034, +0.070] | FM better | no |
+| 50 | geneformer-probe§ | +0.081 | [+0.073, +0.089] | FM better | [+0.065, +0.092] | FM better | no |
+| 50 | scgpt-ft | +0.044 | [+0.036, +0.051] | FM better | [+0.032, +0.054] | FM better | no |
+| 50 | scgpt-ft-default | +0.035 | [+0.023, +0.046] | FM better | [+0.022, +0.049] | FM better | no |
+| 50 | scgpt-probe | +0.059 | [+0.046, +0.069] | FM better | [+0.037, +0.072] | FM better | no |
+| 100 | geneformer-probe§ | +0.078 | [+0.070, +0.085] | FM better | [+0.063, +0.086] | FM better | no |
+| 100 | scgpt-ft | +0.040 | [+0.032, +0.050] | FM better | [+0.028, +0.052] | FM better | no |
+| 100 | scgpt-ft-default | +0.032 | [+0.014, +0.050] | FM better | [+0.014, +0.050] | FM better | no |
+| 100 | scgpt-probe | +0.059 | [+0.050, +0.067] | FM better | [+0.041, +0.070] | FM better | no |
+| full | geneformer-probe§ | +0.093 | [+0.086, +0.100] | FM better | [+0.073, +0.107] | FM better | no |
+| full | scgpt-ft | +0.066 | [+0.056, +0.075] | FM better | [+0.044, +0.083] | FM better | no |
+| full | scgpt-ft-default | +0.037 | [+0.013, +0.058] | FM better | [+0.012, +0.060] | FM better | no |
+| full | scgpt-probe | +0.069 | [+0.061, +0.077] | FM better | [+0.046, +0.084] | FM better | no |
+
+None of the 24 decisions changes under donor-level intervals (24 "FM better"). The donor-level intervals are 1.0 to 2.6 times as wide as the cell-level ones (median 1.3). H1 on D3 is unchanged: it does not hold with either interval.
+
+With 12 donors the donor-level interval is itself approximate and tends to be
+somewhat too narrow. The same analysis is not possible on D2 or D1 (see
+[Limitations](#limitations)).
 
 ## What was held equal
 
@@ -199,6 +243,8 @@ These choices were not pre-registered. Each is logged with its date and reason i
   pre-registered protocol. `scgpt-ft-default` uses the authors' tutorial settings with
   nothing selected. Both are in every table. A reading rule, fixed before any D2 or D3
   scGPT score, says a claim that a baseline matches or beats scGPT must hold against both.
+- **Donor-level sensitivity analysis on D3, added after an outside review.** It is
+  reported next to the main result, which it does not replace.
 - **Cut: Geneformer fine-tuning.** Geneformer was run with frozen embeddings only (kNN
   and linear probe), under the plan's cut order.
 - **Cut: the few-shot timing runs.** The forecast for timing both full-data and k=25 runs
@@ -207,8 +253,15 @@ These choices were not pre-registered. Each is logged with its date and reason i
 
 ## Limitations
 
-- **Three datasets, one task.** Each dataset has one kind of held-out condition. The
-  explanation by kind of shift is a hypothesis.
+- **Three datasets, one task.** Each dataset has one kind of held-out condition and a
+  different tissue. The explanation by kind of shift is a hypothesis this study cannot
+  test.
+- **Test cells are treated as independent.** The main intervals resample individual test
+  cells, although cells of one donor are not independent. On D3 the donor-level analysis
+  above addresses this for the primary comparisons and H1. On D2 the OOD test set is
+  a single sample (10,727 cells), so no donor-level inference is possible and the results describe
+  that sample. On D1 donors are identified only within inDrop, the training side, so the
+  same limit applies.
 - **Five seeds.** The intervals of rows that vary by seed are somewhat narrow for that
   reason. Some rows made identical predictions on every seed (marked ‡).
 - **Choices made on the test set.** The "best foundation model" in H1 and the "strongest

@@ -1,0 +1,31 @@
+{
+  "dataset": "d3-ms",
+  "n_resamples": 10000,
+  "seed": 20261209,
+  "donor_stream": 34,
+  "confidence": 0.95,
+  "alpha": 0.05,
+  "n_test_cells": 30209,
+  "test_cells_per_donor": {
+    "MS1": 3248,
+    "MS10": 1734,
+    "MS11": 580,
+    "MS12": 3467,
+    "MS2": 2369,
+    "MS3": 2366,
+    "MS4": 3272,
+    "MS5": 3257,
+    "MS6": 3278,
+    "MS7": 1925,
+    "MS8": 1169,
+    "MS9": 3544
+  },
+  "ood_test_donors": {
+    "d2-immune": 1,
+    "d3-ms": 12
+  },
+  "ood_test_cells": {
+    "d2-immune": 10727,
+    "d3-ms": 30209
+  }
+}

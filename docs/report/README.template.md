@@ -16,7 +16,9 @@ shown ({{f1_d2_scgpt_ft}} against {{f1_d2_lr}}). On brain cells from unseen pati
 multiple sclerosis (D3), foundation models win at every label budget: scGPT's linear
 probe scores {{f1_d3_scgpt_probe}} against {{f1_d3_lr}} with full labels and is ahead in
 every comparison. My main prediction, that logistic regression would stay within 2 points
-of the best foundation model on most datasets, did not hold.
+of the best foundation model on most datasets, did not hold. The three datasets differ in
+tissue and in kind of shift at the same time, so this study does not show which of the
+two explains the difference.
 
 This is a replication and extension of earlier work, not a new model. Macro-F1 runs from
 0 to 1. All numbers on this page are generated from saved predictions by
@@ -73,11 +75,28 @@ How to read it:
 - **D3, unseen patients: foundation models win at every budget.** All {{n_tests_d3}}
   comparisons favour the foundation model. By point estimate, scGPT's frozen linear
   probe does at least as well as fine-tuning here.
-- **Why the datasets differ is not established.** One explanation is that
+- **Why the datasets differ is not established.** One hypothesis is that
   foundation-model embeddings fail when the sequencing technology changes and transfer
-  well across donors and disease. This is a hypothesis. It rests on three datasets, each
-  with a different kind of shift, so the kind of shift cannot be separated from the
-  dataset.
+  well across donors and disease. This study cannot show it: tissue and kind of shift
+  change together across the three datasets, so the kind of shift cannot be separated
+  from the dataset.
+
+### D3 with donors as the resampled unit (post-hoc sensitivity analysis)
+
+The intervals above resample individual test cells, which treats the cells of one donor
+as independent. After an outside review, and after all results were seen, I added a
+donor-level analysis for D3: one replicate draws the test donors with replacement and
+keeps each donor's cells together. The plan was committed before it was computed
+([docs/DECISIONS.md](docs/DECISIONS.md), 2026-12-10). The main analysis stays the
+pre-specified one. {{donor_d3_design}}
+
+{{donor_d3_table}}
+
+{{donor_d3_outcome}}
+
+With {{donor_n_d3}} donors the donor-level interval is itself approximate and tends to be
+somewhat too narrow. The same analysis is not possible on D2 or D1 (see
+[Limitations](#limitations)).
 
 ## What was held equal
 
@@ -156,6 +175,8 @@ These choices were not pre-registered. Each is logged with its date and reason i
   pre-registered protocol. `scgpt-ft-default` uses the authors' tutorial settings with
   nothing selected. Both are in every table. A reading rule, fixed before any D2 or D3
   scGPT score, says a claim that a baseline matches or beats scGPT must hold against both.
+- **Donor-level sensitivity analysis on D3, added after an outside review.** It is
+  reported next to the main result, which it does not replace.
 - **Cut: Geneformer fine-tuning.** Geneformer was run with frozen embeddings only (kNN
   and linear probe), under the plan's cut order.
 - **Cut: the few-shot timing runs.** The forecast for timing both full-data and k=25 runs
@@ -164,8 +185,15 @@ These choices were not pre-registered. Each is logged with its date and reason i
 
 ## Limitations
 
-- **Three datasets, one task.** Each dataset has one kind of held-out condition. The
-  explanation by kind of shift is a hypothesis.
+- **Three datasets, one task.** Each dataset has one kind of held-out condition and a
+  different tissue. The explanation by kind of shift is a hypothesis this study cannot
+  test.
+- **Test cells are treated as independent.** The main intervals resample individual test
+  cells, although cells of one donor are not independent. On D3 the donor-level analysis
+  above addresses this for the primary comparisons and H1. On D2 the OOD test set is
+  {{donor_d2_test}}, so no donor-level inference is possible and the results describe
+  that sample. On D1 donors are identified only within inDrop, the training side, so the
+  same limit applies.
 - **Five seeds.** The intervals of rows that vary by seed are somewhat narrow for that
   reason. Some rows made identical predictions on every seed (marked ‡).
 - **Choices made on the test set.** The "best foundation model" in H1 and the "strongest

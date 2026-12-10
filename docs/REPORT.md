@@ -93,6 +93,9 @@ Decisions per dataset:
 | d2-immune | 4 | 16 | 4 |
 | d3-ms | 24 | 0 | 0 |
 
+These intervals resample individual test cells. A post-hoc sensitivity analysis that
+resamples the D3 test donors instead is in section 7f: None of the 24 decisions changes under donor-level intervals (24 "FM better"). The donor-level intervals are 1.0 to 2.6 times as wide as the cell-level ones (median 1.3). H1 on D3 is unchanged: it does not hold under both.
+
 ![label efficiency](figures/label_efficiency.png)
 
 _Figure 1. OOD macro-F1 against the labelled budget, one panel per dataset; bands are the
@@ -509,10 +512,72 @@ What cannot be concluded: that pretraining on unlabelled cells of the test donor
 does not help; the overlap was found by matching studies by DOI, not cells, and no
 overlap-free Geneformer checkpoint was run.
 
+### (f) D3 with donors as the resampled unit (post-hoc sensitivity analysis)
+
+Added after an outside review, after every result was seen; the plan was committed before
+any donor-level number was computed (docs/DECISIONS.md, 2026-12-10). The main analysis
+above is the pre-specified one and is unchanged.
+
+The main bootstrap resamples seeds and individual test cells, which treats the cells of
+one donor as independent. Here one replicate draws the test donors with replacement and
+keeps each drawn donor's cells together; seeds are resampled as in the main analysis,
+with the same draws. Point estimates are the same; only intervals and decisions can
+differ. The D3 OOD test set has 12 donors, with 580 to 3,544 test cells each (30,209 in all). 10,000 replicates, 95% percentile intervals, Holm at 0.05 over the 24 tests.
+
+| k | model | FM minus B1 | main interval (cells) | main decision | donor-level interval | donor-level decision | changed |
+|---|---|---|---|---|---|---|---|
+| 5 | geneformer-probe§ | +0.222 | [+0.189, +0.257] | FM better | [+0.179, +0.259] | FM better | no |
+| 5 | scgpt-ft | +0.185 | [+0.160, +0.212] | FM better | [+0.157, +0.213] | FM better | no |
+| 5 | scgpt-ft-default | +0.103 | [+0.086, +0.121] | FM better | [+0.079, +0.124] | FM better | no |
+| 5 | scgpt-probe | +0.223 | [+0.194, +0.257] | FM better | [+0.178, +0.261] | FM better | no |
+| 10 | geneformer-probe§ | +0.146 | [+0.118, +0.173] | FM better | [+0.109, +0.176] | FM better | no |
+| 10 | scgpt-ft | +0.097 | [+0.081, +0.112] | FM better | [+0.077, +0.112] | FM better | no |
+| 10 | scgpt-ft-default | +0.079 | [+0.061, +0.096] | FM better | [+0.059, +0.096] | FM better | no |
+| 10 | scgpt-probe | +0.126 | [+0.102, +0.152] | FM better | [+0.091, +0.156] | FM better | no |
+| 25 | geneformer-probe§ | +0.087 | [+0.079, +0.096] | FM better | [+0.072, +0.101] | FM better | no |
+| 25 | scgpt-ft | +0.036 | [+0.028, +0.045] | FM better | [+0.024, +0.050] | FM better | no |
+| 25 | scgpt-ft-default | +0.030 | [+0.005, +0.052] | FM better | [+0.005, +0.056] | FM better | no |
+| 25 | scgpt-probe | +0.054 | [+0.045, +0.066] | FM better | [+0.034, +0.070] | FM better | no |
+| 50 | geneformer-probe§ | +0.081 | [+0.073, +0.089] | FM better | [+0.065, +0.092] | FM better | no |
+| 50 | scgpt-ft | +0.044 | [+0.036, +0.051] | FM better | [+0.032, +0.054] | FM better | no |
+| 50 | scgpt-ft-default | +0.035 | [+0.023, +0.046] | FM better | [+0.022, +0.049] | FM better | no |
+| 50 | scgpt-probe | +0.059 | [+0.046, +0.069] | FM better | [+0.037, +0.072] | FM better | no |
+| 100 | geneformer-probe§ | +0.078 | [+0.070, +0.085] | FM better | [+0.063, +0.086] | FM better | no |
+| 100 | scgpt-ft | +0.040 | [+0.032, +0.050] | FM better | [+0.028, +0.052] | FM better | no |
+| 100 | scgpt-ft-default | +0.032 | [+0.014, +0.050] | FM better | [+0.014, +0.050] | FM better | no |
+| 100 | scgpt-probe | +0.059 | [+0.050, +0.067] | FM better | [+0.041, +0.070] | FM better | no |
+| full | geneformer-probe§ | +0.093 | [+0.086, +0.100] | FM better | [+0.073, +0.107] | FM better | no |
+| full | scgpt-ft | +0.066 | [+0.056, +0.075] | FM better | [+0.044, +0.083] | FM better | no |
+| full | scgpt-ft-default | +0.037 | [+0.013, +0.058] | FM better | [+0.012, +0.060] | FM better | no |
+| full | scgpt-probe | +0.069 | [+0.061, +0.077] | FM better | [+0.046, +0.084] | FM better | no |
+
+None of the 24 decisions changes under donor-level intervals (24 "FM better"). The donor-level intervals are 1.0 to 2.6 times as wide as the cell-level ones (median 1.3). H1 on D3 is unchanged: it does not hold under both.
+
+The D3 rows of H1 (rule: every upper bound at most 2 points):
+
+| comparator | role | FM minus B1 | main interval (cells) | donor-level interval |
+|---|---|---|---|---|
+| geneformer-probe§ | best FM | +0.093 | [+0.086, +0.100] | [+0.073, +0.107] |
+| scgpt-ft | scGPT fine-tune variant | +0.066 | [+0.056, +0.075] | [+0.044, +0.083] |
+| scgpt-ft-default | scGPT fine-tune variant | +0.037 | [+0.013, +0.058] | [+0.012, +0.060] |
+
+With this few donors a percentile bootstrap interval is itself approximate and tends to
+be somewhat too narrow; no small-sample correction is applied. The donor-level interval
+is a better guide than the cell-level one where donors differ, not an exact interval.
+This analysis covers the D3 primary comparisons and H1 only. H2, H3 and the secondary
+comparisons were not repeated. It cannot be run on D2, whose OOD test set is
+a single sample from one donor (10,727 cells), or on D1, whose test technologies have no donor column.
+
 ## 8. Limitations
 
 - **Three datasets, one task**, one held-out condition each; the D2 test set has fewer
   classes than its training set, and D1 has no donor column (studies stand in for donors).
+- **Test cells are treated as independent.** The main intervals resample individual
+  test cells, although cells of one donor are not independent. On D3 the donor-level
+  analysis (section 7f) addresses this for the primary comparisons and H1. On D2 the OOD
+  test set is a single sample from one donor (10,727 cells), so no donor-level inference is possible and the results
+  describe that sample. On D1 donors are identified only within inDrop, the training
+  side, so the same limit applies.
 - **Five seeds.** The seed level of the two-level bootstrap has only five units, so the
   intervals of rows that vary by seed are somewhat narrow (the plan states the size of this
   effect); rows whose seeds are identical have test-cell intervals only.
