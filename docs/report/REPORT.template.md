@@ -8,18 +8,18 @@ before any comparison was computed (docs/DECISIONS.md, Stage 7).
 
 **Verdicts:** {{verdict_line}}
 
-**The answer depends on the dataset, and the direction is the same at almost every
-labelled budget within a dataset.** On D1, where the test cells come from sequencing
+**The answer depends on the dataset; within D1 and within D3 the direction is the same
+at every label budget.** On D1, where the test cells come from sequencing
 technologies absent from training, logistic regression on highly variable genes (B1) is
-ahead of every primary foundation-model row at every few-shot budget, and no FM row is
-ahead of B1 (or of the strongest baseline) at any budget. On D3, where the test donors have multiple sclerosis, every primary FM
+ahead of every primary foundation-model row at every few-shot budget, no primary FM row
+is ahead of B1 at any budget, and no FM row is ahead of the strongest baseline. On D3, where the test donors have multiple sclerosis, every primary FM
 row is ahead of B1 at every budget, full data included. On D2, a held-out study of
-immune cells, the FM rows are ahead only with the fewest labels, B1 is ahead at the
-largest few-shot budget, and with full labels no difference is shown. The Geneformer
-results on D1 and D3 carry a pretraining-overlap confound (section 7e). On D2 and D3
-scGPT's frozen linear probe is about as far from B1 as its fine-tuned rows, so there most
-of what scGPT adds comes from its frozen embeddings; on D1 fine-tuning is what keeps scGPT
-closest to B1. Under the reading rule, no sentence below says a baseline matches or beats
+immune cells, each primary FM row is ahead of B1 at one of the two smallest budgets and
+behind it at the largest few-shot budget, and with full labels no difference is shown. The Geneformer
+results on D1 and D3 carry a pretraining-overlap confound (section 7e). On D3 scGPT's
+frozen linear probe is, by point estimate, at least as far ahead of B1 as either
+fine-tuned row at every budget, so there the gain comes from the frozen embeddings; on D1
+fine-tuning is what keeps scGPT closest to B1. Under the reading rule, no sentence below says a baseline matches or beats
 scGPT unless it holds against both fine-tuning variants.
 
 ## 1. What was compared
@@ -121,6 +121,14 @@ dataset's median. Descriptive, no correction for the many classes.
 
 {{per_class_counts}}
 
+The pattern follows the dataset more than class frequency. On D1 no primary FM row wins
+on more than one class, and losses outnumber wins among rare and among common classes for
+every row. On D3 wins outnumber losses in both groups for every row. On D2 the outcomes
+are mixed, with wins, ties and losses spread over both groups. The rank correlations between a class's training cells and
+its F1 difference differ in sign across rows, and one D2 row leans towards larger gains on
+rarer classes. Taken together, this descriptive view gives no consistent sign that the
+foundation models gain specifically on rare classes.
+
 {{fig_per_class}}
 
 _Figure 3. Per-class F1 difference against the number of OOD training cells of the class._
@@ -136,6 +144,33 @@ whole pod is rented whether a model uses the GPU or only the CPU. The baseline g
 ran on a laptop several runs at a time and its timings are not a cost.
 
 {{cost_table}}
+
+Notes to the cost table:
+
+- **Foundation-model times exclude pretraining.** They cover only what this benchmark
+  ran from the published checkpoint: embedding the cells, fitting the head or fine-tuning,
+  and predicting. The cost of pretraining scGPT and Geneformer was paid by their authors
+  and is not in any row.
+- **B1's time is that of its 12-candidate search, and the search time is dominated by its
+  L1 candidates; this is inferred, not measured per candidate.** Each B1 run fits six L2
+  candidates (lbfgs) and six L1 candidates (saga) and records one fit time for all twelve.
+  The run record holds each candidate's solver and iterations, not its time, and the
+  timing launcher did not keep the runs' logs, where each candidate's end was time-stamped.
+  **The breakdown of the measured time by candidate is therefore not recoverable** from
+  what was recorded, and no run was repeated to get it. What was recorded:
+
+{{b1_search}}
+
+- **Indirect evidence for the L1 share.** The follow-up B1 runs of section 7 fit a single
+  candidate each, on this pod, so each of their fit times belongs to one penalty. They ran
+  several at a time, on subsets or on a different dataset from the timing runs, so they
+  show the order of magnitude and are not a breakdown of the rows above:
+
+{{b1_single_fits}}
+
+  In these runs every single L1 fit took longer than every single L2 fit, including the
+  L2 fits on more training cells. This suggests that a B1 run restricted to its L2
+  candidates would cost far less than the rows above; such a run was not timed.
 
 {{fig_cost_quality}}
 
@@ -216,8 +251,8 @@ What can be concluded:
   known.
 - **Comparisons between Geneformer and scGPT on D1 and D3 are confounded** and are not
   interpreted as one model being better than the other. D2 (overlap not found, not ruled
-  out) is the least confounded of the three, and there the Geneformer probe and the scGPT
-  rows are not separable from B1 with full labels.
+  out) is the least confounded of the three, and there the Geneformer probe and the primary
+  scGPT rows are not separable from B1 with full labels.
 
 What cannot be concluded: that pretraining on unlabelled cells of the test donors does or
 does not help; the overlap was found by matching studies by DOI, not cells, and no
@@ -239,6 +274,7 @@ overlap-free Geneformer checkpoint was run.
   (data cards); Geneformer covers part of D3's counts and truncates many D1 cells.
 - **Timing.** The cost column is one run per model and dataset at full data on one pod;
   the k=25 timing runs were dropped by the cost rule, and the baseline grid's own timings
-  (laptop, several runs at once) are not used.
+  (laptop, several runs at once) are not used. B1's time was not recorded per candidate
+  of its search, and FM times exclude pretraining (notes to the cost table).
 - **Reproduction check.** scGPT's fine-tuning was checked against the authors' tutorial
   output, not the paper's number.

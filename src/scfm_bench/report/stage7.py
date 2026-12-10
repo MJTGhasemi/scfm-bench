@@ -406,6 +406,52 @@ class Report:
             f"{self.timing.ended.max()} UTC."
         )
 
+    def b1_search(self) -> str:
+        t = self._optional("timing_b1_search")
+        if t is None or t.empty:
+            return "_The timing pass has not run yet._"
+        frame = pd.DataFrame(
+            {
+                "dataset": t.dataset,
+                "training cells": t.n_train,
+                "penalty": t.penalty,
+                "solver": t.solver,
+                "candidates": t.candidates,
+                "iterations (min to max)": [
+                    f"{a} to {b}" for a, b in zip(t.n_iter_min, t.n_iter_max, strict=True)
+                ],
+                "iteration cap": t.max_iter,
+                "candidates at the cap": t.at_cap,
+                "selected": t.selected.map(lambda v: "yes" if v else ""),
+                "time of these candidates": "not recorded",
+                "fit time of the whole search, s": t.run_fit_s.map(lambda v: f"{v:,.0f}"),
+            }
+        )
+        return _md(frame)
+
+    def b1_single_fits(self) -> str:
+        t = self._optional("timing_b1_single_fits")
+        if t is None or t.empty:
+            return "_No single-candidate B1 run was found._"
+        frame = pd.DataFrame(
+            {
+                "dataset": t.dataset,
+                "follow-up arm": t.arm,
+                "training cells": t.n_train,
+                "penalty": t.penalty,
+                "solver": t.solver,
+                "runs": t.runs,
+                "iterations (min to max)": [
+                    f"{a} to {b}" for a, b in zip(t.n_iter_min, t.n_iter_max, strict=True)
+                ],
+                "fit time of one candidate, s (min to max)": [
+                    f"{a:,.0f} to {b:,.0f}" for a, b in zip(t.fit_s_min, t.fit_s_max, strict=True)
+                ],
+                "runs at a time": t.concurrent_jobs,
+            }
+        )
+        return _md(frame)
+
     # ---- follow-ups -----------------------------------------------------------------
     def _optional(self, name: str) -> pd.DataFrame | None:
         return self.t.get(name)
@@ -563,6 +609,8 @@ class Report:
             "rows_long",
             "cost_table",
             "timing_hardware",
+            "b1_search",
+            "b1_single_fits",
             "followup_b",
             "followup_c",
             "followup_d",

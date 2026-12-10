@@ -1,5 +1,7 @@
-# Spend stops for Stage 7 (analysis), set by MJ on 2026-12-09: counting all spend since
-# this pod started (container start, idle time included), no new launch at $18, hard stop
-# at $22. Enforced by `scripts/spend_guard.py watch configs/spend_stage7.yaml`.
-launch_stop_usd: 18.0
-hard_stop_usd: 22.0
+# Spend stops for Stage 7 (analysis), counting all spend since this pod started (container
+# start, idle time included). Set by MJ on 2026-12-09 at $18 (no new launch) and $22 (hard
+# stop); raised by MJ on 2026-12-10 to $22 and $26 so that the D3 timing runs, the report
+# and the push can finish. Enforced by
+# `scripts/spend_guard.py watch configs/spend_stage7.yaml`, which reads this file at start.
+launch_stop_usd: 22.0
+hard_stop_usd: 26.0

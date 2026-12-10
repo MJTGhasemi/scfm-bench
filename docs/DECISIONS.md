@@ -2274,3 +2274,18 @@ therefore covers full-data runs only.
   environments, data read from the volume), with the follow-ups finished and nothing else
   computing. During it only text was edited: no analysis, tests or report rendering ran
   (they would share the CPU quota); the GitHub push and CI check wait for its end.
+
+### Decisions by MJ during the timing pass (2026-12-10)
+
+- **Spend stops raised** to $22 (no new launch) and $26 (hard stop), from $18 and $22, so
+  that the D3 timing runs, the cost table and figure, the regenerated report and the push
+  can finish. Reason: logistic regression ran far over its forecast in the timing pass
+  (D2: 12,245 s against 3,961 s), and D3 was still to come. `configs/spend_stage7.yaml`
+  changed; the guard reads it at start, so it was restarted at 02:52 UTC (billed $10.53,
+  no stop file present). The timing pass was not touched.
+- **Reviewer summary.** `docs/STAGE7_SUMMARY.md` is written by hand at MJ's request, an
+  exception to the rule that no number is written into docs by hand: every number in it is
+  copied from a generated output named at its top, and it is checked against those outputs
+  before the final push.
+- **The figure palette validator is skipped** (MJ): not run, the pod has no node.
+- **The pod is not stopped at the end of the stage** (MJ): report and wait.

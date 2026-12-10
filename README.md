@@ -1,6 +1,8 @@
 # scfm-bench
 
-**Status: Stage 7 (analysis) is complete.** The three datasets build from their public
+**Status: Stage 7 (analysis) is in progress.** The verdicts, the main tables and the follow-up runs are done;
+the timing pass (cost column) is still running, so [docs/REPORT.md](docs/REPORT.md) has no cost table yet and its
+follow-up section is not regenerated. The three datasets build from their public
 sources and their splits are frozen. The baselines B0 to B5, scGPT (frozen kNN, linear
 probe, and two fine-tuning protocols) and Geneformer (frozen kNN and linear probe; its
 fine-tuning was cut) have run, and their saved predictions are scored into
