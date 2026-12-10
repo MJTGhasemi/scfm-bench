@@ -36,3 +36,7 @@ results/timing/*
 
 # A verified copy of the GPU pod's results, merged into results/ (docs/DECISIONS.md, Stage 8).
 pod_backup_results/
+
+# Local assistant instructions and settings; the project rules are docs/PLAN.md, section 12.
+CLAUDE.md
+.claude/

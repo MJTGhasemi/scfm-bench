@@ -13,14 +13,17 @@ Foundation models such as scGPT and Geneformer are pretrained on millions of
 unlabelled cells and promise better labels with less effort. The useful test is the hard case: the
 new cells come from a donor, a study or a sequencing technology the model has not seen.
 
-Earlier work gives reasons for doubt.
-[Boiarsky and colleagues (2023)](https://doi.org/10.1101/2023.10.19.563100) compared
-scBERT and scGPT with L1-regularized logistic regression on cell-type annotation,
-including with few labels, and stressed testing foundation models against established
-baselines. [Kedzierska and colleagues (2025)](https://doi.org/10.1186/s13059-025-03574-x)
-evaluated scGPT and Geneformer without any fine-tuning and reported that in some cases
-they face reliability challenges and could be outperformed by simpler methods. Other
-evaluations report foundation models clearly ahead on some datasets.
+Earlier work does not agree on how much these models help.
+[Boiarsky and colleagues (2023)](https://doi.org/10.1101/2023.10.19.563100) found that a
+simple logistic regression baseline was competitive with scBERT and scGPT for annotating
+cell types, even with few labels.
+[Kedzierska and colleagues (2025)](https://doi.org/10.1186/s13059-025-03574-x) evaluated
+scGPT and Geneformer without any fine-tuning and reported that in some cases they face
+reliability challenges and could be outperformed by simpler methods. In the other
+direction, [Steiner and colleagues (2025)](https://doi.org/10.1145/3701551.3708811)
+benchmarked scGPT, Geneformer and scFoundation and reported that a good foundation model
+generalized when fine-tuned on out-of-distribution data, which their baseline models did
+not, while Geneformer was sometimes worse than the baselines.
 
 So I asked: when the test cells are out of distribution, do foundation models beat simple
 baselines trained from scratch? At what number of labels, and at what cost?
@@ -106,7 +109,7 @@ On D1 the prediction fails for a simpler reason. No foundation model is ahead at
 budget, so there is no advantage to be largest.
 
 Counted over model and dataset pairs, H2 is supported in {{h2_supported}} of
-{{h2_pairs}}, contradicted in {{h2_contradicted}}, {{h2_contradicted_d1}} of them on D1, and not shown in
+{{h2_pairs}}, contradicted in {{h2_contradicted}}, {{h2_contradicted_on_d1}}, and not shown in
 {{h2_not_shown}}.
 
 ## Finding 3: robustness is mixed
@@ -181,9 +184,9 @@ Not everything was fixed in advance. These changes came after some results were 
   and it still loses. On D3 its lead is not clean evidence. For scGPT no overlap was
   found, checked by study and not by cell, so the D3 result rests on scGPT.
 - **Three datasets, one task.** Each has one kind of shift.
-- **D3's counts are rounded estimates.** The source gives fractional count estimates, not
-  integer counts. Rounding them set {{rounded_to_zero_pct_d3}} of the non-zero entries to
-  zero.
+- **D3's counts are rounded estimates.** The source holds a mix of integer and fractional
+  count estimates: {{noninteger_pct_d3}} of its non-zero entries are fractional. Rounding
+  set {{rounded_to_zero_pct_d3}} of the non-zero entries to zero.
 - **D2 has a reduced gene set.** It keeps only the genes shared by its source studies,
   {{n_genes_d2}} genes.
 - **Five seeds, one checkpoint per model.**

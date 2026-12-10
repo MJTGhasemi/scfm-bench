@@ -331,12 +331,16 @@ Sources, hashes and citations are in the data cards
 
 ## Related work
 
-- Boiarsky et al. 2023 compared scBERT and scGPT with L1-regularized logistic regression
-  on cell-type annotation, including few-shot, and stressed testing foundation models
-  against established baselines. <https://doi.org/10.1101/2023.10.19.563100>
+- Boiarsky et al. 2023 found a simple logistic regression baseline competitive with
+  scBERT and scGPT for annotating cell types, even in the few-shot setting.
+  <https://doi.org/10.1101/2023.10.19.563100>
 - Kedzierska et al. 2025 evaluated scGPT and Geneformer zero-shot and reported that in
   some cases they face reliability challenges and could be outperformed by simpler
   methods. <https://doi.org/10.1186/s13059-025-03574-x>
+- Steiner et al. 2025 benchmarked scGPT, Geneformer and scFoundation and reported that a
+  good foundation model generalized when fine-tuned on out-of-distribution data, which
+  their baseline models did not, while Geneformer was sometimes worse than the
+  baselines. <https://doi.org/10.1145/3701551.3708811>
 
 How this differs: one harness, identical out-of-distribution splits for every model,
 label-efficiency curves from 5 cells per class to full data, paired confidence intervals,

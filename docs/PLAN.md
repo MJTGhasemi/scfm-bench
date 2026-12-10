@@ -141,7 +141,7 @@ Fairness rules:
 
 ```
 scfm-bench/
-  CLAUDE.md
+  CLAUDE.md                 # kept locally, not in the repository (rules: section 12)
   README.md
   pyproject.toml            # uv-managed
   Makefile                  # make data | splits | baselines | fm | score | report

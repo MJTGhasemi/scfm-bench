@@ -145,6 +145,13 @@ class Release(Report):
             "h2_pairs": str(self.h2.counts["pairs"]),
             "h3_smaller_datasets": str(self.h3.counts["datasets_contradicted"]),
         }
+        on_d1 = int(
+            (
+                (self.h2.table.dataset == "d1-pancreas") & (self.h2.table.outcome == "contradicted")
+            ).sum()
+        )
+        every = on_d1 == self.h2.counts["contradicted"]
+        out["h2_contradicted_on_d1"] = f"all {on_d1} on D1" if every else f"{on_d1} of them on D1"
         for dataset, d in SHORT.items():
             mine = self.h2.table[self.h2.table.dataset == dataset]
             out[f"h2_pairs_{d}"] = str(len(mine))
@@ -223,6 +230,8 @@ class Release(Report):
             kept = [g for g in groups if not g["action"].startswith("dropped")]
             nonzero = sum(g["n_nonzero"] for g in kept)
             to_zero = sum(g["rounded_to_zero_share"] * g["n_nonzero"] for g in kept)
+            fractional = sum(g["noninteger_share"] * g["n_nonzero"] for g in kept)
+            out[f"noninteger_pct_{d}"] = f"{100 * fractional / nonzero:.1f}%"
             out[f"n_genes_{d}"] = f"{record['n_genes']:,}"
             out[f"rounded_to_zero_pct_{d}"] = f"{100 * to_zero / nonzero:.1f}%"
             out[f"count_groups_rounded_{d}"] = str(sum(g["action"] == "rounded" for g in kept))

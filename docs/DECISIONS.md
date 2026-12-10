@@ -2038,7 +2038,7 @@ this stage was computed. It records rules, not results; numbers are generated in
 
 ### Where the analysis code lives (my reading of the test-label rule)
 
-CLAUDE.md says test data is scored only by `eval/score.py` from saved predictions. The
+The project rules (docs/PLAN.md, section 12) say test data is scored only by `eval/score.py` from saved predictions. The
 Stage 7 statistics need macro-F1 on resampled test cells, so the code that reads labels is
 in `eval/` and reads predictions only through `eval/score.py`'s `load_run` (hash-checked):
 `eval/hierarchical.py` (the two-level bootstrap) and `eval/stage7.py` (every comparison,
@@ -2535,3 +2535,36 @@ result file changed; every new number is generated.
 - **Checks on the final commit:** `make check`, and the CI sequence without the scvi
   extra (`make setup EXTRAS=`, lint, typecheck, test, smoke) in a separate clone. The
   local tag `v1.0` was moved to the final commit. Nothing was pushed or published.
+
+### Final changes after MJ's second review (2026-12-10)
+
+- **Boiarsky et al. 2023, "competitive" restored and confirmed from the full text.** The
+  preprint PDF (bioRxiv, version of 2023-10-23) was read. Introduction: "We find that a
+  simple logistic regression baseline is competitive with the pre-trained models for
+  annotating cell types even in the few-shot setting." The discussion repeats it. The
+  article and README use that paraphrase. (The abstract alone does not state the result,
+  which is why the earlier wording was softer.)
+- **Steiner et al. 2025 added as the source for the other direction**, with the sentence
+  reworded to what its abstract says. "A Systematic Evaluation of Single-Cell Foundation
+  Models on Cell-Type Classification Task", WSDM '25, DOI 10.1145/3701551.3708811
+  (record from Crossref). The ACM page did not open (403); the abstract was read from the
+  OpenAlex and Semantic Scholar records of the DOI, which agree. It says scFoundation was
+  consistently best, Geneformer was sometimes worse than the baseline models, and a good
+  foundation model generalized when fine-tuned on out-of-distribution data, which the
+  baseline models did not. It does not say "clearly ahead on some datasets" and does not
+  name the baselines, so the old sentence was replaced, not kept. The body of the paper
+  was not read. If MJ prefers, the alternative is to delete the sentence.
+- **Finding 2** now reads "contradicted in N, all N on D1"; the wording is generated and
+  falls back to "N of them on D1" if the counts ever differ.
+- **D3 limitation** now says the source holds a mix of integer and fractional count
+  estimates, with the share of non-zero entries that are fractional (from
+  `data/manifest.json`, weighted by each count group's non-zero entries, like the share
+  rounded to zero).
+- **`CLAUDE.md` and `.claude/` are no longer tracked** (`git rm --cached`; both stay on
+  MJ's machine and are in `.gitignore`). The Makefile, the CI workflow, the tests and
+  the README did not refer to them. Two references in docs were fixed: the sentence in
+  the Stage 7 entry of this file now points to the rules in `docs/PLAN.md` section 12
+  (which holds the full text of the rules), and the repository layout in `docs/PLAN.md`
+  section 7 says the file is kept locally. The plan's setup steps that mention copying
+  section 12 into `CLAUDE.md` are left as written. Earlier commits still contain both.
+- The temporary clones used for the fresh-clone checks were deleted.
