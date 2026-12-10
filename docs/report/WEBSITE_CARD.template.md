@@ -7,25 +7,23 @@ Title:    Foundation models vs simple baselines: the winner depends on the datas
 Summary:  scGPT and Geneformer against logistic regression and four other baselines on
           three single-cell datasets, tested on unseen sequencing technologies (D1), an
           unseen study (D2) and unseen patients (D3).
-Numbers:  see the table below (one line per dataset)
+Numbers:  D1, unseen technologies: foundation model ahead {{n_fm_better_d1}}, no difference shown {{n_no_diff_d1}},
+          logistic regression ahead {{n_b1_better_d1}}, of {{n_tests_d1}} tests
+          D2, unseen study: foundation model ahead {{n_fm_better_d2}}, no difference shown {{n_no_diff_d2}},
+          logistic regression ahead {{n_b1_better_d2}}, of {{n_tests_d2}} tests
+          D3, unseen patients: foundation model ahead {{n_fm_better_d3}}, no difference shown {{n_no_diff_d3}},
+          logistic regression ahead {{n_b1_better_d3}}, of {{n_tests_d3}} tests
+Cost:     one scGPT linear-probe run cost {{usd_scgpt_probe_min}} to {{usd_scgpt_probe_max}} USD ({{minutes_scgpt_probe}} minutes on a rented GPU)
 Links:    Article | Code
 ```
 
-Numbers, with full training labels, macro-F1 on the unseen test set:
-
-{{card_numbers}}
-
-- Baselines win on D1, foundation models win with few labels on D2, and foundation models
-  win at every label budget on D3.
-- On D2 with full labels the comparison with logistic regression is close and no
-  difference is shown.
-- The best baseline and the best foundation model are picked on the test set.
-- Geneformer rows are left out of "best" on D1 and D3, because its pretraining data
-  contains those datasets' source studies. ¶ marks a Geneformer row on D2: its studies
-  were not found in the pretraining data, but that is not ruled out.
-- The last column is the wall-clock time of one foundation-model run divided by that of
-  one baseline run, each alone on the same rented GPU machine. Baselines use no GPU, so
-  this is a run-time ratio, not a GPU-hours ratio. Foundation-model times exclude
-  pretraining. Logistic regression's time is that of its 12-setting search, which is why
-  the ratio is below one where logistic regression is the best baseline.
+- A test compares one foundation-model row with logistic regression (B1) at one label
+  budget, on the unseen test set: four foundation-model rows (three scGPT, one
+  Geneformer) at six budgets per dataset. A side is "ahead" only when the paired
+  interval excludes zero after correction for multiple tests.
+- On D1 and D3 the Geneformer tests carry the pretraining-overlap flag: its corpus
+  contains source studies of those datasets. The counts for scGPT alone point the same
+  way on both.
+- The cost is one run with full labels at {{pod_usd_per_hour}} USD per hour, from the
+  published checkpoint. Pretraining is not included.
 - Links: Article is docs/ARTICLE.md (not published yet). Code is this repository.

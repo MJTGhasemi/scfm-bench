@@ -4,7 +4,7 @@ A foundation model whose pretraining corpus contains a dataset's source studies 
 those cells without labels. Every table marks such results, so no comparison drops the
 caveat. The verdicts come from the overlap checks in `scripts/pretraining_overlap/`
 (DOI match against the published corpus tables) and are logged in docs/DECISIONS.md.
-scGPT's corpus had none of the three datasets' source studies, so its rows carry no mark.
+For scGPT no overlap was found (checked by study, not by cell), so its rows carry no mark.
 """
 
 from __future__ import annotations

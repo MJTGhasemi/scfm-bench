@@ -2466,3 +2466,59 @@ every score in the release documents is generated (see "How the documents are ge
 - B1's time per search candidate is still not recorded (carried over from Stage 7).
 - `pyproject.toml` still says version 0.1.0; the tag is v1.0. Left unchanged, because
   every run record stores the package version.
+
+### Changes after MJ's review of the drafts (2026-12-10)
+
+MJ reviewed the three drafts and asked for the changes below. No experiment was run and no
+result file changed; every new number is generated.
+
+- **Website card.** The best-score columns and the run-time ratio are gone (this replaces
+  the two card choices logged above). The numbers are now the primary test counts per
+  dataset (foundation model ahead, no difference shown, logistic regression ahead, of
+  the tests per dataset), with one line each, and one cost line: the cost of one scGPT
+  linear-probe run (lowest and highest of the three timed runs). The counts include the
+  Geneformer probe's tests, which carry the overlap flag on D1 and D3; the card says so,
+  and that scGPT's own counts point the same way (checked in
+  `results/analysis/primary.parquet`).
+- **Overlap wording** (article, README): Geneformer's corpus contains most of D1's source
+  studies, with Grün 2016 (CEL-seq) the one not found, and D3's source study (Stage 6
+  entry, `scripts/pretraining_overlap/geneformer_v2.out`). For scGPT the wording is "no
+  overlap was found, checked by study and not by cell", not "none" (Stage 5 check: DOI and
+  keyword search of the Census dataset table of the nearest published build).
+  `report/overlap.py`'s mark strings are unchanged, so `docs/REPORT.md` is unchanged.
+- **Article limitations** now include D3's rounded count estimates, with the share of
+  non-zero entries rounded to zero, and D2's reduced gene set, with the gene count. Both
+  numbers are read from `data/manifest.json` (new `--manifest` input of
+  `report/release.py`); the D3 share is the mean over its count groups weighted by each
+  group's non-zero entries.
+- **Article, D3 sensitivity.** One sentence in Finding 1 gives the scGPT probe's lead over
+  logistic regression with the uncertain labels removed and with the two rare classes
+  kept, from `results/analysis/followup_d.parquet`.
+- **Citations checked against the abstracts (2026-12-10).** The publisher pages did not
+  open from here (bioRxiv returned 403; Springer redirected to a login flow). The
+  abstracts were read from the Europe PMC records of the two DOIs (PPR746234 and
+  PMC12007350).
+  - Boiarsky et al. 2023, "A Deep Dive into Single-Cell RNA Sequencing Foundation Models":
+    the abstract names scBERT and scGPT, L1-regularized logistic regression as the simple
+    baseline, the few-shot setting and cell-type annotation, and stresses testing against
+    established baselines. It does not state that the baseline was competitive. The
+    sentence "found L1 logistic regression competitive" was therefore replaced by what
+    the abstract says. The body of the paper was not read.
+  - Kedzierska et al. 2025, "Zero-shot evaluation reveals limitations of single-cell
+    foundation models" (Genome Biology 26, 101): the abstract says that "in some cases"
+    the two models "may face reliability challenges and could be outperformed by simpler
+    methods". "Unreliable, often behind simpler methods" was stronger than that and was
+    replaced by the abstract's wording.
+  - Both links are now DOI links (`https://doi.org/...`). The README's related-work lines
+    were changed the same way. `docs/PLAN.md` keeps its original wording.
+- **Title**: "Single-cell foundation models lost on new sequencing technologies and won
+  on new patients"; the subtitle carries "The main prediction was wrong."
+- **`make data` no longer dirties the tree** (closes the first follow-up above). The
+  manifest's download and build times now mean "when this content was first recorded":
+  `data/build.py` keeps the recorded download time of a source whose other fields (hashes,
+  size, URL) are equal, and the recorded build time when the whole dataset record is then
+  equal. A changed source or a changed build still gets a new time. Alternative rejected:
+  moving the times out of git, which would change the manifest schema and the data cards.
+  Tests: `tests/test_data_build.py` (the unchanged-content test was confirmed to fail on
+  the old code). `scripts/repro_check.py` now has a step that fails if the tree is not
+  clean after `make data`.

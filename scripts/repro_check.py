@@ -138,7 +138,8 @@ def compare(stored: Path, meta_path: Path, out: Path) -> None:
     import pandas as pd  # the environment exists only after `make setup`
 
     runs = []
-    for fresh_dir in sorted(FRESH.iterdir()):
+    # No directory when a build step failed: the outcome is then the step record alone.
+    for fresh_dir in sorted(FRESH.iterdir()) if FRESH.is_dir() else []:
         if not (fresh_dir / "run.json").is_file():
             continue  # a failed run; its command is in `failed_commands`
         record = json.loads((fresh_dir / "run.json").read_text())

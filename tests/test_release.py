@@ -38,6 +38,7 @@ def test_committed_documents_match_the_templates_and_results() -> None:
         ROOT / "results" / "timing" / "timings.parquet",
         ROOT / "docs" / "figures",
         ROOT / "docs" / "repro_check.json",
+        ROOT / "data" / "manifest.json",
     )
     for out, text in release.render_all(made, TEMPLATES).items():
         assert (ROOT / out).read_text() == text, f"{out} is out of date: run make release-docs"

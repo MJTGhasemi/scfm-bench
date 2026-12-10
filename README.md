@@ -133,16 +133,17 @@ labels in few-shot runs, so it is semi-supervised there.
 
 ## Pretraining overlap
 
-Geneformer's pretraining corpus contains the source studies of D1 and D3. The model saw
-those cells, without labels, before this benchmark. D2's studies were not found in the
-corpus, but that is not ruled out. scGPT's corpus contains none of the three.
+Geneformer's pretraining corpus contains most of D1's source studies (the one not found
+is Grün 2016, the CEL-seq study) and D3's source study. The model saw those studies,
+without labels, before this benchmark. D2's studies were not found in the corpus, but
+that is not ruled out. For scGPT no overlap was found, checked by study and not by cell.
 
 - Every Geneformer result on D1 and D3 is marked § in every table.
 - Geneformer is not compared with scGPT on D1 or D3. The comparison is confounded.
 - On D1 the overlap could only help Geneformer, and it is still behind logistic
   regression at every budget. That finding stands.
 - On D3 Geneformer's lead over logistic regression (+0.093 with
-  full labels) is not clean evidence of transfer. scGPT, which has no overlap, is the
+  full labels) is not clean evidence of transfer. scGPT, for which no overlap was found, is the
   cleaner witness, and it is also ahead at every budget.
 - The overlap was matched by study, not by cell. No overlap-free Geneformer checkpoint
   was run.
@@ -248,10 +249,11 @@ make release-docs   # regenerate this README, the article and the website card
 
 This reproduces the data, the splits and every baseline row.
 
-One snag: `make data` rewrites the download and build times in `data/manifest.json` and
-the data cards, and `make baselines` refuses to run from a tree with uncommitted changes.
-After `make data`, run `git checkout -- data/manifest.json docs/data_card_*.md`. In the
-fresh-clone check below, those times were the only change.
+`make data` leaves the tree clean. The download and build times in `data/manifest.json`
+and the data cards are kept when the downloaded and built contents are unchanged, so
+`make baselines`, which refuses a tree with uncommitted changes, runs straight after it.
+The fresh-clone check below tests this.
+
 `uv run python -m scfm_bench.report.stage7` regenerates the report from the committed
 analysis tables in `results/analysis/`.
 
@@ -324,11 +326,12 @@ Sources, hashes and citations are in the data cards
 
 ## Related work
 
-- Boiarsky et al. 2023 found L1 logistic regression competitive with scBERT and scGPT on
-  cell-type annotation, including few-shot.
-  <https://www.biorxiv.org/content/10.1101/2023.10.19.563100>
-- Kedzierska et al. 2025 found scGPT and Geneformer unreliable zero-shot, often behind
-  simpler methods. <https://link.springer.com/article/10.1186/s13059-025-03574-x>
+- Boiarsky et al. 2023 compared scBERT and scGPT with L1-regularized logistic regression
+  on cell-type annotation, including few-shot, and stressed testing foundation models
+  against established baselines. <https://doi.org/10.1101/2023.10.19.563100>
+- Kedzierska et al. 2025 evaluated scGPT and Geneformer zero-shot and reported that in
+  some cases they face reliability challenges and could be outperformed by simpler
+  methods. <https://doi.org/10.1186/s13059-025-03574-x>
 
 How this differs: one harness, identical out-of-distribution splits for every model,
 label-efficiency curves from 5 cells per class to full data, paired confidence intervals,
