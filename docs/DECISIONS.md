@@ -2568,3 +2568,60 @@ result file changed; every new number is generated.
   section 7 says the file is kept locally. The plan's setup steps that mention copying
   section 12 into `CLAUDE.md` are left as written. Earlier commits still contain both.
 - The temporary clones used for the fresh-clone checks were deleted.
+
+## 2026-12-10: Post-hoc changes after an outside review (before release)
+
+Everything in this entry is post-hoc: it was decided after all results were seen, prompted
+by an outside review that MJ passed on. The pre-specified analysis (Stage 7) is unchanged
+and stays the main result.
+
+### Plan: donor-level sensitivity analysis on D3 (written before computing anything)
+
+Committed before any donor-level number was computed. Known when this was written: the
+number of D3 test donors and their cell counts (below), and every main result.
+
+- **Why.** The Stage 7 bootstrap resamples seeds and individual test cells. That treats
+  the cells of one donor as independent. Cells of a donor share biology and handling, so
+  the effective sample size may be nearer the number of donors than the number of cells,
+  and cell-level intervals may be too narrow.
+- **Units.** The D3 OOD test set has 12 donors, the multiple sclerosis patients MS1 to
+  MS12 (`donor` column of the processed file, joined to predictions by barcode; 580 to
+  3,544 test cells per donor, 30,209 in all). The donor column is not a label.
+- **Method: cluster bootstrap.** One replicate draws 12 donors with replacement and keeps
+  every cell of a drawn donor (a donor drawn twice counts twice). Seeds are resampled as
+  in the main analysis, with the same seed draws, so rows stay paired by seed and every
+  run is scored on the same resampled donors. 10,000 replicates, the main generator seed
+  (20261209) with a new stream for the donor draws, 95% percentile intervals, p-values by
+  inverting the interval as in `eval/hierarchical.py`, Holm correction within the 24 D3
+  tests, alpha 0.05, the same decision rule. Macro-F1 is over the classes with support in
+  the full OOD test set; as in the scorer and the main bootstrap, a class with no true
+  cell in a resample is left out of that resample's average (this will happen more often
+  here than with cell resampling, for rare classes concentrated in few donors).
+- **Scope.** (a) The 24 D3 primary comparisons: scgpt-ft, scgpt-ft-default, scgpt-probe
+  and geneformer-probe minus B1 at k = 5, 10, 25, 50, 100 and full, OOD. (b) The D3 rows
+  of H1: the best foundation model at full data (chosen as in Stage 7) and both scGPT
+  fine-tuning variants minus B1, with the same rule (H1 holds on the dataset if every
+  upper bound is at most 0.02). Point estimates do not change; the code checks them
+  against `results/analysis/primary.parquet`. Not in scope: H2, H3 (the IID test set has
+  other donors and would need its own design), the secondary comparisons, D1 and D2.
+- **Reporting.** A labelled sensitivity table next to the main D3 result: difference,
+  cell-level interval and decision (main), donor-level interval and decision, and the
+  count of the 24 decisions that change, plus the D3 H1 verdict under donor-level
+  intervals. Whatever comes out is reported. If any decision changes, the report, README
+  and article say so plainly. The method will not be adjusted after seeing the result.
+- **Known limit, stated in advance.** With 12 clusters a percentile bootstrap interval is
+  itself approximate, and tends to be somewhat too narrow. No small-sample correction is
+  applied. The donor-level interval is a better guide than the cell-level one where
+  donors differ, not an exact interval.
+- **D1 and D2.** D2's OOD test set is one sample (one donor, 10,727 cells), so no
+  donor-level inference is possible there. D1 identifies donors only within inDrop,
+  which is the training side of the OOD split; its test technologies have no donor
+  column. Those results describe the test samples at hand.
+- **Tests.** `eval/hierarchical.py`'s cluster draw is unit-tested on synthetic cases with
+  a known answer: weights equal donor multiplicities; with one cell per donor it equals
+  the cell bootstrap; the bootstrap standard error of a mean matches the analytic
+  cluster-level value; and intervals widen when cells within a donor are correlated and
+  do not when they are independent.
+- **Code.** `eval/donor_sensitivity.py` (it reads labels, so it lives in `eval/` and
+  reads predictions only through `load_run`), `make donor-sensitivity`, output
+  `results/analysis/donor_d3.parquet`, `donor_d3_h1.parquet` and `donor_d3_meta.json`.
