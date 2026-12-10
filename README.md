@@ -247,6 +247,11 @@ make release-docs   # regenerate this README, the article and the website card
 ```
 
 This reproduces the data, the splits and every baseline row.
+
+One snag: `make data` rewrites the download and build times in `data/manifest.json` and
+the data cards, and `make baselines` refuses to run from a tree with uncommitted changes.
+After `make data`, run `git checkout -- data/manifest.json docs/data_card_*.md`. In the
+fresh-clone check below, those times were the only change.
 `uv run python -m scfm_bench.report.stage7` regenerates the report from the committed
 analysis tables in `results/analysis/`.
 
@@ -270,17 +275,34 @@ the scored results of all 1,161 runs.
 
 ### Fresh-clone check
 
-Checked on (not run yet) from a fresh clone of commit `(not run yet)` on
-(not run yet) with `scripts/repro_check.py`:
+Checked on 2026-12-10 from a fresh clone of commit `d6ed111` on
+Darwin arm64 with `scripts/repro_check.py`:
 
-_The fresh-clone check has not run yet._
+| step | result | minutes |
+|---|---|---|
+| make setup | passed | 0.0 |
+| make data | passed | 14.5 |
+| make check | passed | 1.4 |
+| make splits | passed | 0.2 |
 
 Then the D1 baselines were rerun for seed 0 on the OOD split, and each prediction file
-was compared with the stored run. (not run yet) of (not run yet) prediction
-files are byte-identical; (not run yet) of (not run yet) runs predict the same
+was compared with the stored run. 31 of 31 prediction
+files are byte-identical; 31 of 31 runs predict the same
 label for every test cell.
 
-_The fresh-clone check has not run yet._
+| model | k=5 | k=10 | k=25 | k=50 | k=100 | k=full |
+|---|---|---|---|---|---|---|
+| majority | - | - | - | - | - | identical file |
+| lr | identical file | identical file | identical file | identical file | identical file | identical file |
+| pca-knn | identical file | identical file | identical file | identical file | identical file | identical file |
+| mlp | identical file | identical file | identical file | identical file | identical file | identical file |
+| lightgbm | identical file | identical file | identical file | identical file | identical file | identical file |
+| scvi-lr | identical file | identical file | identical file | identical file | identical file | identical file |
+
+The check ran on the same machine as the stored baseline runs, with a warm package cache.
+It shows the pipeline is deterministic from a clean clone on that machine. Identical bytes
+on other hardware are not shown. D2, D3, the other seeds and every foundation-model run
+were not repeated.
 
 ## Data and model licences
 

@@ -26,5 +26,6 @@ Numbers, with full training labels, macro-F1 on the unseen test set:
 - The last column is the wall-clock time of one foundation-model run divided by that of
   one baseline run, each alone on the same rented GPU machine. Baselines use no GPU, so
   this is a run-time ratio, not a GPU-hours ratio. Foundation-model times exclude
-  pretraining.
+  pretraining. Logistic regression's time is that of its 12-setting search, which is why
+  the ratio is below one where logistic regression is the best baseline.
 - Links: Article is docs/ARTICLE.md (not published yet). Code is this repository.

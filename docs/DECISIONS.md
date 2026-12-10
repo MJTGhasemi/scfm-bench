@@ -2427,3 +2427,42 @@ every score in the release documents is generated (see "How the documents are ge
   in the PNG encoding or metadata, not the picture). The committed files were restored
   with `git checkout` so the commit does not churn four binary files for no visible
   change. Follow-up below.
+
+### Fresh-clone reproducibility check (2026-12-10)
+
+- **What was run.** `git clone` of commit `d6ed111` into a temporary directory, then
+  `scripts/repro_check.py run` there: `make setup`, `make data` (all three datasets
+  downloaded again from their sources), `make check`, `make splits`, then the 31 D1
+  baseline runs of seed 0 on the OOD split (B0 at full data; B1 to B5 at full data and
+  k in {5, 10, 25, 50, 100}), one at a time. The outcome is `docs/repro_check.json`; the
+  README's table is generated from it.
+- **Result: all four steps passed and all 31 prediction files are byte-identical** to the
+  stored runs (same SHA-256 as each stored `run.json` records; the largest probability
+  difference is 0). `make splits` reported all three split directories unchanged, and the
+  runner accepted the rebuilt data (its data hash equals the one the splits were frozen
+  on). No mismatch.
+- **Scope of the claim.** Same machine and same locked environment as the stored baseline
+  runs. It shows that the pipeline from download to prediction is deterministic here from
+  a clean clone; it does not show identical bytes on other hardware or another BLAS. D2,
+  D3, the other seeds and the IID split were not rerun (MJ's scope for this check). No
+  foundation-model run can be repeated on this machine.
+- **Found while doing it: `make data` leaves the clone's tree dirty.** It rewrites the
+  download and build times in `data/manifest.json` and the three data cards (checked:
+  times are the only changed text). `make baselines` refuses a tree with uncommitted
+  changes, so the README's sequence needs `git checkout -- data/manifest.json
+  docs/data_card_*.md` after `make data`; the README now says so. The check script calls
+  the runner directly, which records the dirty tree in `run.json` and runs.
+
+### Follow-ups
+
+- `make data` should not rewrite timestamps of an unchanged source in tracked files (or
+  the timestamps should live outside git). Not changed in Stage 8: it touches the data
+  build, outside this stage.
+- Figures: PNG bytes differ between the pod and the Mac although every pixel is equal.
+  Writing PNGs with fixed metadata would make `make report` byte-stable across machines.
+- The saved predictions of the 1,161 runs are not in git, so a reader cannot rescore the
+  foundation-model rows without a GPU. Publishing them as a release asset or an archive is
+  MJ's decision (nothing was published in this stage).
+- B1's time per search candidate is still not recorded (carried over from Stage 7).
+- `pyproject.toml` still says version 0.1.0; the tag is v1.0. Left unchanged, because
+  every run record stores the package version.

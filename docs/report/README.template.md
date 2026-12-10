@@ -204,6 +204,11 @@ make release-docs   # regenerate this README, the article and the website card
 ```
 
 This reproduces the data, the splits and every baseline row.
+
+One snag: `make data` rewrites the download and build times in `data/manifest.json` and
+the data cards, and `make baselines` refuses to run from a tree with uncommitted changes.
+After `make data`, run `git checkout -- data/manifest.json docs/data_card_*.md`. In the
+fresh-clone check below, those times were the only change.
 `uv run python -m scfm_bench.report.stage7` regenerates the report from the committed
 analysis tables in `results/analysis/`.
 
@@ -238,6 +243,11 @@ files are byte-identical; {{repro_label_matches}} of {{repro_runs}} runs predict
 label for every test cell.
 
 {{repro_table}}
+
+The check ran on the same machine as the stored baseline runs, with a warm package cache.
+It shows the pipeline is deterministic from a clean clone on that machine. Identical bytes
+on other hardware are not shown. D2, D3, the other seeds and every foundation-model run
+were not repeated.
 
 ## Data and model licences
 
