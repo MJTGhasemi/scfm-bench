@@ -2522,3 +2522,16 @@ result file changed; every new number is generated.
   Tests: `tests/test_data_build.py` (the unchanged-content test was confirmed to fail on
   the old code). `scripts/repro_check.py` now has a step that fails if the tree is not
   clean after `make data`.
+- **Fresh-clone check rerun (2026-12-10)** on a new clone of commit `6758156`, which has
+  the `make data` fix. `make setup`, `make data`, the new "tree clean after make data"
+  step, `make check` and `make splits` passed, and all 31 D1 seed-0 OOD baseline
+  prediction files are again byte-identical to the stored runs (0 mismatches).
+  `make data` needed two attempts: the first stopped when the download of the D3 count
+  matrix from EBI was cut short (88,015,727 of 684,982,202 bytes; the size check caught
+  it), after D1 and D2 were built. The second attempt skipped D1 and D2 and built D3, so
+  the recorded `make data` time is that of the second attempt. `git status` in the clone
+  was empty after each attempt. `docs/repro_check.json` is replaced by this run. Same
+  scope as before: same machine, D1 baselines, seed 0, OOD.
+- **Checks on the final commit:** `make check`, and the CI sequence without the scvi
+  extra (`make setup EXTRAS=`, lint, typecheck, test, smoke) in a separate clone. The
+  local tag `v1.0` was moved to the final commit. Nothing was pushed or published.

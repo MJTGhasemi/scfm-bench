@@ -277,15 +277,20 @@ the scored results of all 1,161 runs.
 
 ### Fresh-clone check
 
-Checked on 2026-12-10 from a fresh clone of commit `d6ed111` on
+Checked on 2026-12-10 from a fresh clone of commit `6758156` on
 Darwin arm64 with `scripts/repro_check.py`:
 
 | step | result | minutes |
 |---|---|---|
 | make setup | passed | 0.0 |
-| make data | passed | 14.5 |
-| make check | passed | 1.4 |
+| make data | passed | 13.8 |
+| tree clean after make data | passed | 0.0 |
+| make check | passed | 1.3 |
 | make splits | passed | 0.2 |
+
+`make data` took two attempts. The first stopped on an interrupted download of one D3
+file; the second resumed and rebuilt D3, and its time is the one shown. All three
+datasets were downloaded and rebuilt in the clone, and the tree stayed clean.
 
 Then the D1 baselines were rerun for seed 0 on the OOD split, and each prediction file
 was compared with the stored run. 31 of 31 prediction

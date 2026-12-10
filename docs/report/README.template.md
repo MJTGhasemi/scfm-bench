@@ -239,6 +239,10 @@ Checked on {{repro_date}} from a fresh clone of commit `{{repro_commit}}` on
 
 {{repro_steps}}
 
+`make data` took two attempts. The first stopped on an interrupted download of one D3
+file; the second resumed and rebuilt D3, and its time is the one shown. All three
+datasets were downloaded and rebuilt in the clone, and the tree stayed clean.
+
 Then the D1 baselines were rerun for seed 0 on the OOD split, and each prediction file
 was compared with the stored run. {{repro_file_matches}} of {{repro_runs}} prediction
 files are byte-identical; {{repro_label_matches}} of {{repro_runs}} runs predict the same
