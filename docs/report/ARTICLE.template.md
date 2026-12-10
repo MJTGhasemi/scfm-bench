@@ -82,7 +82,7 @@ is {{sens_d3_noq_scgpt_probe}}, and with two rare classes kept that the main run
 dropped, it is {{sens_d3_keep_scgpt_probe}}.
 
 These intervals treat test cells as independent, but cells from one patient are not.
-After an outside review I added a check that resamples the {{donor_n_d3}} test patients
+After the first draft I added a check that resamples the {{donor_n_d3}} test patients
 instead of single cells. {{donor_decisions_d3}} The intervals widen: for the probe with
 full labels, to {{donorint_d3_full_scgpt_probe}}. With so few patients that interval is
 itself approximate.
@@ -178,7 +178,7 @@ These changes came after some results were seen:
   analysis. Geneformer was run frozen only.
 - **The few-shot timing runs were cut** when the forecast passed the spending limit. The
   cost table covers full data only.
-- **The donor-level check on D3 was added after an outside review.** Its plan was
+- **The donor-level check on D3 was added after the first draft.** Its plan was
   written down before it was computed.
 
 ## Limitations

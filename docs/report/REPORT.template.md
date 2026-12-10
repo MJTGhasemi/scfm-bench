@@ -263,7 +263,7 @@ overlap-free Geneformer checkpoint was run.
 
 ### (f) D3 with donors as the resampled unit (post-hoc sensitivity analysis)
 
-Added after an outside review, after every result was seen; the plan was committed before
+Added after the first draft, after every result was seen; the plan was committed before
 any donor-level number was computed (docs/DECISIONS.md, 2026-12-10). The main analysis
 above is the pre-specified one and is unchanged.
 

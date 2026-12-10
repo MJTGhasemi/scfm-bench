@@ -84,7 +84,7 @@ How to read it:
 ### D3 with donors as the resampled unit (post-hoc sensitivity analysis)
 
 The intervals above resample individual test cells, which treats the cells of one donor
-as independent. After an outside review, and after all results were seen, I added a
+as independent. After the first draft, and after all results were seen, I added a
 donor-level analysis for D3: one replicate draws the test donors with replacement and
 keeps each donor's cells together. The plan was committed before it was computed
 ([docs/DECISIONS.md](docs/DECISIONS.md), 2026-12-10). The main analysis stays the
@@ -175,7 +175,7 @@ These choices were not pre-registered. Each is logged with its date and reason i
   pre-registered protocol. `scgpt-ft-default` uses the authors' tutorial settings with
   nothing selected. Both are in every table. A reading rule, fixed before any D2 or D3
   scGPT score, says a claim that a baseline matches or beats scGPT must hold against both.
-- **Donor-level sensitivity analysis on D3, added after an outside review.** It is
+- **Donor-level sensitivity analysis on D3, added after the first draft.** It is
   reported next to the main result, which it does not replace.
 - **Cut: Geneformer fine-tuning.** Geneformer was run with frozen embeddings only (kNN
   and linear probe), under the plan's cut order.

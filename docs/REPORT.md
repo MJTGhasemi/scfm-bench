@@ -94,7 +94,7 @@ Decisions per dataset:
 | d3-ms | 24 | 0 | 0 |
 
 These intervals resample individual test cells. A post-hoc sensitivity analysis that
-resamples the D3 test donors instead is in section 7f: None of the 24 decisions changes under donor-level intervals (24 "FM better"). The donor-level intervals are 1.0 to 2.6 times as wide as the cell-level ones (median 1.3). H1 on D3 is unchanged: it does not hold under both.
+resamples the D3 test donors instead is in section 7f: None of the 24 decisions changes under donor-level intervals (24 "FM better"). The donor-level intervals are 1.0 to 2.6 times as wide as the cell-level ones (median 1.3). H1 on D3 is unchanged: it does not hold with either interval.
 
 ![label efficiency](figures/label_efficiency.png)
 
@@ -514,7 +514,7 @@ overlap-free Geneformer checkpoint was run.
 
 ### (f) D3 with donors as the resampled unit (post-hoc sensitivity analysis)
 
-Added after an outside review, after every result was seen; the plan was committed before
+Added after the first draft, after every result was seen; the plan was committed before
 any donor-level number was computed (docs/DECISIONS.md, 2026-12-10). The main analysis
 above is the pre-specified one and is unchanged.
 
@@ -551,7 +551,7 @@ differ. The D3 OOD test set has 12 donors, with 580 to 3,544 test cells each (30
 | full | scgpt-ft-default | +0.037 | [+0.013, +0.058] | FM better | [+0.012, +0.060] | FM better | no |
 | full | scgpt-probe | +0.069 | [+0.061, +0.077] | FM better | [+0.046, +0.084] | FM better | no |
 
-None of the 24 decisions changes under donor-level intervals (24 "FM better"). The donor-level intervals are 1.0 to 2.6 times as wide as the cell-level ones (median 1.3). H1 on D3 is unchanged: it does not hold under both.
+None of the 24 decisions changes under donor-level intervals (24 "FM better"). The donor-level intervals are 1.0 to 2.6 times as wide as the cell-level ones (median 1.3). H1 on D3 is unchanged: it does not hold with either interval.
 
 The D3 rows of H1 (rule: every upper bound at most 2 points):
 
@@ -566,7 +566,7 @@ be somewhat too narrow; no small-sample correction is applied. The donor-level i
 is a better guide than the cell-level one where donors differ, not an exact interval.
 This analysis covers the D3 primary comparisons and H1 only. H2, H3 and the secondary
 comparisons were not repeated. It cannot be run on D2, whose OOD test set is
-a single sample from one donor (10,727 cells), or on D1, whose test technologies have no donor column.
+a single sample (10,727 cells), or on D1, whose test technologies have no donor column.
 
 ## 8. Limitations
 
@@ -575,7 +575,7 @@ a single sample from one donor (10,727 cells), or on D1, whose test technologies
 - **Test cells are treated as independent.** The main intervals resample individual
   test cells, although cells of one donor are not independent. On D3 the donor-level
   analysis (section 7f) addresses this for the primary comparisons and H1. On D2 the OOD
-  test set is a single sample from one donor (10,727 cells), so no donor-level inference is possible and the results
+  test set is a single sample (10,727 cells), so no donor-level inference is possible and the results
   describe that sample. On D1 donors are identified only within inDrop, the training
   side, so the same limit applies.
 - **Five seeds.** The seed level of the two-level bootstrap has only five units, so the

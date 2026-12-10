@@ -95,7 +95,7 @@ is +0.087 [+0.078, +0.096], and with two rare classes kept that the main runs
 dropped, it is +0.102 [+0.093, +0.111].
 
 These intervals treat test cells as independent, but cells from one patient are not.
-After an outside review I added a check that resamples the 12 test patients
+After the first draft I added a check that resamples the 12 test patients
 instead of single cells. None of the 24 decisions changes. The intervals widen: for the probe with
 full labels, to [+0.046, +0.084]. With so few patients that interval is
 itself approximate.
@@ -204,7 +204,7 @@ These changes came after some results were seen:
   analysis. Geneformer was run frozen only.
 - **The few-shot timing runs were cut** when the forecast passed the spending limit. The
   cost table covers full data only.
-- **The donor-level check on D3 was added after an outside review.** Its plan was
+- **The donor-level check on D3 was added after the first draft.** Its plan was
   written down before it was computed.
 
 ## Limitations
