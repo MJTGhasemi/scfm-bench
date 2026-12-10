@@ -505,6 +505,43 @@ The strongest baseline is chosen on the test set, so these intervals are descrip
 
 ## Timing pass
 
-_The timing pass has not run yet._
+36 runs, one at a time, on an NVIDIA GeForce RTX 4090 (21 vCPUs allotted, 41 GB RAM); started 2026-12-09 18:21 and ended 2026-12-10 07:01 UTC.
 
-_The timing pass has not run yet; no cost is reported._
+| dataset | model | k | wall-clock h | GPU-h | USD at the pod rate | peak GPU memory GB |
+|---|---|---|---|---|---|---|
+| d1-pancreas | geneformer-knn§ | full | 0.283 | 0.283 | 0.26 | 9.8 |
+| d1-pancreas | geneformer-probe§ | full | 0.304 | 0.304 | 0.27 | 9.8 |
+| d1-pancreas | lightgbm | full | 0.054 | - | 0.05 | - |
+| d1-pancreas | lr | full | 0.612 | - | 0.55 | - |
+| d1-pancreas | majority | full | 0.001 | - | 0.00 | - |
+| d1-pancreas | mlp | full | 0.035 | - | 0.03 | - |
+| d1-pancreas | pca-knn | full | 0.002 | - | 0.00 | - |
+| d1-pancreas | scgpt-ft-default | full | 0.091 | 0.091 | 0.08 | 7.0 |
+| d1-pancreas | scgpt-ft | full | 0.343 | 0.343 | 0.31 | 7.2 |
+| d1-pancreas | scgpt-knn | full | 0.061 | 0.061 | 0.05 | 2.1 |
+| d1-pancreas | scgpt-probe | full | 0.069 | 0.069 | 0.06 | 2.1 |
+| d1-pancreas | scvi-lr | full | 0.122 | - | 0.11 | - |
+| d2-immune | geneformer-knn¶ | full | 0.276 | 0.276 | 0.25 | 9.3 |
+| d2-immune | geneformer-probe¶ | full | 0.320 | 0.320 | 0.29 | 9.3 |
+| d2-immune | lightgbm | full | 0.127 | - | 0.11 | - |
+| d2-immune | lr | full | 3.401 | - | 3.06 | - |
+| d2-immune | majority | full | 0.002 | - | 0.00 | - |
+| d2-immune | mlp | full | 0.028 | - | 0.03 | - |
+| d2-immune | pca-knn | full | 0.002 | - | 0.00 | - |
+| d2-immune | scgpt-ft-default | full | 0.289 | 0.289 | 0.26 | 15.9 |
+| d2-immune | scgpt-ft | full | 1.204 | 1.204 | 1.08 | 16.0 |
+| d2-immune | scgpt-knn | full | 0.053 | 0.053 | 0.05 | 2.2 |
+| d2-immune | scgpt-probe | full | 0.059 | 0.059 | 0.05 | 2.2 |
+| d2-immune | scvi-lr | full | 0.235 | - | 0.21 | - |
+| d3-ms | geneformer-knn§ | full | 0.601 | 0.601 | 0.54 | 9.3 |
+| d3-ms | geneformer-probe§ | full | 0.640 | 0.640 | 0.58 | 9.3 |
+| d3-ms | lightgbm | full | 0.107 | - | 0.10 | - |
+| d3-ms | lr | full | 2.221 | - | 2.00 | - |
+| d3-ms | majority | full | 0.003 | - | 0.00 | - |
+| d3-ms | mlp | full | 0.023 | - | 0.02 | - |
+| d3-ms | pca-knn | full | 0.004 | - | 0.00 | - |
+| d3-ms | scgpt-ft-default | full | 0.141 | 0.141 | 0.13 | 9.0 |
+| d3-ms | scgpt-ft | full | 0.599 | 0.599 | 0.54 | 9.5 |
+| d3-ms | scgpt-knn | full | 0.061 | 0.061 | 0.05 | 2.2 |
+| d3-ms | scgpt-probe | full | 0.065 | 0.065 | 0.06 | 2.2 |
+| d3-ms | scvi-lr | full | 0.186 | - | 0.17 | - |

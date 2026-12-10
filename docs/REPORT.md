@@ -8,6 +8,20 @@ before any comparison was computed (docs/DECISIONS.md, Stage 7).
 
 **Verdicts:** H1 **does not hold**; H2 **holds**; H3 **mixed**.
 
+**The answer depends on the dataset; within D1 and within D3 the direction is the same
+at every label budget.** On D1, where the test cells come from sequencing
+technologies absent from training, logistic regression on highly variable genes (B1) is
+ahead of every primary foundation-model row at every few-shot budget, no primary FM row
+is ahead of B1 at any budget, and no FM row is ahead of the strongest baseline. On D3, where the test donors have multiple sclerosis, every primary FM
+row is ahead of B1 at every budget, full data included. On D2, a held-out study of
+immune cells, each primary FM row is ahead of B1 at one of the two smallest budgets and
+behind it at the largest few-shot budget, and with full labels no difference is shown. The Geneformer
+results on D1 and D3 carry a pretraining-overlap confound (section 7e). On D3 scGPT's
+frozen linear probe is, by point estimate, at least as far ahead of B1 as either
+fine-tuned row at every budget, so there the gain comes from the frozen embeddings; on D1
+fine-tuning is what keeps scGPT closest to B1. Under the reading rule, no sentence below says a baseline matches or beats
+scGPT unless it holds against both fine-tuning variants.
+
 ## 1. What was compared
 
 Three datasets with an out-of-distribution (OOD) test set: D1 pancreas (held-out
@@ -250,13 +264,21 @@ dataset's median. Descriptive, no correction for the many classes.
 | d3-ms | scgpt-probe | +0.09 |
 | d3-ms | geneformer-probe§ | -0.06 |
 
+The pattern follows the dataset more than class frequency. On D1 no primary FM row wins
+on more than one class, and losses outnumber wins among rare and among common classes for
+every row. On D3 wins outnumber losses in both groups for every row. On D2 the outcomes
+are mixed, with wins, ties and losses spread over both groups. The rank correlations between a class's training cells and
+its F1 difference differ in sign across rows, and one D2 row leans towards larger gains on
+rarer classes. Taken together, this descriptive view gives no consistent sign that the
+foundation models gain specifically on rare classes.
+
 ![per class](figures/per_class.png)
 
 _Figure 3. Per-class F1 difference against the number of OOD training cells of the class._
 
 ## 6. Cost against quality
 
-_The timing pass has not run yet._
+36 runs, one at a time, on an NVIDIA GeForce RTX 4090 (21 vCPUs allotted, 41 GB RAM); started 2026-12-09 18:21 and ended 2026-12-10 07:01 UTC.
 
 The cost column uses only the timing pass: one OOD run per model at seed 0, alone on the
 pod, starting from empty caches, so each run pays for every embedding or scVI model it
@@ -264,9 +286,91 @@ needs. Dollars are wall-clock hours at the pod's hourly price for every model, s
 whole pod is rented whether a model uses the GPU or only the CPU. The baseline grid itself
 ran on a laptop several runs at a time and its timings are not a cost.
 
-_The timing pass has not run yet; no cost is reported._
+| dataset | model | k | wall-clock h | GPU-h | USD at the pod rate | peak GPU memory GB |
+|---|---|---|---|---|---|---|
+| d1-pancreas | geneformer-knn§ | full | 0.283 | 0.283 | 0.26 | 9.8 |
+| d1-pancreas | geneformer-probe§ | full | 0.304 | 0.304 | 0.27 | 9.8 |
+| d1-pancreas | lightgbm | full | 0.054 | - | 0.05 | - |
+| d1-pancreas | lr | full | 0.612 | - | 0.55 | - |
+| d1-pancreas | majority | full | 0.001 | - | 0.00 | - |
+| d1-pancreas | mlp | full | 0.035 | - | 0.03 | - |
+| d1-pancreas | pca-knn | full | 0.002 | - | 0.00 | - |
+| d1-pancreas | scgpt-ft-default | full | 0.091 | 0.091 | 0.08 | 7.0 |
+| d1-pancreas | scgpt-ft | full | 0.343 | 0.343 | 0.31 | 7.2 |
+| d1-pancreas | scgpt-knn | full | 0.061 | 0.061 | 0.05 | 2.1 |
+| d1-pancreas | scgpt-probe | full | 0.069 | 0.069 | 0.06 | 2.1 |
+| d1-pancreas | scvi-lr | full | 0.122 | - | 0.11 | - |
+| d2-immune | geneformer-knn¶ | full | 0.276 | 0.276 | 0.25 | 9.3 |
+| d2-immune | geneformer-probe¶ | full | 0.320 | 0.320 | 0.29 | 9.3 |
+| d2-immune | lightgbm | full | 0.127 | - | 0.11 | - |
+| d2-immune | lr | full | 3.401 | - | 3.06 | - |
+| d2-immune | majority | full | 0.002 | - | 0.00 | - |
+| d2-immune | mlp | full | 0.028 | - | 0.03 | - |
+| d2-immune | pca-knn | full | 0.002 | - | 0.00 | - |
+| d2-immune | scgpt-ft-default | full | 0.289 | 0.289 | 0.26 | 15.9 |
+| d2-immune | scgpt-ft | full | 1.204 | 1.204 | 1.08 | 16.0 |
+| d2-immune | scgpt-knn | full | 0.053 | 0.053 | 0.05 | 2.2 |
+| d2-immune | scgpt-probe | full | 0.059 | 0.059 | 0.05 | 2.2 |
+| d2-immune | scvi-lr | full | 0.235 | - | 0.21 | - |
+| d3-ms | geneformer-knn§ | full | 0.601 | 0.601 | 0.54 | 9.3 |
+| d3-ms | geneformer-probe§ | full | 0.640 | 0.640 | 0.58 | 9.3 |
+| d3-ms | lightgbm | full | 0.107 | - | 0.10 | - |
+| d3-ms | lr | full | 2.221 | - | 2.00 | - |
+| d3-ms | majority | full | 0.003 | - | 0.00 | - |
+| d3-ms | mlp | full | 0.023 | - | 0.02 | - |
+| d3-ms | pca-knn | full | 0.004 | - | 0.00 | - |
+| d3-ms | scgpt-ft-default | full | 0.141 | 0.141 | 0.13 | 9.0 |
+| d3-ms | scgpt-ft | full | 0.599 | 0.599 | 0.54 | 9.5 |
+| d3-ms | scgpt-knn | full | 0.061 | 0.061 | 0.05 | 2.2 |
+| d3-ms | scgpt-probe | full | 0.065 | 0.065 | 0.06 | 2.2 |
+| d3-ms | scvi-lr | full | 0.186 | - | 0.17 | - |
 
-_Figure cost_quality is not available yet._
+Notes to the cost table:
+
+- **Foundation-model times exclude pretraining.** They cover only what this benchmark
+  ran from the published checkpoint: embedding the cells, fitting the head or fine-tuning,
+  and predicting. The cost of pretraining scGPT and Geneformer was paid by their authors
+  and is not in any row.
+- **B1's time is that of its 12-candidate search, and the search time is dominated by its
+  L1 candidates; this is inferred, not measured per candidate.** Each B1 run fits six L2
+  candidates (lbfgs) and six L1 candidates (saga) and records one fit time for all twelve.
+  The run record holds each candidate's solver and iterations, not its time, and the
+  timing launcher did not keep the runs' logs, where each candidate's end was time-stamped.
+  **The breakdown of the measured time by candidate is therefore not recoverable** from
+  what was recorded, and no run was repeated to get it. What was recorded:
+
+| dataset | training cells | penalty | solver | candidates | iterations (min to max) | iteration cap | candidates at the cap | selected | time of these candidates | fit time of the whole search, s |
+|---|---|---|---|---|---|---|---|---|---|---|
+| d1-pancreas | 6597 | L2 | lbfgs | 6 | 13 to 54 | 1000 | 0 | yes | not recorded | 2,197 |
+| d1-pancreas | 6597 | L1 | saga | 6 | 500 to 500 | 500 | 6 |  | not recorded | 2,197 |
+| d2-immune | 19171 | L2 | lbfgs | 6 | 52 to 125 | 1000 | 0 |  | not recorded | 12,238 |
+| d2-immune | 19171 | L1 | saga | 6 | 474 to 500 | 500 | 5 | yes | not recorded | 12,238 |
+| d3-ms | 14851 | L2 | lbfgs | 6 | 51 to 105 | 1000 | 0 | yes | not recorded | 7,986 |
+| d3-ms | 14851 | L1 | saga | 6 | 500 to 500 | 500 | 6 |  | not recorded | 7,986 |
+
+- **Indirect evidence for the L1 share.** The follow-up B1 runs of section 7 fit a single
+  candidate each, on this pod, so each of their fit times belongs to one penalty. They ran
+  several at a time, on subsets or on a different dataset from the timing runs, so they
+  show the order of magnitude and are not a breakdown of the rows above:
+
+| dataset | follow-up arm | training cells | penalty | solver | runs | iterations (min to max) | fit time of one candidate, s (min to max) | runs at a time |
+|---|---|---|---|---|---|---|---|---|
+| d1-pancreas | lr-balanced1000 | 4854 | L2 | lbfgs | 5 | 12 to 13 | 28 to 86 | 8 |
+| d1-pancreas | lr-balanced250 | 1912 | L2 | lbfgs | 5 | 12 to 12 | 7 to 41 | 8 |
+| d1-pancreas | lr-random1000 | 4854 | L2 | lbfgs | 5 | 12 to 14 | 27 to 95 | 8 |
+| d1-pancreas | lr-random250 | 1912 | L2 | lbfgs | 5 | 12 to 13 | 6 to 39 | 8 |
+| d2-immune | lr-balanced1000 | 8922 | L1 | saga | 5 | 500 to 500 | 814 to 1,058 | 6 |
+| d2-immune | lr-balanced250 | 3421 | L1 | saga | 5 | 500 to 500 | 283 to 425 | 6 |
+| d2-immune | lr-random1000 | 8922 | L1 | saga | 5 | 500 to 500 | 820 to 1,057 | 6 |
+| d2-immune | lr-random250 | 3421 | L1 | saga | 5 | 500 to 500 | 280 to 421 | 6 |
+| d3-ms | lr-keep | 14859 | L2 | lbfgs | 5 | 104 to 104 | 11 to 11 | 6 |
+| d3-ms | lr-noq | 14283 | L2 | lbfgs | 5 | 109 to 109 | 7 to 10 | 6 |
+
+  In these runs every single L1 fit took longer than every single L2 fit, including the
+  L2 fits on more training cells. This suggests that a B1 run restricted to its L2
+  candidates would cost far less than the rows above; such a run was not timed.
+
+![cost quality](figures/cost_quality.png)
 
 _Figure 4. OOD macro-F1 at full data against the wall-clock time of one run._
 
@@ -274,16 +378,81 @@ _Figure 4. OOD macro-F1 at full data against the wall-clock time of one run._
 
 ### (b) Why logistic regression scores higher from few-shot subsets than from full data on D1 and D2
 
-_Follow-up (b) has not run yet._
+| dataset | training set | training cells (mean over seeds) | OOD macro-F1 [95% CI] |
+|---|---|---|---|
+| d1-pancreas | lr-balanced1000 | 4854 | 0.860 [0.838, 0.878] |
+| d1-pancreas | lr-balanced250 | 1912 | 0.864 [0.842, 0.882] |
+| d1-pancreas | lr-full | 6597 | 0.858 [0.836, 0.875]‡ |
+| d1-pancreas | lr-k100 | 922 | 0.879 [0.857, 0.898] |
+| d1-pancreas | lr-random1000 | 4854 | 0.853 [0.832, 0.871] |
+| d1-pancreas | lr-random250 | 1912 | 0.850 [0.828, 0.868] |
+| d2-immune | lr-balanced1000 | 8922 | 0.875 [0.849, 0.895] |
+| d2-immune | lr-balanced250 | 3421 | 0.880 [0.857, 0.899] |
+| d2-immune | lr-full | 19171 | 0.841 [0.811, 0.865] |
+| d2-immune | lr-k100 | 1578 | 0.873 [0.850, 0.893] |
+| d2-immune | lr-random1000 | 8922 | 0.867 [0.844, 0.886] |
+| d2-immune | lr-random250 | 3421 | 0.861 [0.837, 0.880] |
+
+| dataset | contrast | difference [95% CI] |
+|---|---|---|
+| d1-pancreas | lr-full minus lr-k100 | -0.021 [-0.036, -0.007] |
+| d1-pancreas | lr-balanced250 minus lr-random250 | +0.014 [+0.005, +0.025] |
+| d1-pancreas | lr-balanced250 minus lr-full | +0.006 [-0.004, +0.019] |
+| d1-pancreas | lr-random250 minus lr-full | -0.008 [-0.016, -0.000] |
+| d1-pancreas | lr-balanced1000 minus lr-random1000 | +0.007 [-0.000, +0.013] |
+| d1-pancreas | lr-balanced1000 minus lr-full | +0.002 [-0.004, +0.008] |
+| d1-pancreas | lr-random1000 minus lr-full | -0.004 [-0.010, +0.001] |
+| d2-immune | lr-full minus lr-k100 | -0.032 [-0.055, -0.011] |
+| d2-immune | lr-balanced250 minus lr-random250 | +0.019 [+0.001, +0.037] |
+| d2-immune | lr-balanced250 minus lr-full | +0.039 [+0.019, +0.062] |
+| d2-immune | lr-random250 minus lr-full | +0.020 [+0.001, +0.041] |
+| d2-immune | lr-balanced1000 minus lr-random1000 | +0.008 [-0.007, +0.019] |
+| d2-immune | lr-balanced1000 minus lr-full | +0.033 [+0.018, +0.053] |
+| d2-immune | lr-random1000 minus lr-full | +0.026 [+0.009, +0.047] |
+
+Each subsample arm keeps the seed's full-data hyperparameters, so the arms differ only in
+which training cells B1 sees. "Balanced" caps every class at the stated number of cells;
+"random" draws the same number of cells at the full set's class proportions.
+
+- **D2: class imbalance is part of the answer, not all of it.** Both kinds of subsample
+  score above full data. The balanced arm is ahead of the random arm at the smaller cap
+  but not at the larger one. Because a random subsample has the same class proportions as
+  the full set, its lead over full data cannot come from balance. With the regularisation
+  held fixed, fewer cells means a relatively stronger penalty (scikit-learn's `C` scales a
+  summed loss), so an under-regularised full-data fit is one candidate explanation. These
+  runs do not test it.
+- **D1: class balance does not explain it.** Neither balanced arm is separable from full
+  data, and the balanced arm is ahead of the random one only at the smaller cap. The
+  advantage of the k=100 rows (with their own hyperparameter selection and their own
+  draws) over full data is not reproduced by any subsample here.
 
 ### (c) Geneformer kNN on D1: raw against unit-length embeddings
 
 Diagnosis on training and validation cells only, then one sensitivity row (not the
 official recipe; the main rows stay as run).
 
-_The diagnosis has not run yet._
+| split | validation macro-F1, raw | validation macro-F1, unit length | train norm median [5%, 95%] | Spearman norm vs total counts | Spearman norm vs detected genes |
+|---|---|---|---|---|---|
+| ood | 0.939 | 0.944 | 10.1 [9.7, 10.5] | +0.83 | +0.87 |
+| iid | 0.905 | 0.903 | 10.3 [9.8, 10.7] | +0.85 | +0.89 |
 
-_The sensitivity row has not run yet._
+| split | k | geneformer-knn (main, raw) [95% CI] | sensitivity: unit length [95% CI] | unit length minus raw [95% CI] |
+|---|---|---|---|---|
+| ood | 5 | 0.298 [0.258, 0.339] | 0.287 [0.248, 0.329] | -0.011 [-0.020, -0.002] |
+| ood | 10 | 0.369 [0.318, 0.420] | 0.355 [0.310, 0.403] | -0.014 [-0.032, +0.002] |
+| ood | 25 | 0.433 [0.377, 0.484] | 0.423 [0.367, 0.475] | -0.010 [-0.021, +0.002] |
+| ood | 50 | 0.439 [0.400, 0.476] | 0.423 [0.384, 0.460] | -0.016 [-0.033, -0.001] |
+| ood | 100 | 0.448 [0.405, 0.489] | 0.443 [0.403, 0.479] | -0.006 [-0.015, +0.005] |
+| ood | full | 0.386 [0.351, 0.418] | 0.369 [0.334, 0.401] | -0.017 [-0.022, -0.012] |
+| iid | full | 0.891 [0.865, 0.911] | 0.898 [0.874, 0.916] | +0.007 [-0.001, +0.019] |
+
+On validation cells, unit-length embeddings change macro-F1 only slightly, in opposite
+directions on the two splits. The raw embedding norm tracks each cell's total counts and
+detected genes, so the norm carries depth rather than identity, but removing it does not
+help: on the test cells the unit-length rows are, if anything, slightly below the rows as
+run (the interval excludes zero at full data and at some budgets, and includes it at the
+others and on the IID split). Embedding scale does not explain Geneformer kNN's weak OOD
+result on D1. The main rows stand as run.
 
 ### (d) D3 sensitivity: uncertain labels and removed classes
 
@@ -292,7 +461,23 @@ _The sensitivity row has not run yet._
 two probes, hyperparameters fixed at each seed's main selection. Sensitivity, not a
 benchmark row.
 
-_Follow-up (d) has not run yet._
+| variant | model | test cells | classes | OOD macro-F1 [95% CI] | probe minus B1 [95% CI] |
+|---|---|---|---|---|---|
+| keep | lr | 31458.0 | 21.0 | 0.744 [0.738, 0.751]‡ | - |
+| keep | scgpt-probe | 31458.0 | 21.0 | 0.846 [0.839, 0.854] | +0.102 [+0.093, +0.111] |
+| keep | geneformer-probe§ | 31458.0 | 21.0 | 0.868 [0.863, 0.874]‡ | +0.124 [+0.117, +0.131] |
+| noq | lr | 27756.0 | 17.0 | 0.822 [0.815, 0.828]‡ | - |
+| noq | scgpt-probe | 27756.0 | 17.0 | 0.908 [0.901, 0.915] | +0.087 [+0.078, +0.096] |
+| noq | geneformer-probe§ | 27756.0 | 17.0 | 0.930 [0.926, 0.935]‡ | +0.109 [+0.102, +0.116] |
+| main (as run) | lr | 30209.0 | 19.0 | 0.834 [0.827, 0.840]‡ | - |
+| main (as run) | scgpt-probe | 30209.0 | 19.0 | 0.902 [0.896, 0.908] | +0.069 [+0.061, +0.077] |
+| main (as run) | geneformer-probe§ | 30209.0 | 19.0 | 0.927 [0.922, 0.931]‡ | +0.093 [+0.086, +0.100] |
+
+Both probes stay ahead of B1 under both variants: every interval of the difference lies
+above zero, as in the main rows. Removing the uncertain labels raises every model's
+score, and keeping the two rare classes lowers it, but neither changes the D3 conclusion.
+The point estimate of each probe's lead is larger in both variants than in the main rows.
+The test sets differ, so that difference between the lead estimates is not tested.
 
 ### (e) Pretraining overlap: what can and cannot be concluded about Geneformer on D1 and D3
 
@@ -301,4 +486,46 @@ test technologies, and the training technology) and of D3; D2 was not found by D
 not ruled out. scGPT's corpus had none of the three (docs/DECISIONS.md, Stages 5 and 6).
 The cells were seen without labels, during masked-gene pretraining.
 
+What can be concluded:
+
+- **A baseline win over Geneformer on D1 is, if anything, conservative.** Overlap can only
+  help a model that has seen the test technologies' cells; on D1 the Geneformer probe is
+  still below B1 at every budget and both Geneformer rows are below the strongest baseline
+  at every budget. That conclusion stands with the confound.
+- **Geneformer's D3 lead is not clean evidence of transfer.** On D3 the Geneformer probe is
+  the best row with full labels and ahead of B1 at every budget, but the multiple sclerosis study is in its
+  corpus, so its embeddings may encode those very donors' cells. The lead cannot be
+  separated from memorised, label-free exposure with these runs.
+- **scGPT is the cleaner witness on D3.** Its corpus contains none of the three studies, and
+  three primary rows are also ahead of B1 at every budget on D3. So an FM advantage on D3 does not
+  rest on overlap alone; how much of Geneformer's extra margin over scGPT on D3 does is not
+  known.
+- **Comparisons between Geneformer and scGPT on D1 and D3 are confounded** and are not
+  interpreted as one model being better than the other. D2 (overlap not found, not ruled
+  out) is the least confounded of the three, and there the Geneformer probe and the primary
+  scGPT rows are not separable from B1 with full labels.
+
+What cannot be concluded: that pretraining on unlabelled cells of the test donors does or
+does not help; the overlap was found by matching studies by DOI, not cells, and no
+overlap-free Geneformer checkpoint was run.
+
 ## 8. Limitations
+
+- **Three datasets, one task**, one held-out condition each; the D2 test set has fewer
+  classes than its training set, and D1 has no donor column (studies stand in for donors).
+- **Five seeds.** The seed level of the two-level bootstrap has only five units, so the
+  intervals of rows that vary by seed are somewhat narrow (the plan states the size of this
+  effect); rows whose seeds are identical have test-cell intervals only.
+- **The best FM in H1 and the strongest baseline in the secondary comparisons are chosen
+  on the test set**; their intervals do not account for that choice.
+- **Post-pilot changes.** `scgpt-ft-default`, class weighting for B1, B3 and B4, the B2
+  few-shot rule and B1's saga cap were decided after some test scores were seen
+  (docs/DECISIONS.md); each is reported as such. Geneformer fine-tuning was cut.
+- **Counts.** Some D1 batches and all of D3 are rounded count estimates, not raw counts
+  (data cards); Geneformer covers part of D3's counts and truncates many D1 cells.
+- **Timing.** The cost column is one run per model and dataset at full data on one pod;
+  the k=25 timing runs were dropped by the cost rule, and the baseline grid's own timings
+  (laptop, several runs at once) are not used. B1's time was not recorded per candidate
+  of its search, and FM times exclude pretraining (notes to the cost table).
+- **Reproduction check.** scGPT's fine-tuning was checked against the authors' tutorial
+  output, not the paper's number.

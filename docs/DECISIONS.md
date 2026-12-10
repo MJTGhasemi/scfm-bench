@@ -2289,3 +2289,41 @@ therefore covers full-data runs only.
   before the final push.
 - **The figure palette validator is skipped** (MJ): not run, the pod has no node.
 - **The pod is not stopped at the end of the stage** (MJ): report and wait.
+
+### Timing pass finished; report regenerated (2026-12-10)
+
+- **The timing pass ended at 07:01 UTC with exit status 0:** 36 of 36 runs complete, every
+  run with `concurrent_jobs: 1` and a clean tree at d2fa9e2 (checked in
+  `results/timing/timings.parquet`). No stop file was written; billed $14.26 at its end
+  (guard log), under the $22 launch stop. Two sessions were closed while it ran; it ran in
+  tmux and was not touched.
+- **During the pass** only text was edited, with two exceptions, both small and run while
+  a GPU-bound timing run was on: `scripts/forecast_timing.py` was rerun once (it reads run
+  records) to compare forecast and measured times, and generated files were read. No
+  analysis, test or report rendering ran.
+- **Logistic regression overran its forecast on all three datasets** and is the most
+  expensive row of the cost table on each (generated: docs/REPORT.md, section 6). The
+  forecast took the stored Mac run's `total_s`; this pod's saga fits are slower. The time
+  per candidate was not recorded, so the L1 share is inferred (notes to the cost table).
+- **After the pass:** `make timing-collect`, then `make report` (which reruns
+  `make analysis`). The rows, primary, H1 and H2 tables kept their SHA-256, so the
+  verdicts are those already reported. The development worktree reads
+  `results/timing/runs` and `log.jsonl` through links to the volume; only
+  `timings.parquet` is in git.
+- **Report prose checked against the regenerated tables.** Three sentences were tightened
+  before the pass ended (the headline says "the direction is the same" on D1, where one
+  full-data comparison is "no difference shown"; the per-class paragraph states counts
+  relations that hold for every row; the D2 overlap sentence names the primary scGPT
+  rows).
+- **`docs/STAGE7_SUMMARY.md` checked against docs/REPORT.md by script** (every score and
+  interval in it must appear in the generated report): three interval bounds of section
+  5(b), copied by hand in the interim version, were off by one in the last digit and were
+  corrected. No conclusion changed.
+
+### Follow-ups
+
+- Stage 8: B1's cost is that of a 12-candidate search whose L1 (saga) candidates hit the
+  iteration cap; time per candidate is not recorded by the runner. A per-candidate time in
+  the run record, or an L2-only timing run, would settle the share (not done; needs MJ's
+  decision, as it changes the run record schema or adds a run).
+- Stage 8: confirm the GitHub CI result for the Stage 7 commits.
