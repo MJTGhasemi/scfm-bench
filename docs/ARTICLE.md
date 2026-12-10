@@ -233,11 +233,10 @@ These changes came after some results were seen:
 
 ## The short version
 
-The winner depended on the dataset.
-No on the pancreas dataset, where the test cells came from new sequencing technologies.
-Yes, with few labels, on the held-out immune study. Yes, at every label budget, on the
-held-out brain patients. Tissue and kind of shift differ together, so I cannot say which
-one decided it. If you have a new dataset, two cheap checks are worth running first:
+The winner depended on the dataset. Baselines won on the pancreas dataset, where the
+test cells came from new sequencing technologies. Foundation models won with few labels
+on the held-out immune study, and at every label budget on the held-out brain patients.
+Tissue and kind of shift differ together, so I cannot say which one decided it. If you have a new dataset, two cheap checks are worth running first:
 PCA + kNN, and a linear probe on frozen scGPT embeddings. Here they took a few minutes
 per dataset, and on D1 and D3 those two alone pointed the same way as the full
 comparison.
