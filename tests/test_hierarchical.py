@@ -94,3 +94,96 @@ def test_difference_p_value_from_the_replicates() -> None:
 def test_holm_matches_hand_computation() -> None:
     assert hb.holm([0.01, 0.04, 0.03]) == pytest.approx([0.03, 0.06, 0.06])
     assert hb.holm([0.5, 0.9]) == pytest.approx([1.0, 1.0])
+
+
+# ---- cluster (donor) bootstrap: docs/DECISIONS.md, 2026-12-10, post-hoc sensitivity ----
+
+
+def test_cluster_weights_keep_each_clusters_cells_together() -> None:
+    clusters = np.array([0, 0, 0, 1, 2, 2, 3, 3, 3, 3], dtype=np.int64)
+    w = hb.cluster_weights(clusters, 5, seed=1, stream=9)
+    per_cluster = [set(w[clusters == c].tolist()) for c in range(4)]
+    assert all(len(values) == 1 for values in per_cluster)  # one multiplicity per cluster
+    assert sum(values.pop() for values in per_cluster) == 4  # four clusters are drawn
+    assert np.array_equal(w, hb.cluster_weights(clusters, 5, seed=1, stream=9))
+    assert not np.array_equal(w, hb.cluster_weights(clusters, 6, seed=1, stream=9))
+
+
+def test_cluster_weights_with_one_cell_per_cluster_are_the_cell_bootstrap() -> None:
+    for b in range(5):
+        cells = hb.cell_weights(40, b, seed=2, stream=4)
+        clusters = hb.cluster_weights(np.arange(40, dtype=np.int64), b, seed=2, stream=4)
+        assert np.array_equal(cells, clusters)
+
+
+def test_cluster_weights_refuse_unused_or_negative_codes() -> None:
+    with pytest.raises(ValueError, match="every value"):
+        hb.cluster_weights(np.array([0, 2, 2], dtype=np.int64), 0, seed=0, stream=1)
+    with pytest.raises(ValueError, match="non-negative"):
+        hb.cluster_weights(np.array([-1, 0], dtype=np.int64), 0, seed=0, stream=1)
+
+
+def _bootstrap_se(values: np.ndarray, clusters: np.ndarray | None, n: int = 2000) -> float:
+    means = []
+    for b in range(n):
+        if clusters is None:
+            w = hb.cell_weights(values.size, b, seed=7, stream=1)
+        else:
+            w = hb.cluster_weights(clusters, b, seed=7, stream=1)
+        means.append(np.average(values, weights=w))
+    return float(np.std(means))
+
+
+def _clustered_values(donor_sd: float) -> tuple[np.ndarray, np.ndarray]:
+    """40 donors of 50 cells: value = donor effect + independent cell noise (sd 1)."""
+    rng = np.random.default_rng(11)
+    clusters = np.repeat(np.arange(40, dtype=np.int64), 50)
+    values = rng.normal(0, donor_sd, size=40)[clusters] + rng.normal(0, 1, size=clusters.size)
+    return values, clusters
+
+
+def test_cluster_bootstrap_standard_error_matches_the_known_cluster_level_value() -> None:
+    """With equal cluster sizes the bootstrap SE of the mean is sd(cluster means) / sqrt(C)."""
+    values, clusters = _clustered_values(donor_sd=1.0)
+    cluster_means = values.reshape(40, 50).mean(axis=1)
+    known = cluster_means.std(ddof=0) / np.sqrt(40)
+    assert _bootstrap_se(values, clusters) == pytest.approx(known, rel=0.05)
+
+
+def test_cluster_bootstrap_is_wider_when_cells_within_a_donor_are_correlated() -> None:
+    values, clusters = _clustered_values(donor_sd=1.0)
+    by_cell, by_donor = _bootstrap_se(values, None), _bootstrap_se(values, clusters)
+    # Intraclass correlation 0.5 with 50 cells per donor: design effect about 25, so the
+    # donor-level standard error is about five times the cell-level one.
+    assert by_donor > 3 * by_cell
+
+
+def test_cluster_bootstrap_is_not_wider_when_cells_are_independent() -> None:
+    values, clusters = _clustered_values(donor_sd=0.0)
+    by_cell, by_donor = _bootstrap_se(values, None), _bootstrap_se(values, clusters)
+    assert by_donor == pytest.approx(by_cell, rel=0.35)
+
+
+def test_run_replicates_with_clusters_score_whole_donors(tmp_path: Path) -> None:
+    """Macro-F1 replicates equal scoring the drawn donors' cells, and the interval widens
+    when a model's errors are concentrated in some donors."""
+    rng = np.random.default_rng(5)
+    clusters = np.repeat(np.arange(12, dtype=np.int64), 30)
+    y_true = rng.choice(["a", "b", "c"], size=clusters.size).tolist()
+    wrong_donor = np.isin(clusters, [0, 1, 2, 3])  # every cell of four donors is wrong
+    y_pred = ["d" if bad else t for t, bad in zip(y_true, wrong_donor, strict=True)]
+    run = load_run(make_run(tmp_path, y_true, y_pred))
+    classes = ["a", "b", "c"]
+    (by_donor,) = hb.run_replicates(
+        [run], classes, n_resamples=300, seed=3, stream=8, clusters=clusters
+    )
+    (by_cell,) = hb.run_replicates([run], classes, n_resamples=300, seed=3, stream=8)
+    assert by_donor.point == by_cell.point
+    for b in range(3):
+        idx = np.repeat(np.arange(clusters.size), hb.cluster_weights(clusters, b, 3, 8))
+        t, p = [y_true[i] for i in idx], [y_pred[i] for i in idx]
+        expected = sk.f1_score(t, p, labels=classes, average="macro", zero_division=0)
+        assert by_donor.replicates[b] == pytest.approx(expected)
+    assert np.std(by_donor.replicates) > 3 * np.std(by_cell.replicates)
+    with pytest.raises(ValueError, match="one cluster code per cell"):
+        hb.run_replicates([run], classes, n_resamples=2, seed=0, stream=1, clusters=clusters[:5])

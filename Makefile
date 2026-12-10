@@ -1,4 +1,4 @@
-.PHONY: release-docs repro-check analysis followups-prepare followups-score timing-forecast timing-collect fm-default pilot pilot-tokens setup test lint format typecheck check smoke data splits splits-proposal majority baselines fm score sanity report setup-scgpt test-scgpt setup-geneformer test-geneformer fm-geneformer
+.PHONY: donor-sensitivity release-docs repro-check analysis followups-prepare followups-score timing-forecast timing-collect fm-default pilot pilot-tokens setup test lint format typecheck check smoke data splits splits-proposal majority baselines fm score sanity report setup-scgpt test-scgpt setup-geneformer test-geneformer fm-geneformer
 
 # The scvi extra (scvi-tools, PyTorch) is needed by baseline B5 only. CI installs without
 # it (`make setup EXTRAS=`) and skips the B5 tests.
@@ -149,6 +149,12 @@ fm-geneformer:
 ANALYSIS_JOBS ?= 8
 analysis:
 	uv run python -m scfm_bench.eval.stage7 --runs results/runs --out results/analysis --jobs $(ANALYSIS_JOBS)
+
+# Post-hoc sensitivity analysis (docs/DECISIONS.md, 2026-12-10): the D3 primary comparisons
+# and the D3 rows of H1 with test donors, not cells, as the resampled unit. Needs the saved
+# predictions and the processed D3 file; adds results/analysis/donor_d3*.
+donor-sensitivity:
+	uv run python -m scfm_bench.eval.donor_sensitivity --runs results/runs --out results/analysis
 
 report: analysis
 	uv run python -m scfm_bench.report.stage7

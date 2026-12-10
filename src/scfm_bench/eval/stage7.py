@@ -54,7 +54,7 @@ def k_label(k: int | None) -> str:
     return "full" if k is None else str(k)
 
 
-def _stream(dataset: str, side: str) -> int:
+def stream(dataset: str, side: str) -> int:
     return 10 * (DATASETS.index(dataset) + 1) + {"ood": 1, "iid": 2, "seeds": 3}[side]
 
 
@@ -132,7 +132,7 @@ def compute_replicates(
                 task = _Task(
                     run_dirs=tuple(dirs[start : start + CHUNK]),
                     classes=classes,
-                    stream=_stream(dataset, split),
+                    stream=stream(dataset, split),
                     per_class=tuple(s in per_class_sha for s in chunk_shas),
                     n_resamples=n_resamples,
                 )
@@ -211,10 +211,12 @@ def _decision(diff: float, p_adj: float) -> str:
     return "FM better" if diff > 0 else "B1 better"
 
 
-def primary_table(rows: dict[tuple[str, str, str, str], Row]) -> pd.DataFrame:
+def primary_table(
+    rows: dict[tuple[str, str, str, str], Row], datasets: Sequence[str] = DATASETS
+) -> pd.DataFrame:
     """Point 1: each primary FM row minus B1, OOD, every k; Holm within each dataset."""
     records = []
-    for dataset in DATASETS:
+    for dataset in datasets:
         block = []
         for k in map(k_label, KS):
             base = rows[(dataset, "ood", k, B1)]
@@ -252,10 +254,12 @@ def secondary_table(rows: dict[tuple[str, str, str, str], Row]) -> pd.DataFrame:
     return pd.DataFrame(records)
 
 
-def h1_table(rows: dict[tuple[str, str, str, str], Row]) -> pd.DataFrame:
+def h1_table(
+    rows: dict[tuple[str, str, str, str], Row], datasets: Sequence[str] = DATASETS
+) -> pd.DataFrame:
     """H1 inputs: at full data on OOD, comparator minus B1 for best FM and both scGPT FTs."""
     records = []
-    for dataset in DATASETS:
+    for dataset in datasets:
         best = max(FM_ALL, key=lambda m: rows[(dataset, "ood", "full", m)].point)
         base = rows[(dataset, "ood", "full", B1)]
         for model in dict.fromkeys([best, *SCGPT_FT]):
@@ -405,7 +409,7 @@ def per_class_table(
 def run(runs_dir: Path, out: Path, jobs: int, n_resamples: int = N_RESAMPLES) -> None:
     index = index_runs(runs_dir)
     reps = compute_replicates(index, jobs, n_resamples)
-    draws = {d: hb.seed_draws(n_resamples, SEED, _stream(d, "seeds")) for d in DATASETS}
+    draws = {d: hb.seed_draws(n_resamples, SEED, stream(d, "seeds")) for d in DATASETS}
     rows = build_rows(index, reps, draws)
     out.mkdir(parents=True, exist_ok=True)
     gaps, gap_comparisons = gap_tables(rows)

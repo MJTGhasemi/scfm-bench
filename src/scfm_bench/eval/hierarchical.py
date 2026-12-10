@@ -11,6 +11,10 @@ of one row goes with seed s of the other (the same few-shot subset), and every r
 scored on the same resampled cells. A row whose seeds all made identical predictions gains
 nothing from the seed draw; its interval comes from the cell draw only.
 
+`cluster_weights` is the donor-level variant (docs/DECISIONS.md, 2026-12-10, post-hoc
+sensitivity analysis): a replicate draws whole clusters (donors) with replacement and keeps
+each drawn cluster's cells together, for test sets whose cells are not independent.
+
 This module computes per-run replicate matrices from predictions (`run_replicates`) and
 combines them into row replicates (`row_replicates`); the comparisons are differences of
 row replicates.
@@ -41,6 +45,27 @@ def cell_weights(n: int, replicate: int, seed: int, stream: int) -> IntArray:
     """
     rng = np.random.default_rng([seed, stream, replicate])
     return np.bincount(rng.integers(0, n, size=n, dtype=np.int64), minlength=n)
+
+
+def cluster_weights(clusters: IntArray, replicate: int, seed: int, stream: int) -> IntArray:
+    """Multiplicity of each cell when its cluster, not the cell, is the resampled unit.
+
+    `clusters` holds one code in 0..C-1 per cell, every code present. A replicate draws C
+    clusters with replacement; each cell gets the number of times its cluster was drawn,
+    so the cells of a cluster always stay together.
+
+    Raises:
+        ValueError: if a cluster code is negative or some code below the largest is unused.
+    """
+    if clusters.size == 0 or clusters.min() < 0:
+        raise ValueError("cluster codes must be non-negative and there must be a cell")
+    n_clusters = int(clusters.max()) + 1
+    if np.unique(clusters).size != n_clusters:
+        raise ValueError(f"cluster codes must use every value from 0 to {n_clusters - 1}")
+    rng = np.random.default_rng([seed, stream, replicate])
+    drawn = rng.integers(0, n_clusters, size=n_clusters, dtype=np.int64)
+    multiplicity = np.bincount(drawn, minlength=n_clusters)
+    return multiplicity[clusters]
 
 
 def seed_draws(n_resamples: int, seed: int, stream: int, n_seeds: int = N_SEEDS) -> IntArray:
@@ -104,16 +129,19 @@ def run_replicates(
     seed: int,
     stream: int,
     per_class: Sequence[bool] | None = None,
+    clusters: IntArray | None = None,
 ) -> list[RunReplicates]:
     """Macro-F1 over `classes` of each run on all cells and on every cell resample.
 
     All runs must hold the same test cells in the same order; replicate b uses
-    `cell_weights(n, b, seed, stream)` for every run. As in `eval/score.py`, a class of
-    `classes` with no true cell in a resample is left out of that resample's average; its
-    per-class F1 is NaN there.
+    `cell_weights(n, b, seed, stream)` for every run, or, when `clusters` gives one
+    cluster code per cell, `cluster_weights(clusters, b, seed, stream)`. As in
+    `eval/score.py`, a class of `classes` with no true cell in a resample is left out of
+    that resample's average; its per-class F1 is NaN there.
 
     Raises:
-        ValueError: if the runs differ in their cells, or a class is not among a run's labels.
+        ValueError: if the runs differ in their cells, a class is not among a run's labels,
+            or `clusters` does not have one code per cell.
     """
     if not runs:
         return []
@@ -124,6 +152,8 @@ def run_replicates(
     flags = list(per_class) if per_class is not None else [False] * len(runs)
     scorers = [_Scorer(run, classes) for run in runs]
     n = scorers[0].n_cells
+    if clusters is not None and clusters.shape != (n,):
+        raise ValueError(f"expected one cluster code per cell ({n}), found {clusters.shape}")
     points = [scorer(None) for scorer in scorers]
     reps = np.empty((len(runs), n_resamples), dtype=np.float64)
     class_reps = {
@@ -132,7 +162,10 @@ def run_replicates(
         if flag
     }
     for b in range(n_resamples):
-        weights = cell_weights(n, b, seed, stream)
+        if clusters is None:
+            weights = cell_weights(n, b, seed, stream)
+        else:
+            weights = cluster_weights(clusters, b, seed, stream)
         for i, scorer in enumerate(scorers):
             reps[i, b], class_f1 = scorer(weights)
             if i in class_reps:
