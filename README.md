@@ -330,7 +330,7 @@ the scored results of all 1,161 runs.
 
 ### Fresh-clone check
 
-Checked on 2026-12-10 from a fresh clone of commit `6758156` on
+Checked on 2026-12-10 from a fresh clone of commit `1354603` on
 Darwin arm64 with `scripts/repro_check.py`:
 
 | step | result | minutes |

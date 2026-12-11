@@ -53,7 +53,7 @@ plan, and follow-ups.
 
 - The GitHub repository `MJTGhasemi/scfm-bench` was created as a **private** repo
   (https://github.com/MJTGhasemi/scfm-bench, created 2026-11-30T03:47:06Z per
-  `gh repo view`). `origin/main` holds the Stage 0 commit `7374a0b`. It stays private
+  `gh repo view`). `origin/main` holds the Stage 0 commit `d829b6a`. It stays private
   until MJ decides otherwise; publishing is a stop-and-ask action.
 
 ### Rerun check and throughput test: results (2026-12-06)
@@ -517,7 +517,7 @@ records the rules and the reasons, not the numbers.
 - **The majority-baseline runs written from a dirty working tree were deleted and rerun.**
   All eight directories under `results/runs/` were such runs (the six full-data runs on
   the real datasets, one few-shot run on D3 with k=25 and seed 2, and the synthetic smoke
-  run). The seven real-data runs were rerun from the clean Stage 2 commit `112d923`
+  run). The seven real-data runs were rerun from the clean Stage 2 commit `e3ef42b`
   before any Stage 3 file was edited; their `run.json` records that commit and a clean
   tree. Each rerun has the same predictions hash as the run it replaced, as expected of a
   deterministic baseline. The synthetic run was not rerun into `results/runs/` (see
@@ -726,7 +726,7 @@ entry records the rules and the reasons, not the numbers.
 
 ### The D1 run (2026-11-30)
 
-- All 175 D1 baseline runs were made from the clean commit `0f376e2` and scored. D2 and
+- All 175 D1 baseline runs were made from the clean commit `87f76b6` and scored. D2 and
   D3 have only their B0 runs; they wait for MJ's go-ahead.
 - **The runs were made in two concurrent streams** (B1, B2, B3 in one; B4, B5 in the
   other), so the recorded timings include some contention between two processes.
@@ -766,7 +766,7 @@ entry records the rules and the reasons, not the numbers.
 prompted by those scores (B2's collapse at small k; full-data OOD scores below few-shot
 scores). They are not pre-registered choices and must be described that way in the README
 and the report. The D1 summary from before them is kept in
-`results/archive/d1_pre_amendment.parquet` (commit `f11111b`); it also holds the B0 rows
+`results/archive/d1_pre_amendment.parquet` (commit `7971647`); it also holds the B0 rows
 of D2 and D3.
 
 ### Decisions by MJ (2026-11-30)
@@ -849,7 +849,7 @@ of D2 and D3.
 
 Macro-F1 on the whole test set, mean ± standard deviation over seeds. "Before" is
 `results/archive/d1_pre_amendment.parquet` (grids without class weighting, B2 without the
-few-shot rule, commit `0f376e2`); "after" is `results/summary.parquet`. B5's config did
+few-shot rule, commit `87f76b6`); "after" is `results/summary.parquet`. B5's config did
 not change; it was rerun with everything else, so its row shows run-to-run variation
 only. The table is generated (`python -m scfm_bench.report.amendment --update`).
 
@@ -916,7 +916,7 @@ only. The table is generated (`python -m scfm_bench.report.amendment --update`).
 
 ### The D2 and D3 runs (2026-12-01)
 
-- Both grids ran from a clean tree at commit 807bfbb, all 175 runs each, with no failed
+- Both grids ran from a clean tree at commit 8cf179b, all 175 runs each, with no failed
   run and nothing cut. The B0 runs are the earlier sequential ones and were not rerun.
 - **Both sanity checks pass on all three datasets** (`make sanity`; the per-row tables
   are printed by `make score`).
@@ -1091,7 +1091,7 @@ Rule outcome: set the cap to 500 (was 200) and rerun B1.
 
 <!-- b1-cap-table:end -->
 
-- **The rerun** (2026-12-01, commit 0e77306, `--jobs 12`, all 105 B1 runs, none failed).
+- **The rerun** (2026-12-01, commit 6a45092, `--jobs 12`, all 105 B1 runs, none failed).
   Both sanity checks pass on all three datasets after it.
 - **What changed and what did not.** D1 and D3 select the same L2 (lbfgs) candidate as
   before in every run, so their B1 rows are identical. D2 selects L1 in every run of
@@ -1346,7 +1346,7 @@ irrelevant to the tokens.
 
 ### The D1 pilot run (2026-12-05 and 06)
 
-- `make fm DATASET=d1-pancreas`, from one tmux session, at commit 2c99187 with a clean
+- `make fm DATASET=d1-pancreas`, from one tmux session, at commit 8f77135 with a clean
   tree, one run at a time: R1, R2 and R3, 35 runs each, every run complete, none
   repeated. Then the MS reproduction check, five seeds. `make score` then rebuilt the
   summary. The 1,213 baseline rows are identical to the committed ones, the 105 scGPT
@@ -1396,7 +1396,7 @@ environment and checkpoint were not restored. This entry was committed before an
   download and build timestamps in `data/manifest.json` and the data cards changed.
 - **Git identity.** Set in this repository's config to the author of every earlier commit.
 
-### CI fix (commit d954956)
+### CI fix (commit 99ceb32)
 
 - **Cause.** CI installs without the scvi extra (`make setup EXTRAS=`), so torch is
   absent and strict mypy failed: `import-not-found` for torch in
@@ -1410,7 +1410,7 @@ environment and checkpoint were not restored. This entry was committed before an
   No `type: ignore` was added.
 - **Check, before every push from now on.** A fresh clone on local disk, `make setup
   EXTRAS=` (torch confirmed absent), then `make lint`, `make typecheck`, `make test` and
-  `make smoke`, as `.github/workflows/ci.yml` does. On d954956: all passed (mypy: 62
+  `make smoke`, as `.github/workflows/ci.yml` does. On 99ceb32: all passed (mypy: 62
   files, no issues; pytest: 273 passed, 2 skipped).
 - **Not confirmed: the CI result on GitHub.** The push succeeded. This machine has no `gh`,
   and reading the stored git credential to call the Actions API was refused by the
@@ -1507,7 +1507,7 @@ Hours assume one run at a time. As instructed, no GPU job was started; put to MJ
 
 ### Decisions by MJ after the forecast (2026-12-06)
 
-1. **CI for 1921090 is green** (confirmed by MJ from the Actions page; not seen from this
+1. **CI for 68eb990 is green** (confirmed by MJ from the Actions page; not seen from this
    machine).
 2. **Go ahead against the $32.83 point estimate.** Hard stop: if actual spend reaches
    **$50**, stop launching runs, push what is done, and report. The RunPod balance is
@@ -1918,7 +1918,7 @@ pod with `runpodctl`.
 ### D1 run and re-forecast (2026-12-09)
 
 `make fm-geneformer DATASET=d1-pancreas` ran 03:16 to 04:12 UTC: 70 runs, 0 failed, all
-at commit 714d31b with a clean tree, few-shot runs without validation labels. The first run
+at commit 7195c99 with a clean tree, few-shot runs without validation labels. The first run
 embedded all 12,875 D1 cells once (1,028 s); every later run read the cache. Re-forecast,
 `scripts/forecast_geneformer.py --calibrate-on d1-pancreas`, output copied:
 
@@ -1945,7 +1945,7 @@ loading; Geneformer runs after the first read cached embeddings and load no chec
 ### D2 run and the check before D3 (2026-12-09)
 
 `make fm-geneformer DATASET=d2-immune` ran 04:27 to 06:44 UTC: 70 runs, 0 failed, all at
-commit deed406 with a clean tree, few-shot runs without validation labels. It took 2.3 h
+commit 9b24155 with a clean tree, few-shot runs without validation labels. It took 2.3 h
 against the 1.3 h forecast from D1: D2's probe runs took up to about 50 s each against
 about 10 s on D1, so the D1-calibrated probe scale under-forecast D2. Rerun of the
 re-forecast before D3, output copied:
@@ -2199,7 +2199,7 @@ from the frozen split files and the training labels.
 
 ### Implementation notes (2026-12-09, after the plan was pushed)
 
-- **The plan was pushed (a0e910f) before `eval/stage7.py` was run on real predictions.**
+- **The plan was pushed (be88d8e) before `eval/stage7.py` was run on real predictions.**
   The first real run of it followed; its tables are committed under `results/analysis/`.
   Rerunning `make analysis` gives byte-identical parquet files (checked by SHA-256).
 - **Check of the analysis against the scorer:** every row estimate in
@@ -2245,7 +2245,7 @@ therefore covers full-data runs only.
 
 ### Follow-up runs (2026-12-09)
 
-- Made from a clean detached worktree at 4cacb23 (`/root/runwt`) with its own three
+- Made from a clean detached worktree at db971c1 (`/root/runwt`) with its own three
   environments, so editing in the development worktree cannot change a running job.
   Outputs under `results/followups/` (on the volume, not in git); copies of the embedding
   caches on local disk (`/root/followup_cache`), so the benchmark caches are only read.
@@ -2266,11 +2266,11 @@ therefore covers full-data runs only.
   run, one run at a time; LightGBM's `n_jobs` stays at its configured 8. Earlier stages did
   not set threads, so their recorded times include whatever throttling their pods had.
 - **Follow-up runs finished** (18:19 UTC): 105 runs (b 40, c 35, d 30), all complete,
-  from a clean tree at 4cacb23. Scored by `make followups-score` (`eval/followups.py`,
+  from a clean tree at db971c1. Scored by `make followups-score` (`eval/followups.py`,
   same two-level bootstrap and settings as the main analysis, separate streams) into
   `results/analysis/followup_*.parquet`, plus `gf_knn_diag.json`. Results are in
   docs/REPORT.md section 7, generated; none is a benchmark row.
-- **Timing pass launched** at 18:21 UTC from a third clean worktree at d2fa9e2 (own
+- **Timing pass launched** at 18:21 UTC from a third clean worktree at 1502a8e (own
   environments, data read from the volume), with the follow-ups finished and nothing else
   computing. During it only text was edited: no analysis, tests or report rendering ran
   (they would share the CPU quota); the GitHub push and CI check wait for its end.
@@ -2293,7 +2293,7 @@ therefore covers full-data runs only.
 ### Timing pass finished; report regenerated (2026-12-10)
 
 - **The timing pass ended at 07:01 UTC with exit status 0:** 36 of 36 runs complete, every
-  run with `concurrent_jobs: 1` and a clean tree at d2fa9e2 (checked in
+  run with `concurrent_jobs: 1` and a clean tree at 1502a8e (checked in
   `results/timing/timings.parquet`). No stop file was written; billed $14.26 at its end
   (guard log), under the $22 launch stop. Two sessions were closed while it ran; it ran in
   tmux and was not touched.
@@ -2348,7 +2348,7 @@ every score in the release documents is generated (see "How the documents are ge
 - **`make score` reproduces the committed summary.** All 1,161 runs were rescored on the
   Mac; `results/summary.parquet` has the same SHA-256 as the committed file.
 - **`make report`:** see "make report on the Mac" below.
-- **GitHub CI.** The `ci` run for `85d9c05` (the Stage 7 tip of `main`) completed with
+- **GitHub CI.** The `ci` run for `423bd74` (the Stage 7 tip of `main`) completed with
   conclusion `success` (`gh run list`, run 48493207131). This closes the Stage 7
   follow-up.
 
@@ -2430,7 +2430,7 @@ every score in the release documents is generated (see "How the documents are ge
 
 ### Fresh-clone reproducibility check (2026-12-10)
 
-- **What was run.** `git clone` of commit `d6ed111` into a temporary directory, then
+- **What was run.** `git clone` of commit `92f427a` into a temporary directory, then
   `scripts/repro_check.py run` there: `make setup`, `make data` (all three datasets
   downloaded again from their sources), `make check`, `make splits`, then the 31 D1
   baseline runs of seed 0 on the OOD split (B0 at full data; B1 to B5 at full data and
@@ -2522,7 +2522,7 @@ result file changed; every new number is generated.
   Tests: `tests/test_data_build.py` (the unchanged-content test was confirmed to fail on
   the old code). `scripts/repro_check.py` now has a step that fails if the tree is not
   clean after `make data`.
-- **Fresh-clone check rerun (2026-12-10)** on a new clone of commit `6758156`, which has
+- **Fresh-clone check rerun (2026-12-10)** on a new clone of commit `1354603`, which has
   the `make data` fix. `make setup`, `make data`, the new "tree clean after make data"
   step, `make check` and `make splits` passed, and all 31 D1 seed-0 OOD baseline
   prediction files are again byte-identical to the stored runs (0 mismatches).
@@ -2628,7 +2628,7 @@ number of D3 test donors and their cell counts (below), and every main result.
 
 ### Result of the donor-level sensitivity analysis (2026-12-10, post-hoc)
 
-Run once, as planned above, with `make donor-sensitivity` (commit `d19a026` holds the
+Run once, as planned above, with `make donor-sensitivity` (commit `ca3e701` holds the
 code and tests; they were committed before the run). No method choice was changed after
 the result was seen.
 
@@ -2676,3 +2676,31 @@ the result was seen.
   some sentences elsewhere were shortened (the note on L1 fits in the cost section, a few
   framing sentences). No finding or caveat was removed; the L1 detail remains in the
   README and the report.
+
+## 2026-12-10: Git history rewritten before release
+
+Done at MJ's request with `git-filter-repo`, on all branches and tags. Nothing was pushed
+by this step.
+
+- **What changed.** (1) The author and committer email of every commit was changed to
+  MJ's GitHub no-reply address; names are unchanged. (2) The local assistant
+  configuration files, `CLAUDE.md` and `.claude/`, were removed from every commit; they
+  stay on MJ's machine, untracked. (3) The co-author trailer lines were removed from
+  commit messages. Nothing else in any commit was changed.
+- **Dates are preserved.** Every author date and committer date is the same as before,
+  including the commits that recorded the predictions (Stage 0) and the analysis plans
+  (Stage 7, and the post-hoc donor-level plan), so "written before the results" can
+  still be checked from the history.
+- **Every commit ID changed.** `docs/COMMIT_MAP.tsv` maps each old ID to its new one.
+  One commit ("Add engineering skill to the repo", 2026-12-01) held only the removed
+  files, so it no longer exists; its new ID in the map is all zeros.
+- **IDs in the docs were updated** to the new IDs: this file, `docs/STAGE7_SUMMARY.md`
+  and `docs/repro_check.json` (30 citations; the README's fresh-clone commit is
+  generated from that JSON). The fresh-clone check itself was run on the old commit;
+  the new commit of the same name differs from it only by the removed files.
+- **IDs under `results/` were not changed.** The saved run records, the timing table and
+  the summary keep the old IDs as the runs recorded them. Use the map to find the
+  matching commit.
+- **Consequence for the remote.** The history on GitHub (`origin/main`, up to the Stage 7
+  commit) is the old one. Replacing it needs a force push, which is MJ's to do. A
+  backup of the old history is kept outside the repository as a git bundle.
