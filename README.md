@@ -5,6 +5,8 @@
 Do single-cell foundation models beat simple baselines at labelling cell types, when the
 test cells come from donors or sequencing technologies the model has never seen?
 
+The write-up is published as an article: [Single-cell foundation models against simple baselines: the winner depended on the dataset](https://medium.com/@mjt.ghasemi/single-cell-foundation-models-against-simple-baselines-the-winner-depended-on-the-dataset-2eca71daf7ad).
+
 **The answer depends on the dataset.** On pancreas cells from unseen sequencing
 technologies (D1), the simple baselines win: logistic regression scores 0.858
 macro-F1 with full labels and fine-tuned scGPT 0.828, and logistic regression

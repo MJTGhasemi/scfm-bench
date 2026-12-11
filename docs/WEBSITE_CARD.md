@@ -28,4 +28,4 @@ Links:    Article | Code
   two explains the difference is not shown.
 - The cost is one run with full labels at 0.90 USD per hour, from the
   published checkpoint. Pretraining is not included.
-- Links: Article is docs/ARTICLE.md (not published yet). Code is this repository.
+- Links: Article is <https://medium.com/@mjt.ghasemi/single-cell-foundation-models-against-simple-baselines-the-winner-depended-on-the-dataset-2eca71daf7ad>. Code is <https://github.com/MJTGhasemi/scfm-bench>.
