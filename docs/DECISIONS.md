@@ -2566,7 +2566,7 @@ result file changed; every new number is generated.
   the Stage 7 entry of this file now points to the rules in `docs/PLAN.md` section 12
   (which holds the full text of the rules), and the repository layout in `docs/PLAN.md`
   section 7 says the file is kept locally. The plan's setup steps that mention copying
-  section 12 into `CLAUDE.md` are left as written. Earlier commits still contain both.
+  section 12 into `CLAUDE.md` are left as written.
 - The temporary clones used for the fresh-clone checks were deleted.
 
 ## 2026-12-10: Post-hoc changes after an outside review (before release)
