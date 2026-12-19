@@ -2704,3 +2704,285 @@ by this step.
 - **Consequence for the remote.** The history on GitHub (`origin/main`, up to the Stage 7
   commit) is the old one. Replacing it needs a force push, which is MJ's to do. A
   backup of the old history is kept outside the repository as a git bundle.
+
+## 2026-12-19: Stage 9 (plan)
+
+Planning only, on MJ's Mac. No dataset was downloaded, no model was run and no compute
+was rented. The plan is `docs/PLAN_STAGE9.md`. This entry logs what was verified, from
+where, and what could not be verified. All web sources were read on 2026-12-19.
+
+**How the verification was done.** Five research agents read the official sources (one
+for the dataset, one per model). I then rechecked the items the plan leans on against the
+sources myself; those are marked "(rechecked)". Items without the mark rest on an agent's
+report of the named source.
+
+**One incident.** While fetching CellPLM's small config file, a Dropbox link with `dl=1`
+redirected to an archive of the whole CellPLM folder (weights and demo datasets). About
+491 MB of 2.32 GB arrived before the agent stopped it; the partial file was deleted and
+nothing in it was opened. It was outside the project directory. No other weights or
+count matrices were downloaded; small metadata and supplementary tables were, into the
+session's scratch directory.
+
+### D1-donor: counted from `data/`
+
+- `data/processed/d1-pancreas.h5ad`, `obs` only: 4 inDrop donors (inDrop1 to inDrop4),
+  8,506 cells, 10 cell types; cells per class and donor are in the plan, section 3a, and
+  equal the "train-side cells per class and per donor" table of `docs/splits.md`. The raw
+  source file has the same counts for these 10 types; its four other types (epsilon,
+  mast, schwann, t_cell) were dropped in Stage 1.
+- The four leave-one-donor-out folds were tabulated from the same file; the smallest
+  training class is macrophage with 24 or 31 cells, so the 10-training-cell rule removes
+  nothing.
+
+### D4: Ding et al. 2020 (verified)
+
+- **Citation (rechecked).** Crossref, `https://api.crossref.org/works/10.1038/s41587-020-0465-8`:
+  "Systematic comparison of single-cell and single-nucleus RNA-sequencing methods",
+  Nature Biotechnology 38, 737-746, published online 2020-04-06. PMID 32341560. An author
+  correction exists (10.1038/s41587-020-0534-z); it was not read.
+- **GEO (rechecked for the file listing).** GSE132044,
+  `https://ftp.ncbi.nlm.nih.gov/geo/series/GSE132nnn/GSE132044/suppl/`:
+  `GSE132044_pbmc_hg38_count_matrix.mtx.gz` (127,509,347 bytes),
+  `GSE132044_pbmc_hg38_cell.tsv.gz` (212,165 bytes; 44,615 cell names, no other column),
+  `GSE132044_pbmc_hg38_gene.tsv.gz` (238,709 bytes; 33,694 genes as `ENSG_symbol`). No
+  account needed. No labels. The record has no licence field.
+- **GEO, what the matrices hold.** Data-processing field of the series record: "UMI count
+  matrices for 3'-end methods and read count matrices for Smart-seq2"; reference "hg38
+  (GRCh38) for human PBMCs".
+- **Single Cell Portal.** The paper's data statement names GSE132044 and SCP424, SCP425,
+  SCP426. SCP424 ("Single Cell Comparison: PBMC data", API
+  `https://singlecell.broadinstitute.org/single_cell/api/v1/site/studies/SCP424`): public,
+  31,021 cells, 33,694 genes. File download returned HTTP 401 without sign-in. Files
+  listed: `meta.txt`, `counts.umi.txt.gz` ("Raw UMI count data"), `counts.read.txt.gz`
+  ("Raw read count data"), cell and gene name files, `map.CPM.names.Count.names.txt`,
+  Smart-seq2 RSEM TPM files, a log-normalised matrix. Per-cell annotations (`CellType`,
+  `Method`, `Experiment`) are readable without sign-in through the visualisation API; the
+  label table in the plan was tabulated from it.
+- **SCP terms** (`https://singlecell.broadinstitute.org/single_cell/terms_of_service`):
+  data of a public study "will be made available for unrestricted public view,
+  redistribution and reuse"; "anyone logged into SCP can download related data".
+- **Cell counts.** Per library, the GEO cell names equal the "before sampling" column and
+  the SCP labelled cells the "after sampling cells" column of the paper's Supplementary
+  Table 2 (`41587_2020_465_MOESM3_ESM.xlsx`).
+- **Design.** GEO overall design and the paper's Methods (read from PMC7289686): two PBMC
+  experiments on different days, each starting from one sample; PBMC1 has a second 10x v2
+  run ("B") and a 10x v3 run from an identical aliquot on another day, and a second
+  Seq-Well run; no sci-RNA-seq for PBMC.
+- **Labels.** Values of the SCP `CellType` annotation: Cytotoxic T cell, CD4+ T cell,
+  CD14+ monocyte, B cell, Megakaryocyte, CD16+ monocyte, Natural killer cell, Dendritic
+  cell, Plasmacytoid dendritic cell, Unassigned (46 cells). Assigned per library by
+  Louvain clustering and marker-gene scores (paper Methods); the SCP description says
+  they are "the individual level cell type annotations, not the Harmony analysis".
+- **Not on CELLxGENE.** The collections API
+  (`https://api.cellxgene.cziscience.com/curation/v1/collections`, 415 collections) has no
+  entry with the paper's DOI, the preprint DOI, the accessions or the title.
+- **scGPT overlap for D4 (rechecked).** The stored Census 2023-05-15 dataset table
+  (`scripts/pretraining_overlap/datasets_2023-05-15.csv`) has no row matching the paper's
+  DOI, the preprint DOI (10.1101/632216) or either title. Same limits as the Stage 5
+  check: a stand-in build, by study and not by cell.
+- **Geneformer overlap for D4 (rechecked).** Supplementary Table 1 of the Genecorpus-104M
+  paper (`43588_2026_972_MOESM3_ESM.xlsx`, from the publisher) has no row with the
+  paper's DOI and three rows with the preprint DOI: `https://doi.org/10.1101/632216`
+  with 97,425, 17,390 and 766 cells, organ "immune". The table does not say which data
+  these rows are. D4 is treated as probably seen by Geneformer V2.
+
+### D4: not verified
+
+- A licence for the GEO deposit (none is stated); NCBI's general disclaimer page did not
+  open.
+- The number of donors. GEO sample records give PBMC1 as male and PBMC2 as female (read
+  for 2,499 of 3,986 sample records, no exception); no source says "donor".
+- The contents of every SCP424 file (sign-in needed): the columns of `meta.txt`; whether
+  the two count files hold integer, unsampled counts for exactly the labelled cells;
+  whether the name mapping is complete.
+- Whether the GEO matrix is the unsampled data (inferred from the Table S2 match).
+- That SCP's "Megakaryocyte" is the paper's "Platelet" (Supplementary Table 10).
+- The annotation release behind the "GRCh38 v1.2.0 Cell Ranger reference".
+- The contents of the SeuratData package `pbmcsca` (index entry only: 31,021 cells,
+  "License: CC BY 4.0"). It is a repackaged copy, not a primary source.
+- A formal link between the preprint (10.1101/632216) and the paper in Crossref or
+  bioRxiv; the link rests on authors, title and the SCP study's own citation.
+
+### UCE (verified)
+
+- **Repository.** `https://github.com/snap-stanford/UCE`, head `9c416007be15ad6753dc84af4468c1dc10421ab9`
+  (2026-07-08). Code licence MIT (rechecked: `LICENSE` at that commit).
+- **Paper.** Rosen, Roohani et al., "Universal cell embedding provides a foundation model
+  for cell biology", Nature 656, 183-191 (2026), DOI 10.1038/s41586-026-10689-z (Crossref).
+  Preprint 10.1101/2023.11.28.568918.
+- **Checkpoints (rechecked: figshare API, `https://api.figshare.com/v2/articles/24320806`).**
+  Record DOI 10.6084/m9.figshare.24320806 (v5). `33l_8ep_1024t_1280.torch` 5,686,283,829
+  bytes, MD5 eed62d4fe51873c87bcf9660faa07707; `4layer_model.torch` 3,403,514,339 bytes,
+  MD5 3e2f59d6da6eaa5396aa297edfcec08f; `all_tokens.torch` 2,979,205,876 bytes, MD5
+  3523ea431c403f95701b6eeb0c30b997; `protein_embeddings.tar.gz` 2,735,410,523 bytes, MD5
+  6756d7fa8348e0f70b5e5b11e324f023; `species_chrom.csv` 4,097,781 bytes;
+  `species_offsets.pkl` 139 bytes. README: "The script defaults to the pretrained 4-layer
+  model. For running the pretrained 33-layer model from the paper ... set `--nlayers 33`."
+- **Weights licence (rechecked).** DataCite for the record DOI: "Creative Commons
+  Attribution 4.0 International" (`cc-by-4.0`). The figshare API's own licence field is
+  empty for this record.
+- **Access.** `https://ndownloader.figshare.com/files/<id>` serves the files without an
+  account. The URLs hard-coded in `evaluate.py` (`figshare.com/ndownloader/...`) returned
+  an empty challenge response to scripted clients, which leaves 0-byte files.
+- **Requirements.** `requirements.txt`: torch==2.1.1, accelerate==0.24.0, scanpy==1.10.2,
+  numpy==1.26.4. Author (issue 65): Python 3.10 or 3.11.
+- **Input and output.** README: `.X` holds counts, `.var_names` gene names, "not
+  ENSEMBLIDs". 1,024 genes sampled per cell with replacement in proportion to log1p
+  counts; pad length 1,536; output `obsm["X_uce"]`, 1,280 dimensions, unit length.
+  Sampling uses NumPy's global generator with no seed in the repository. `--filter`
+  (genes in at least 10 cells, cells with at least 25 genes) is on by default and, being
+  `type=bool`, cannot be turned off from the command line.
+- **GPU.** README: "For the 33 layer model, on a 80GB GPU, you should use 25. For a 4
+  layer model on the same GPU, you can use 100." Author (issue 9): "On an A100 (80GB) it
+  takes less than 5 minutes to embed the demo dataset."
+- **Pretraining corpus (rechecked for the absence of our studies).** Supplementary
+  Table 16 of the Nature paper (`41586_2026_10689_MOESM4_ESM.xlsx`): 313 datasets, 285
+  from CELLxGENE. No row matches Baron, Muraro, Grün, Lawlor, Segerstolpe, Oetjen,
+  Freytag, Sun, Schirmer, Ding or a 10x 10k PBMC title; the 285 CELLxGENE dataset IDs
+  resolve to collections whose DOIs include none of ours. Other pancreas, blood and
+  marrow datasets, and Tabula Sapiens, are in the corpus.
+
+### UCE: not verified
+
+- Memory or speed on a 24 GB GPU or an RTX 4090, and any speed for the 33-layer model.
+  One user post (issue 41) reports the 33-layer model running on a 24 GB A30 at batch 25,
+  without memory figures.
+- Which model the "less than 5 minutes" statement refers to.
+- The Census build used for pretraining (paper: 2023-07-10; the authors' script:
+  2023-04-25).
+- Whether cells of our studies are inside the integrated atlases of the corpus.
+- Whether torch 2.1.1 runs on the pod's driver.
+
+### TranscriptFormer (verified)
+
+- **Repository.** `https://github.com/czi-ai/transcriptformer`, tag `v0.6.1` at
+  `c943a89a4de9511a8ab1010715bf1cfa8827cc99`; PyPI `transcriptformer` 0.6.1 (2025-11-06,
+  Python >= 3.11, torch==2.5.1). Head of main (`2ce3b4a`, 2026-11-23) differs only by a
+  torch pin of 2.13.0. Code licence MIT (rechecked: `LICENSE.md`).
+- **Paper.** Pearce et al., Science 393, aec8514 (2026), DOI 10.1126/science.aec8514;
+  preprint 10.1101/2025.04.25.650731 (v2, 2025-10-11).
+- **Checkpoints (rechecked for TF-Sapiens).**
+  `https://czi-transcriptformer.s3.amazonaws.com/weights/tf_sapiens.tar.gz`,
+  1,819,975,447 bytes, HTTP 200 without credentials. Also `tf_exemplar` (4,102,873,511
+  bytes) and `tf_metazoa` (6,341,673,215 bytes). All three: 12 layers, 16 heads, model
+  dimension 2,048, 2,047 gene tokens plus one assay token (`config.json`). Model card
+  (`https://virtualcellmodels.cziscience.com/model/transcriptformer`): TF-Sapiens
+  "Trained for human-only tasks."; "License: MIT License", with the platform's
+  acceptable-use policy.
+- **GPU (rechecked).** README: "GPU (A100 40GB recommended) for efficient inference and
+  embedding extraction." and "Can also use a GPU with a lower amount of VRAM (16GB) by
+  setting the inference batch size to 1-4." Default batch size 8.
+- **Input and output.** README: raw counts ("unnormalized count data"), `var` column
+  `ensembl_id`; counts clipped at 30 by default; output `obsm["embeddings"]`, 2,048
+  dimensions. The checkpoints' `aux_cols` is "assay".
+- **Pretraining corpus (rechecked for Muraro).** Preprint Extended Data Table 1
+  (`media-1.xlsx` of v2): 644 human and 88 mouse CELLxGENE datasets. It lists dataset
+  `b07e5164-baf6-43d2-bdba-5a249d0da879` (the "Muraro Pancreas" collection, CEL-seq2) as
+  "Pretraining" with 2,126 cells. None of the other ten studies' DOIs belongs to a
+  dataset of the table (matched through the current portal's metadata).
+
+### TranscriptFormer: not verified
+
+- Memory or speed on an RTX 4090, and any time per 10,000 cells. A tutorial notebook's
+  saved log shows about 8 batches per second on an unnamed GPU.
+- The assay vocabulary and what happens without `obs["assay"]` (read from code; the
+  vocabulary file is inside the weights archive).
+- Which CELLxGENE snapshot the training data came from; five human dataset IDs of the
+  table no longer resolve on the portal.
+- The Science full text and supplement (the publisher's page did not open).
+- Read from code and not run: genes beyond 2,047 are cut in `var` order, not by
+  expression; mean pooling divides by the full sequence length.
+- Whether cells of our studies are inside the atlases of the corpus (Tabula Sapiens,
+  Human Cell Landscape and others).
+
+### CellPLM (verified; not recommended)
+
+- **Repository.** `https://github.com/OmicsML/CellPLM`, head `b59ee7688b1bd2a745856a610248b46f15019a22`
+  (2024-03-28); PyPI `cellplm` 0.1.0.post2. Code licence BSD-2-Clause (rechecked). No
+  licence statement for the weights.
+- **Checkpoints.** Dropbox folder linked from the README: `20230926_85M.best.ckpt`
+  (907,020,069 bytes) and `20231027_85M.best.ckpt` (906,500,243 bytes), no checksums.
+  README (rechecked): "The latest version is `20230926_85M`"; the embedding tutorial uses
+  `20231027_85M`.
+- **Pretraining data (rechecked).** Maintainer, issue 5: "we have trained a new version
+  of the model with CellxGene Census LTS 2023-05-15. Therefore, any checkpoints after
+  September was based on this data source." Issue 18: "we do not plan to release the
+  exact data we used for the model we trained". The paper's own list (Table 6) therefore
+  describes another model.
+- **Cross-cell attention.** Paper: the cells of a sample are the tokens. Code
+  (`pipeline/cell_embedding.py`, `utils/data.py`): without `obs["batch"]` all cells form
+  one sequence; `batch_size` is the number of cells per sequence. A cell's embedding
+  therefore depends on the cells embedded with it.
+- **Speed.** Paper Table 1: 0.85 s for 48,082 cells on an A100 40 GB.
+- **Not verified:** the pretraining cells of the released checkpoints; which checkpoint is
+  current; a weights licence; memory on 24 GB; whether it runs on current torch.
+
+### scFoundation (verified; not recommended)
+
+- **Repository.** `https://github.com/biomap-research/scFoundation`, head
+  `397631c495eddf9ad6644fc00c6ea8139e651245` (2025-11-23). Paper: Hao et al., Nature
+  Methods 21, 1481-1491 (2024), DOI 10.1038/s41592-024-02305-7.
+- **Licence (rechecked).** Code Apache-2.0. Weights under `MODEL_LICENSE`: "a
+  non-exclusive, worldwide, non-transferable, non-sublicensable, revocable, royalty-free
+  copyright license to use the Software solely for your non-commercial research
+  purposes."
+- **Checkpoint.** `models.ckpt` on a SharePoint folder linked from `model/README.md`;
+  1,432,587,886 bytes by the folder listing; no checksum; the link has been replaced
+  several times (issues 20, 46, 58, 65, 76). The landing page opened without login; the
+  download itself was not tried. No requirements file or version pins.
+- **GPU.** Collaborator, issue 33: "We recommend using A100 40G or 80G for local
+  inference." The script embeds one cell per forward pass. Hosted API: "Approximately
+  0.5-1 minute for 1,000 cells."
+- **Pretraining corpus (rechecked).** Supplementary Data 1 and 2
+  (`41592_2024_2305_MOESM4_ESM.xlsx`, `..._MOESM5_ESM.xlsx`): 25 rows `DISCO-GSE120221`
+  (Oetjen 2018, the D2 training side); 21 rows `HCA-MultipleSclerosisLineageDiversity`,
+  "Single-nucleus RNA sequencing of human cortex affected by multiple sclerosis"
+  (Schirmer 2019, D3); 4 rows `HCA-scRNAseqSystemicComparison`, "Systematic comparative
+  analysis of single cell RNA-sequencing methods", PMID 32341560 (Ding 2020, D4; samples
+  named PBMC1 and PBMC2). No row for the five D1 studies, Freytag or Sun.
+- **Annotation in the paper** uses a fine-tuned encoder layer plus a head (peer review
+  file), not frozen embeddings.
+- **Not verified:** whether the weights download without login; memory or speed on 24 GB;
+  the recommended settings for annotation embeddings; whether a public portfolio
+  benchmark is "non-commercial research" under the model licence (a legal judgement).
+
+### Recommendation (mine, for MJ to decide)
+
+- **Add UCE and TranscriptFormer (TF-Sapiens).** UCE: open licence, open download, none
+  of our studies in its training list. TranscriptFormer: MIT, open download, runs on
+  16 GB by the authors' statement, maintained and pinned; Muraro 2016 is in its
+  pretraining data, so its D1 CEL-seq2 results carry the overlap mark.
+- **scFoundation out:** non-commercial, revocable weights licence; 40 to 80 GB
+  recommended; unstable, unchecksummed download; overlap with D2, D3 and D4.
+- **CellPLM out:** pretraining data of the released checkpoints undisclosed; embeddings
+  depend on co-embedded cells; no weights licence; unmaintained.
+
+### Choices made in the plan (mine; each is open to MJ)
+
+- **D1-donor is leave-one-donor-out with four folds**, validation donor fixed by name
+  order, and each fold's model is also scored on the four other technologies. The second
+  point is what lets donor shift and technology shift be compared on identical models.
+- **D4 trains on PBMC1 10x v2 run A, validates on run B**, and has three test groups
+  (other technologies on the same sample; the same technology on the other experiment;
+  both). Chosen from the label table only.
+- **D4 source: SCP424 through MJ's sign-in**, a deviation from "`make data` reproduces
+  every dataset from scratch".
+- **UCE's main checkpoint is the 33-layer model** (the paper's), with one fixed sampling
+  seed for all runs.
+- **Donor-level inference:** pre-specified on D3 (12 donors); on D1-donor a consistency
+  requirement across the four donors, because no donor-level test can be significant with
+  four; none on D4.
+- **Predictions E1 to E3** are drafts for MJ to edit; they are to be committed to the
+  README before any Stage 9 run.
+- **Forecast:** about $25 at the point estimate and $37 with the 1.5 margin, at the
+  v1.0 pod price; proposed stops $40 (no new launch) and $45 (hard). The UCE and
+  TranscriptFormer embedding times in it are assumptions, to be replaced by the smoke
+  measurement before any grid (the gate in the plan, section 9).
+
+### Follow-ups
+
+- MJ: edit E1 to E3; decide the D4 source, the UCE checkpoint and seed handling, whether
+  B3 to B5 run on the new test sets, and the spend stops.
+- 9a: settle the D4 VERIFY items by opening the SCP files.
+- 9c: the embedding cache needs its file lock before head runs go in parallel (open
+  since Stage 5).
