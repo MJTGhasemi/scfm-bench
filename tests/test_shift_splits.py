@@ -24,23 +24,8 @@ from scfm_bench.splits.report import render_report
 from scfm_bench.splits.spec import ShiftSplitSpec, SplitsConfig
 from scfm_bench.splits.split import Split, SplitError
 
-from .conftest import NAME, splits_config
-
-SHIFT = {
-    "name": "fixture-shift",
-    "dataset": NAME,
-    "directory": "fixture-shift/f1",
-    "description": "Train on donors 0 and 1, validate on 2; two test groups.",
-    "col": DONOR_COL,
-    "train": ["donor_0", "donor_1"],
-    "val": ["donor_2"],
-    "test": {"near": ["donor_3"], "far": ["donor_4"]},
-}
-
-
-def _config(tmp_path: Path, **changes: object) -> SplitsConfig:
-    base = splits_config(tmp_path).model_dump(mode="json")
-    return SplitsConfig.model_validate({**base, "shift_splits": [{**SHIFT, **changes}]})
+from .conftest import NAME, SHIFT
+from .conftest import shift_config as _config
 
 
 def test_whole_values_go_to_one_side_and_groups_partition_test(

@@ -111,6 +111,34 @@ def is_complete(run_dir: Path) -> bool:
     return record.status == STATUS_COMPLETE
 
 
+def predictions_intact(run_dir: Path) -> bool:
+    """True when a complete run's saved predictions have the hash its record holds."""
+    record = RunRecord.model_validate_json((run_dir / RUN_RECORD_FILE).read_text())
+    return file_sha256(run_dir / PREDICTIONS_FILE) == record.predictions_sha256
+
+
+def check_resumable(run_dir: Path) -> bool:
+    """Whether the run in `run_dir` is done and can be skipped.
+
+    Returns:
+        True for a complete run whose predictions pass their hash check; False when the
+        run is missing or incomplete and has to be made.
+
+    Raises:
+        ValueError: if the run is marked complete but its predictions do not match the
+            hash in `run.json`. Nothing is deleted: removing a result needs approval.
+    """
+    if not is_complete(run_dir):
+        return False
+    if not predictions_intact(run_dir):
+        raise ValueError(
+            f"{run_dir} is marked complete, but {PREDICTIONS_FILE} does not match the hash "
+            f"in {RUN_RECORD_FILE}; the predictions were changed after the run. Nothing was "
+            "deleted or rerun: remove the directory deliberately to make the run again"
+        )
+    return True
+
+
 @dataclass(frozen=True)
 class LoadedData:
     adata: AnnData
@@ -313,7 +341,7 @@ def run(
     concurrent_jobs: int = 1,
     compute_config: Path = DEFAULT_COMPUTE_CONFIG,
 ) -> RunOutcome:
-    """Execute one run, or skip it if a complete record already exists.
+    """Execute one run, or skip it if it is complete and its predictions pass their hash check.
 
     `concurrent_jobs` is recorded only: the number of runs the caller executes at once.
     For a model that uses the GPU, GPU fields are recorded with the price in
@@ -325,7 +353,8 @@ def run(
     Raises:
         ValueError: on an invalid dataset, split, model kind or model output, or a
             few-shot run whose full-data run is missing (see `few_shot_model_config`),
-            or a regime the model does not implement.
+            a regime the model does not implement, or an existing complete run whose
+            predictions fail their hash check (see `check_resumable`).
         ConfigError: if a GPU model runs and the compute config is missing or invalid.
     """
     kind = model_class(config.model)
@@ -336,8 +365,8 @@ def run(
         )
     run_id = make_run_id(config, seed)
     run_dir = results_dir / run_id
-    if is_complete(run_dir):
-        logger.info("skip %s: already complete", run_id)
+    if check_resumable(run_dir):
+        logger.info("skip %s: already complete, predictions match their hash", run_id)
         return RunOutcome(run_dir, skipped=True)
 
     model_config, hyperparameters_from = config.model, None

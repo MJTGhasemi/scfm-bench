@@ -1,4 +1,4 @@
-.PHONY: donor-sensitivity release-docs repro-check analysis followups-prepare followups-score timing-forecast timing-collect fm-default pilot pilot-tokens setup test lint format typecheck check smoke data splits splits-proposal majority baselines fm score sanity report setup-scgpt test-scgpt setup-geneformer test-geneformer fm-geneformer
+.PHONY: stage9-majority stage9-baselines stage9-launch stage9-timing stage9-forecast donor-sensitivity release-docs repro-check analysis followups-prepare followups-score timing-forecast timing-collect fm-default pilot pilot-tokens setup test lint format typecheck check smoke data splits splits-proposal majority baselines fm score sanity report setup-scgpt test-scgpt setup-geneformer test-geneformer fm-geneformer
 
 # The scvi extra (scvi-tools, PyTorch) is needed by baseline B5 only. CI installs without
 # it (`make setup EXTRAS=`) and skips the B5 tests.
@@ -192,3 +192,31 @@ release-docs:
 # STORED. Writes OUT (docs/repro_check.json in the working repository).
 repro-check:
 	python3 scripts/repro_check.py run --stored $(STORED) --out $(OUT)
+
+# Stage 9, block A (docs/PLAN_STAGE9.md section 6): B0 to B5 on the four D1-donor folds and
+# on D4, 755 runs, CPU. Resumable: a complete run whose saved predictions match the hash in
+# its record is skipped; one that fails that check stops the grid and nothing is deleted.
+# Needs a clean git tree. `make stage9-launch` starts `stage9-baselines` detached from the
+# terminal, under caffeinate, with its log in results/logs/ (scripts/launch_stage9_baselines.sh);
+# running it again after an interruption resumes. JOBS as for `baselines`.
+STAGE9_SPLITS = d1-donor-f1 d1-donor-f2 d1-donor-f3 d1-donor-f4 d4-pbmc
+
+stage9-majority:
+	for d in $(STAGE9_SPLITS); do \
+		uv run python -m scfm_bench.runner --config configs/runs/majority_$$d.yaml --seed 0 || exit 1; \
+	done
+
+stage9-baselines: stage9-majority
+	uv run python -m scfm_bench.grid --config configs/experiment_stage9_baselines.yaml $(if $(JOBS),--jobs $(JOBS))
+
+stage9-launch:
+	sh scripts/launch_stage9_baselines.sh $(JOBS)
+
+# Before the launch: one full-data run and one k=100 run of every baseline on one D1-donor
+# fold and on D4, alone, into results/timing_stage9/ (never results/runs/), then the
+# forecast of the 755 runs from those measured times (scripts/stage9_baseline_timing.py).
+stage9-timing:
+	uv run python scripts/stage9_baseline_timing.py run
+
+stage9-forecast:
+	uv run python scripts/stage9_baseline_timing.py forecast

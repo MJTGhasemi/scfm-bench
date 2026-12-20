@@ -3224,3 +3224,72 @@ made or scored: at this commit `results/runs/` holds no run of `d4-pbmc` or of a
    release 107 by Ensembl ID, as for D3; the source's own symbols are not used. The
    annotation release behind the source's identifiers stays unverified, as logged in 9a;
    it does not affect the build.
+
+## 2026-12-20: Stage 9b (baselines on the new test sets)
+
+MJ asked for sub-stage 9b only: block A (B0 to B5, 755 runs) on this Mac, CPU, with a
+timing pass and a forecast first (stop and ask above 12 hours), a launcher that survives
+a closed terminal or an idle Mac, and the scorer taught about test groups, with tests,
+before any run is scored.
+
+### Choices made before any run (code and configs committed before the timing pass)
+
+- **Scorer: a new scope, `test_group`.** A run of a split with several named test groups
+  gets one summary row per group (`scope` = `test_group`, `group` = the group's name),
+  with macro-F1 averaged over the classes that have test support in that group (plan
+  section 3, "Scoring"). The group of a test cell is read from the split's frozen
+  `test_groups.csv`, verified against the hash in `splits.json`; it never comes from the
+  predictions file. The scorer refuses a run whose predicted cells are not exactly the
+  cells of the groups, each once.
+  - Which datasets have test groups is stated in `configs/scoring.yaml`
+    (`test_group_datasets`), not detected from the split directory. Reason: a Stage 9 run
+    whose split directory lost its test groups is then an error and is not scored
+    silently as an ordinary run; and the v1.0 datasets take exactly the code path they
+    took before. Alternative rejected: detect `test_groups.csv` from the run's split
+    directory, which fails open.
+  - The pooled `test` row is still written for these runs (all test groups together). It
+    is not a headline of any Stage 9 split and no prediction refers to it; the headline
+    rows are the `test_group` rows. It is kept because the v1.0 tables and checks read
+    that scope, and a run without it would need special cases there.
+  - The secondary per-technology (D1-donor) and per-library (D4) scores use the existing
+    `group` scope: `batch`, classes with at least 20 test cells in the group, as for D1
+    in v1.0.
+  - `eval/score.py` is still the only code that reads test labels after a run.
+- **Sanity check within test groups.** `report/sanity.py` checks, per test group, that
+  every baseline run scores above B0 on that group. The existing check on the pooled
+  test set is unchanged and also covers the new splits.
+- **The scorer was checked against v1.0 before any Stage 9 run existed:** all 1,161 v1.0
+  runs rescored with the new code into a scratch file give a table equal to the committed
+  `results/summary.parquet` (`pandas.testing.assert_frame_equal`, exact).
+- **Run names.** Each new split is a run-time dataset of its own (`d1-donor-f1` to
+  `d1-donor-f4`, `d4-pbmc`; `configs/runs/*.dataset.yaml`) pointing at the processed file
+  it divides and at its split directory, with split `ood` (these splits have no IID
+  side). The model files are the v1.0 ones, byte for byte; a test compares the resolved
+  model configs of the two grids.
+  - Consequence, stated and not changed: B2's few-shot footnote ("rank rule chosen on D1
+    validation") is attached by the model file to dataset `d1-pancreas` only, so it does
+    not appear on the `d1-donor-f*` rows, although the rule was chosen on that data's
+    v1.0 validation donor. Changing the model file would break "configs unchanged"; the
+    Stage 9 write-up (9e) has to say it. Follow-up below.
+- **Resumable launcher.** `make stage9-launch` starts `make stage9-baselines` under
+  `nohup` and `caffeinate -i -m -s`, with the log in `results/logs/stage9_baselines.log`.
+  The grid and the runner now skip a run only if it is complete **and** its saved
+  predictions match the hash in its `run.json` (`runner.check_resumable`); before, a
+  complete record was enough.
+  - A complete run that fails the hash check stops the grid with a message and nothing is
+    deleted or rerun, because deleting a result needs MJ's approval. This is my reading
+    of "skip runs whose saved predictions exist and pass their hash check"; the
+    alternative (delete and rerun automatically) was rejected for that reason.
+  - `caffeinate -s` holds off system sleep on AC power only. With the lid closed on
+    battery the Mac sleeps; the grid is suspended, not killed, and goes on at wake-up.
+- **Timing pass before the launch** (`scripts/stage9_baseline_timing.py`): one full-data
+  run and one k=100 run of each baseline on `d1-donor-f1` and on `d4-pbmc`, seed 0, one at
+  a time, into `results/timing_stage9/` with its own empty scVI cache. Those runs are
+  never scored and are made again by the grid. The forecast scales the full-data time of
+  the timed fold to the other folds by training cells and takes k=100 as the cost of
+  every few-shot budget.
+
+### Follow-ups
+
+- 9e: state in the Stage 9 write-up that B2's few-shot rank rule was chosen on D1
+  validation data, for the `d1-donor-f*` rows too (the footnote is not attached there).

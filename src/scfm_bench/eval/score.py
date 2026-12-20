@@ -8,6 +8,9 @@ and rebuilds the summary table. Scoring rules (docs/DECISIONS.md):
     absent from test still counts as an error on the true class.
   - Group scores (D1: per technology) average over the classes with enough test cells in
     the group. The group of a test cell is joined from the dataset by barcode.
+  - A split with several named test groups (Stage 9) gets one row per test group,
+    averaged over the classes with test support in that group. The group of a test cell
+    comes from the split's frozen `test_groups.csv`, never from the predictions.
   - IID runs get a second row averaged over the classes scored in the same dataset's OOD
     test set, so the robustness gap compares the same classes. The gap's interval
     resamples the IID and the OOD test cells independently.
@@ -41,6 +44,7 @@ from scfm_bench.eval.summary import (
     SCOPE_GROUP,
     SCOPE_OOD_CLASSES,
     SCOPE_TEST,
+    SCOPE_TEST_GROUP,
     discover_runs,
     to_frame,
     write_summary,
@@ -48,6 +52,8 @@ from scfm_bench.eval.summary import (
 from scfm_bench.models.base import FloatArray
 from scfm_bench.provenance import RunRecord, file_sha256
 from scfm_bench.runner import PREDICTIONS_FILE, PROBA_PREFIX, RUN_RECORD_FILE
+from scfm_bench.splits.files import read_test_groups
+from scfm_bench.splits.split import SplitError
 
 logger = logging.getLogger(__name__)
 
@@ -155,6 +161,46 @@ def load_groups(run: RunPredictions, column: str) -> list[str]:
     return [str(value) for value in obs.loc[list(run.barcodes), column]]
 
 
+def load_test_groups(run: RunPredictions) -> dict[str, IntArray]:
+    """The named test groups of the run's split, as positions into the run's test cells.
+
+    Read from `test_groups.csv` in the split directory named in the run's config, which
+    is verified against the hash in `splits.json`. Groups are in name order.
+
+    Raises:
+        ScoringError: if the run's config names no split directory, the directory has no
+            valid test groups, or the groups do not hold exactly the run's test cells,
+            each once.
+    """
+    run_id = run.record.run_id
+    splits_dir = run.record.config.get("dataset", {}).get("splits_dir")
+    if splits_dir is None:
+        raise ScoringError(
+            f"run {run_id}: its config names no split directory, so its test groups cannot be read"
+        )
+    try:
+        groups = read_test_groups(Path(splits_dir))
+    except SplitError as exc:
+        raise ScoringError(f"run {run_id}: {exc}") from exc
+    position = {barcode: i for i, barcode in enumerate(run.barcodes)}
+    grouped = [barcode for barcodes in groups.values() for barcode in barcodes]
+    if len(grouped) != len(set(grouped)):
+        raise ScoringError(f"run {run_id}: {splits_dir} puts a test cell in two test groups")
+    if set(grouped) != set(position):
+        missing = sorted(set(position) - set(grouped))
+        extra = sorted(set(grouped) - set(position))
+        raise ScoringError(
+            f"run {run_id}: the test groups of {splits_dir} do not hold exactly the run's "
+            f"test cells: {len(missing)} predicted cells are in no group (for example "
+            f"{missing[:3]}) and {len(extra)} grouped cells were not predicted (for "
+            f"example {extra[:3]})"
+        )
+    return {
+        name: np.array(sorted(position[b] for b in barcodes), dtype=np.int64)
+        for name, barcodes in groups.items()
+    }
+
+
 def _codes(run: RunPredictions, classes: Sequence[str]) -> IntArray:
     code = {label: i for i, label in enumerate(run.labels)}
     return np.array([code[c] for c in classes], dtype=np.int64)
@@ -164,16 +210,19 @@ def scopes_for(
     run: RunPredictions,
     group_spec: GroupScoreSpec | None,
     ood_classes: tuple[str, ...] | None,
+    test_groups: bool = False,
 ) -> list[Scope]:
     """The summary rows a run gets (see `eval/summary.py` for the scope kinds).
 
     Args:
         group_spec: the group scoring rule for this run's dataset and split, if any.
         ood_classes: the classes scored in this dataset's OOD test set, if an OOD run exists.
+        test_groups: the run's split has several named test groups; each gets a row.
 
     Raises:
-        ScoringError: if an OOD run's scored classes differ from `ood_classes`, or an IID
-            test set lacks one of them.
+        ScoringError: if an OOD run's scored classes differ from `ood_classes`, an IID
+            test set lacks one of them, or the test groups cannot be read (see
+            `load_test_groups`).
     """
     record = run.record
     everything = np.arange(len(run.barcodes), dtype=np.int64)
@@ -193,6 +242,10 @@ def scopes_for(
                 "OOD test set scores; the robustness gap cannot use matching classes"
             )
         scopes.append(Scope(SCOPE_OOD_CLASSES, None, everything, ood_classes))
+
+    if test_groups:
+        for name, cells in load_test_groups(run).items():
+            scopes.append(Scope(SCOPE_TEST_GROUP, name, cells, run.supported(cells)))
 
     if group_spec is not None:
         groups = np.array(load_groups(run, group_spec.column), dtype=str)
@@ -322,11 +375,13 @@ def score_run(
             the robustness gap is then added to the run's `ood_classes` row.
 
     Raises:
-        ScoringError: see `load_run`, `load_groups` and `scopes_for`.
+        ScoringError: see `load_run`, `load_groups`, `load_test_groups` and `scopes_for`.
     """
     run = load_run(run_dir)
     group_spec = config.group_spec(run.record.dataset, run.record.split)
-    rows = [score_scope(run, s, config) for s in scopes_for(run, group_spec, ood_classes)]
+    grouped = run.record.dataset in config.test_group_datasets
+    scopes = scopes_for(run, group_spec, ood_classes, test_groups=grouped)
+    rows = [score_scope(run, scope, config) for scope in scopes]
     if ood_pair is not None and ood_classes is not None and run.record.split == "iid":
         ood = load_run(ood_pair)
         gap = gap_interval(run, ood, ood_classes, config)

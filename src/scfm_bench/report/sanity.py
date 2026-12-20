@@ -6,6 +6,8 @@ Exits with status 1 if a check fails.
   1. Every baseline beats the majority class (B0): each run's macro-F1 on the whole test
      set is above B0's on the same dataset and split. B0 runs on full data only, so
      few-shot runs are compared with the full-data B0.
+     On a split with several named test groups (Stage 9) the same holds within each
+     test group, against B0's score on that group.
   2. IID is not below OOD by more than noise: the robustness gap's interval must not lie
      entirely below zero. This check does not apply to B0, whose gap only reflects how
      the share of its one predicted class differs between the two test sets.
@@ -20,7 +22,12 @@ from pathlib import Path
 
 import pandas as pd
 
-from scfm_bench.eval.summary import SCOPE_OOD_CLASSES, SCOPE_TEST, read_summary
+from scfm_bench.eval.summary import (
+    SCOPE_OOD_CLASSES,
+    SCOPE_TEST,
+    SCOPE_TEST_GROUP,
+    read_summary,
+)
 
 MAJORITY = "majority"
 DECIMALS = 4
@@ -58,6 +65,39 @@ def beats_majority(summary: pd.DataFrame) -> pd.DataFrame:
                 "B0 macro-F1": float("nan") if reference is None else round(reference, DECIMALS),
                 "lowest macro-F1": round(float(group["macro_f1"].min()), DECIMALS),
                 "check": _verdict(above == len(group)),
+            }
+        )
+    return pd.DataFrame.from_records(records)
+
+
+def beats_majority_by_test_group(summary: pd.DataFrame) -> pd.DataFrame:
+    """Per dataset, test group, k and model: how many runs score above B0 on that group.
+
+    Covers the splits with several named test groups; empty when the summary has none.
+    A group with no B0 run on its dataset fails.
+    """
+    rows = summary[summary["scope"] == SCOPE_TEST_GROUP]
+    b0 = rows[(rows["model"] == MAJORITY) & rows["k"].isna()]
+    floor = b0.groupby(["dataset", "group"])["macro_f1"].max()
+    others = rows[rows["model"] != MAJORITY]
+    records = []
+    keyed = others.assign(k=["full" if pd.isna(k) else str(int(k)) for k in others["k"]])
+    for (dataset, group, model, k), runs in keyed.groupby(
+        ["dataset", "group", "model", "k"], sort=True
+    ):
+        reference = floor.get((dataset, group))
+        above = 0 if reference is None else int((runs["macro_f1"] > reference).sum())
+        records.append(
+            {
+                "dataset": dataset,
+                "test group": group,
+                "model": model,
+                "k": k,
+                "runs": len(runs),
+                "runs above B0": above,
+                "B0 macro-F1": float("nan") if reference is None else round(reference, DECIMALS),
+                "lowest macro-F1": round(float(runs["macro_f1"].min()), DECIMALS),
+                "check": _verdict(above == len(runs)),
             }
         )
     return pd.DataFrame.from_records(records)
@@ -102,6 +142,10 @@ def failures(summary: pd.DataFrame) -> list[str]:
             continue
         for row in table[table["check"] == FAIL].to_dict("records"):
             lines.append(f"{name}: {row}")
+    by_group = beats_majority_by_test_group(summary)
+    if not by_group.empty:
+        for row in by_group[by_group["check"] == FAIL].to_dict("records"):
+            lines.append(f"beats majority within a test group: {row}")
     return lines
 
 

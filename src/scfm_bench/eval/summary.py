@@ -4,6 +4,9 @@ Scopes of a run:
   test         every test cell; classes with test support. The headline row.
   group        the test cells of one group (D1: one technology); classes with enough
                test cells in that group.
+  test_group   the test cells of one named test group of a split that has several
+               (Stage 9: `donor`, `tech`, `both`); classes with test support in that
+               group. The headline row of such a split, one per group.
   ood_classes  IID runs only: every test cell, averaged over the classes scored in the
                same dataset's OOD test set. The IID side of the robustness gap. When the
                OOD run of the same dataset, model, regime and seed exists (full data),
@@ -28,6 +31,7 @@ logger = logging.getLogger(__name__)
 
 SCOPE_TEST = "test"
 SCOPE_GROUP = "group"
+SCOPE_TEST_GROUP = "test_group"
 SCOPE_OOD_CLASSES = "ood_classes"
 
 KEY_COLUMNS = ("run_id", "scope", "group")

@@ -38,6 +38,10 @@ class ScoringConfig(Strict):
     # Refuse to score a run whose run.json does not record a clean git tree.
     require_clean_runs: bool
     group_scores: list[GroupScoreSpec] = Field(default_factory=list)
+    # Datasets whose split has several named test groups (`test_groups.csv`). Each group
+    # of such a run is scored as its own scope; a run of a listed dataset whose split
+    # directory holds no test groups is an error.
+    test_group_datasets: list[str] = Field(default_factory=list)
 
     def group_spec(self, dataset: str, split: str) -> GroupScoreSpec | None:
         """The group scoring rule for this dataset and split, if there is one."""

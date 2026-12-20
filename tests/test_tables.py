@@ -3,10 +3,11 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
+from scfm_bench.config import RunConfig
 from scfm_bench.eval import score
 from scfm_bench.report import overlap, sanity, tables
 
-from .test_score import make_run, random_labels, scoring_config
+from .test_score import SHIFT_NAME, _grouped_run, make_run, random_labels, scoring_config
 
 
 def _summary(tmp_path: Path) -> pd.DataFrame:
@@ -347,3 +348,32 @@ def test_results_table_takes_the_two_level_interval_of_the_seed_mean(tmp_path: P
     lr = ood[ood["model"] == "lr"][tables.SEED_MEAN_CI].tolist()
     assert all(v.endswith("(cells only)") for v in lr)
     assert set(table[table["split"] == "iid"][tables.SEED_MEAN_CI]) == {"-"}
+
+
+def test_sanity_check_compares_with_the_majority_within_each_test_group(
+    frozen_shift: tuple[RunConfig, Path], tmp_path: Path
+) -> None:
+    _, directory = frozen_shift
+    runs_dir = tmp_path / "runs"
+    # "model-a" calls every cell of `far` a, exactly as the majority does: it must fail
+    # there, and pass in `near`, where it finds the b cells the majority misses.
+    _, groups = _grouped_run(runs_dir, directory)
+    barcodes = [*groups["near"], *groups["far"]]
+    truth = ["a"] * 4 + ["b"] * (len(groups["near"]) - 4)
+    truth += ["c"] * 3 + ["a"] * (len(groups["far"]) - 3)
+    majority = {"dataset": SHIFT_NAME, "barcodes": barcodes, "splits_dir": directory}
+    make_run(runs_dir, truth, ["a"] * len(truth), model="majority", **majority)
+    config = scoring_config(runs_dir, test_group_datasets=[SHIFT_NAME])
+    summary = score.build_summary(config)
+
+    table = sanity.beats_majority_by_test_group(summary).set_index("test group")
+
+    assert table.index.tolist() == ["far", "near"]
+    assert table["check"].to_dict() == {"far": "FAIL", "near": "pass"}
+    assert table.loc["far", "B0 macro-F1"] == table.loc["far", "lowest macro-F1"]
+    found = sanity.failures(summary)
+    assert sum("within a test group" in line for line in found) == 1
+    # Without the majority run every group fails; without grouped rows the table is empty.
+    alone = summary[summary["model"] != "majority"]
+    assert (sanity.beats_majority_by_test_group(alone)["check"] == "FAIL").all()
+    assert sanity.beats_majority_by_test_group(_summary(tmp_path / "plain")).empty

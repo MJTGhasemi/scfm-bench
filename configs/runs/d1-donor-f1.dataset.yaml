@@ -1,0 +1,7 @@
+# Run-time view of the Stage 9 split d1-donor-f1: the processed file of d1-pancreas from
+# `make data` and the frozen split with several test groups from `make splits`
+# (docs/PLAN_STAGE9.md section 3). Paths are relative to the repo root.
+name: d1-donor-f1
+kind: h5ad
+path: data/processed/d1-pancreas.h5ad
+splits_dir: data/splits/d1-donor/f1

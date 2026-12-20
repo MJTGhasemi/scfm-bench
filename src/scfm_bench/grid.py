@@ -4,8 +4,10 @@ Usage: python -m scfm_bench.grid --config configs/experiment.yaml [--dataset d1-
 
 Each run is a separate `python -m scfm_bench.runner` process: a run is one CLI call, its
 timing is not affected by the previous run, and LightGBM and PyTorch never share a process
-(docs/DECISIONS.md, Stage 4). Complete runs are skipped. Per model and seed the full-data
-runs come first, because a few-shot run takes its hyperparameters from them.
+(docs/DECISIONS.md, Stage 4). The grid is resumable: a complete run whose saved predictions
+match the hash in its record is skipped, and a complete run that fails that check stops
+the grid without deleting anything. Per model and seed the full-data runs come first,
+because a few-shot run takes its hyperparameters from them.
 
 With `--jobs N`, up to N runs execute at once. The few-shot runs of a model and seed still
 wait for their full-data run. Timings of such runs are contended and are recorded as such.
@@ -35,7 +37,7 @@ from scfm_bench.config import (
     read_yaml_mapping,
 )
 from scfm_bench.provenance import git_state
-from scfm_bench.runner import is_complete, make_run_id
+from scfm_bench.runner import check_resumable, is_complete, make_run_id
 
 logger = logging.getLogger(__name__)
 
@@ -145,7 +147,11 @@ def _run_chain(chain: Sequence[PlannedRun], results_dir: Path, jobs: int) -> tup
     executed = skipped = 0
     for planned in chain:
         run_id = make_run_id(planned.config, planned.seed)
-        if is_complete(results_dir / run_id):
+        try:
+            done_before = check_resumable(results_dir / run_id)
+        except ValueError as exc:
+            raise RuntimeError(f"the grid stops here: {exc}") from exc
+        if done_before:
             skipped += 1
             continue
         start = time.perf_counter()
@@ -156,7 +162,7 @@ def _run_chain(chain: Sequence[PlannedRun], results_dir: Path, jobs: int) -> tup
                 f"{done.stderr[-4000:]}"
             )
         executed += 1
-        logger.info("%s in %.1fs", run_id, time.perf_counter() - start)
+        logger.info("done %s in %.1fs", run_id, time.perf_counter() - start)
     return executed, skipped
 
 
@@ -173,7 +179,7 @@ def run_grid(runs: Sequence[PlannedRun], results_dir: Path, jobs: int = 1) -> tu
         ValueError: if `jobs` is below 1.
         RuntimeError: on the first run whose process fails. With one job nothing after it
             is started; with more, chains not yet started are cancelled and the running
-            ones finish.
+            ones finish. Also when a complete run fails its hash check.
     """
     if jobs < 1:
         raise ValueError(f"jobs must be at least 1, found {jobs}")
@@ -221,6 +227,7 @@ def main(argv: Sequence[str] | None = None) -> None:
         parser.error(
             "the git tree has uncommitted changes; `make score` refuses such runs. Commit first."
         )
+    logger.info("grid start: %d runs planned, %d at a time", len(runs), args.jobs)
     executed, skipped = run_grid(runs, experiment.results_dir, args.jobs)
     logger.info("grid done: %d runs executed, %d already complete", executed, skipped)
 

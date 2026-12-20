@@ -1,0 +1,7 @@
+# B0 (majority class) on d1-donor-f4, full training data. The split has no IID side.
+# `dataset` and `model` are relative to this file.
+dataset: d1-donor-f4.dataset.yaml
+model: ../models/majority.yaml
+split: ood
+regime: scratch
+k: null

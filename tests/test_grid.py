@@ -150,3 +150,50 @@ def test_grid_stops_at_the_first_failed_run(
     with pytest.raises(RuntimeError, match="failed with exit code 1; the grid stops here"):
         grid.run_grid(few_shot_first, experiment.results_dir)
     assert not experiment.results_dir.exists() or not list(experiment.results_dir.iterdir())
+
+
+def test_the_stage_9_config_plans_block_a(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.chdir(REPO_ROOT)
+    experiment = grid.load_experiment(Path("configs/experiment_stage9_baselines.yaml"))
+    runs = grid.plan_runs(experiment)
+    # 5 models x 5 splits x (full data + 5 few-shot k) x 5 seeds; B0 adds 5 for 755.
+    assert len(runs) == 750
+    assert len({runner.make_run_id(r.config, r.seed) for r in runs}) == 750
+    splits = {r.config.dataset.name for r in runs}
+    assert splits == {"d1-donor-f1", "d1-donor-f2", "d1-donor-f3", "d1-donor-f4", "d4-pbmc"}
+    assert {r.config.split for r in runs} == {"ood"}
+    assert {r.config.model.name for r in runs} == {"lr", "pca-knn", "mlp", "lightgbm", "scvi-lr"}
+    # The models are the v1.0 ones, unchanged: the same resolved model config as in v1.0.
+    v1 = grid.plan_runs(grid.load_experiment(Path("configs/experiment.yaml")))
+    assert {r.config.model.name: r.config.model for r in runs} == {
+        r.config.model.name: r.config.model for r in v1
+    }
+    majority = sorted(Path("configs/runs").glob("majority_d1-donor-f*.yaml"))
+    assert len(majority) == 4
+    assert Path("configs/runs/majority_d4-pbmc.yaml").is_file()
+    for chain in grid.chains(runs):
+        assert [r.config.k for r in chain] == [None, 5, 10, 25, 50, 100]
+
+
+def test_resuming_refuses_a_complete_run_whose_predictions_changed(
+    tmp_path: Path, frozen: tuple[RunConfig, SplitsConfig, Path]
+) -> None:
+    experiment = grid.load_experiment(_experiment(tmp_path, frozen))
+    runs = [r for r in grid.plan_runs(experiment, models=["pca-knn"]) if r.seed == 0][:2]
+    assert grid.run_grid(runs, experiment.results_dir) == (2, 0)
+    run_dir = experiment.results_dir / runner.make_run_id(runs[0].config, 0)
+    assert runner.check_resumable(run_dir)
+    assert not runner.check_resumable(experiment.results_dir / "never-made")
+
+    path = run_dir / runner.PREDICTIONS_FILE
+    path.write_bytes(path.read_bytes() + b"\0")
+
+    with pytest.raises(ValueError, match="does not match the hash"):
+        runner.check_resumable(run_dir)
+    with pytest.raises(RuntimeError, match=r"the grid stops here: .* does not match the hash"):
+        grid.run_grid(runs, experiment.results_dir)
+    with pytest.raises(ValueError, match="Nothing was deleted or rerun"):
+        runner.run(runs[0].config, 0, experiment.results_dir)
+    # Nothing was deleted, and the other run is still skipped on its own.
+    assert path.is_file()
+    assert grid.run_grid(runs[1:], experiment.results_dir) == (0, 1)

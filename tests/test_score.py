@@ -15,12 +15,20 @@ from scfm_bench.eval import score
 from scfm_bench.eval.spec import BootstrapConfig, GroupScoreSpec, ScoringConfig
 from scfm_bench.eval.summary import SUMMARY_COLUMNS, read_summary
 from scfm_bench.provenance import RunRecord, Timings, file_sha256
+from scfm_bench.splits.files import TEST_GROUPS_FILE, read_test_groups
+from scfm_bench.splits.spec import SplitsConfig
+
+from .test_baselines import PARAMS
 
 CONFIDENCE = 0.8
 
 
 def scoring_config(
-    runs_dir: Path, *, groups: Sequence[GroupScoreSpec] = (), require_clean: bool = True
+    runs_dir: Path,
+    *,
+    groups: Sequence[GroupScoreSpec] = (),
+    require_clean: bool = True,
+    test_group_datasets: Sequence[str] = (),
 ) -> ScoringConfig:
     return ScoringConfig(
         runs_dir=runs_dir,
@@ -29,6 +37,7 @@ def scoring_config(
         ece_bins=10,
         require_clean_runs=require_clean,
         group_scores=list(groups),
+        test_group_datasets=list(test_group_datasets),
     )
 
 
@@ -42,6 +51,7 @@ def make_run(
     model: str = "model-a",
     barcodes: Sequence[str] | None = None,
     dataset_path: Path | None = None,
+    splits_dir: Path | None = None,
     git_dirty: bool | None = False,
     concurrent_jobs: int = 1,
     seed: int = 0,
@@ -70,7 +80,11 @@ def make_run(
         k=k,
         seed=seed,
         config={
-            "dataset": {"name": dataset, "path": str(dataset_path)},
+            "dataset": {
+                "name": dataset,
+                "path": str(dataset_path),
+                **({} if splits_dir is None else {"splits_dir": str(splits_dir)}),
+            },
             "model": {"name": model, "params": model_params or {}},
         },
         config_sha256="c" * 64,
@@ -358,3 +372,174 @@ def test_compare_gaps_pairs_the_models_on_each_side(tmp_path: Path) -> None:
     other_cells = make_run(tmp_path, ood_true[:-1], ood_b[:-1], split="ood", model="c")
     with pytest.raises(score.ScoringError, match="did not predict the same test cells"):
         score.compare_gaps(dirs["iid_a"], dirs["ood_a"], dirs["iid_b"], other_cells, config)
+
+
+SHIFT_NAME = "fixture-shift"
+
+
+def _grouped_run(
+    runs_dir: Path, directory: Path, **kwargs: object
+) -> tuple[Path, dict[str, list[str]]]:
+    """A run on the two-group fixture split with labels chosen by hand.
+
+    `near`: 4 cells of a (2 called b), the rest b (all correct); no cell of c.
+    `far`: 3 cells of c (all called a), the rest a (all correct); no cell of b.
+    The cells are saved in an order that mixes the two groups.
+    """
+    groups = {name: list(cells) for name, cells in read_test_groups(directory).items()}
+    near, far = groups["near"], groups["far"]
+    truth = dict.fromkeys(near[:4], "a") | dict.fromkeys(near[4:], "b")
+    called = dict.fromkeys(near[:2], "b") | dict.fromkeys(near[2:4], "a")
+    called |= dict.fromkeys(near[4:], "b")
+    truth |= dict.fromkeys(far[:3], "c") | dict.fromkeys(far[3:], "a")
+    called |= dict.fromkeys(far, "a")
+    order = sorted(truth, key=lambda barcode: barcode[::-1])
+    run_dir = make_run(
+        runs_dir,
+        [truth[b] for b in order],
+        [called[b] for b in order],
+        dataset=SHIFT_NAME,
+        barcodes=order,
+        splits_dir=directory,
+        **kwargs,  # type: ignore[arg-type]
+    )
+    return run_dir, groups
+
+
+def test_each_test_group_is_its_own_scope_with_hand_computed_scores(
+    frozen_shift: tuple[RunConfig, Path], tmp_path: Path
+) -> None:
+    _, directory = frozen_shift
+    run_dir, groups = _grouped_run(tmp_path / "runs", directory)
+    n_near, n_far = len(groups["near"]), len(groups["far"])
+    config = scoring_config(tmp_path / "runs", test_group_datasets=[SHIFT_NAME])
+
+    rows = score.score_run(run_dir, config)
+
+    by_group = {row["group"]: row for row in rows if row["scope"] == "test_group"}
+    assert sorted(by_group) == ["far", "near"]
+    assert [row["scope"] for row in rows] == ["test", "test_group", "test_group"]
+    near, far = by_group["near"], by_group["far"]
+    assert (near["n_cells"], far["n_cells"]) == (n_near, n_far)
+    # near: a has 2 of 4 found and no false call; b has all n-4 found plus 2 false calls.
+    n_b = n_near - 4
+    assert near["classes"] == ["a", "b"]
+    assert near["class_support"] == [4, n_b]
+    assert near["class_f1"] == pytest.approx([2 * 2 / (2 * 2 + 2), 2 * n_b / (2 * n_b + 2)])
+    assert near["macro_f1"] == pytest.approx((2 / 3 + n_b / (n_b + 1)) / 2)
+    assert near["accuracy"] == pytest.approx((n_near - 2) / n_near)
+    # far: a has all n-3 found plus 3 false calls; c is never found. b has no cell there
+    # and is not averaged.
+    n_a = n_far - 3
+    assert far["classes"] == ["a", "c"]
+    assert far["class_f1"] == pytest.approx([2 * n_a / (2 * n_a + 3), 0.0])
+    assert far["macro_f1"] == pytest.approx(n_a / (2 * n_a + 3))
+    for row in (near, far):
+        assert row["macro_f1_ci_low"] <= row["macro_f1"] <= row["macro_f1_ci_high"]
+    # The pooled row is still there and averages over all three classes.
+    [pooled] = [row for row in rows if row["scope"] == "test"]
+    assert pooled["classes"] == ["a", "b", "c"]
+    assert pooled["n_cells"] == n_near + n_far
+
+
+def test_test_group_scores_match_scikit_learn_on_a_real_run(
+    frozen_shift: tuple[RunConfig, Path], tmp_path: Path
+) -> None:
+    run_config, directory = frozen_shift
+    knn = {"name": "pca-knn", "kind": "pca_knn", "params": PARAMS["pca_knn"]}
+    config = RunConfig.model_validate({**run_config.model_dump(), "model": knn})
+    outcome = runner.run(config, seed=0, results_dir=tmp_path / "runs")
+    predictions = pd.read_parquet(outcome.run_dir / runner.PREDICTIONS_FILE).set_index("barcode")
+
+    rows = score.score_run(
+        outcome.run_dir, scoring_config(tmp_path / "runs", test_group_datasets=[SHIFT_NAME])
+    )
+
+    groups = read_test_groups(directory)
+    scored = {row["group"]: row for row in rows if row["scope"] == "test_group"}
+    assert set(scored) == set(groups) == {"near", "far"}
+    for name, barcodes in groups.items():
+        cells = predictions.loc[list(barcodes)]
+        labels = sorted(set(cells["y_true"]))
+        assert scored[name]["n_cells"] == len(barcodes)
+        assert scored[name]["classes"] == labels
+        assert scored[name]["macro_f1"] == pytest.approx(
+            sk.f1_score(
+                cells["y_true"], cells["y_pred"], labels=labels, average="macro", zero_division=0
+            )
+        )
+        assert scored[name]["accuracy"] == pytest.approx(
+            sk.accuracy_score(cells["y_true"], cells["y_pred"])
+        )
+
+
+def test_a_dataset_that_is_not_listed_gets_no_test_group_rows(
+    frozen_shift: tuple[RunConfig, Path], tmp_path: Path
+) -> None:
+    _, directory = frozen_shift
+    run_dir, _ = _grouped_run(tmp_path / "runs", directory)
+    rows = score.score_run(run_dir, scoring_config(tmp_path / "runs"))
+    assert [row["scope"] for row in rows] == ["test"]
+
+
+def test_test_groups_must_hold_exactly_the_predicted_cells(
+    frozen_shift: tuple[RunConfig, Path], tmp_path: Path
+) -> None:
+    _, directory = frozen_shift
+    config = scoring_config(tmp_path / "runs", test_group_datasets=[SHIFT_NAME, "toy"])
+    # A run that predicted one cell fewer than the split's test side.
+    barcodes = [b for cells in read_test_groups(directory).values() for b in cells][1:]
+    short = make_run(
+        tmp_path / "runs",
+        ["a"] * len(barcodes),
+        ["a"] * (len(barcodes) - 1) + ["b"],
+        dataset=SHIFT_NAME,
+        barcodes=barcodes,
+        splits_dir=directory,
+    )
+    with pytest.raises(score.ScoringError, match="1 grouped cells were not predicted"):
+        score.score_run(short, config)
+    # A listed dataset whose run names no split directory, or one without test groups.
+    no_dir = make_run(tmp_path / "runs", ["a", "b"], ["a", "a"])
+    with pytest.raises(score.ScoringError, match="names no split directory"):
+        score.score_run(no_dir, config)
+
+
+def test_a_listed_dataset_without_test_groups_is_refused(
+    frozen: tuple[RunConfig, SplitsConfig, Path], tmp_path: Path
+) -> None:
+    _, _, directory = frozen
+    run_dir = make_run(tmp_path / "runs", ["a", "b"], ["a", "a"], splits_dir=directory)
+    config = scoring_config(tmp_path / "runs", test_group_datasets=["toy"])
+    with pytest.raises(score.ScoringError, match="has no named test groups"):
+        score.score_run(run_dir, config)
+
+
+def test_changed_test_group_file_is_refused(
+    frozen_shift: tuple[RunConfig, Path], tmp_path: Path
+) -> None:
+    _, directory = frozen_shift
+    run_dir, _ = _grouped_run(tmp_path / "runs", directory)
+    path = directory / TEST_GROUPS_FILE
+    lines = path.read_text().splitlines()
+    barcode, group = lines[1].split(",")
+    lines[1] = f"{barcode},{'far' if group == 'near' else 'near'}"
+    path.write_text("\n".join(lines) + "\n")
+    config = scoring_config(tmp_path / "runs", test_group_datasets=[SHIFT_NAME])
+    with pytest.raises(score.ScoringError, match="changed after it was frozen"):
+        score.score_run(run_dir, config)
+
+
+def test_summary_holds_the_test_group_rows(
+    frozen_shift: tuple[RunConfig, Path], tmp_path: Path
+) -> None:
+    _, directory = frozen_shift
+    _grouped_run(tmp_path / "runs", directory)
+    summary = score.build_summary(
+        scoring_config(tmp_path / "runs", test_group_datasets=[SHIFT_NAME])
+    )
+    assert summary[["scope", "group"]].apply(tuple, axis=1).tolist() == [
+        ("test", None),
+        ("test_group", "far"),
+        ("test_group", "near"),
+    ]

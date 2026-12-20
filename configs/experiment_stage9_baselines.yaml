@@ -1,0 +1,25 @@
+# Stage 9, block A (`make stage9-baselines`, docs/PLAN_STAGE9.md section 6): B1 to B5 on
+# the four D1-donor folds and on D4, at full training data and the few-shot subsets, five
+# seeds: 5 models x 5 splits x 6 budgets x 5 seeds = 750 runs. B0 (majority class) runs at
+# full data only, once per split, through `make stage9-majority`: 755 runs in all. The
+# model files are the v1.0 ones, unchanged. These splits have no IID side; each run
+# predicts every test group of its split and the scorer separates them.
+results_dir: results/runs
+regime: scratch
+datasets:
+  - configs/runs/d1-donor-f1.dataset.yaml
+  - configs/runs/d1-donor-f2.dataset.yaml
+  - configs/runs/d1-donor-f3.dataset.yaml
+  - configs/runs/d1-donor-f4.dataset.yaml
+  - configs/runs/d4-pbmc.dataset.yaml
+models:
+  - configs/models/lr.yaml
+  - configs/models/pca_knn.yaml
+  - configs/models/mlp.yaml
+  - configs/models/lightgbm.yaml
+  - configs/models/scvi_lr.yaml
+seeds: [0, 1, 2, 3, 4]
+splits: [ood]
+fewshot:
+  split: ood
+  ks: [5, 10, 25, 50, 100]

@@ -19,3 +19,33 @@ group_scores:
     split: ood
     column: batch
     min_test_cells_per_class: 20
+  - dataset: d1-donor-f1
+    split: ood
+    column: batch
+    min_test_cells_per_class: 20
+  - dataset: d1-donor-f2
+    split: ood
+    column: batch
+    min_test_cells_per_class: 20
+  - dataset: d1-donor-f3
+    split: ood
+    column: batch
+    min_test_cells_per_class: 20
+  - dataset: d1-donor-f4
+    split: ood
+    column: batch
+    min_test_cells_per_class: 20
+  - dataset: d4-pbmc
+    split: ood
+    column: batch
+    min_test_cells_per_class: 20
+# Stage 9 splits with several named test groups (docs/PLAN_STAGE9.md section 3). Each test
+# group of a run is its own scope, averaged over the classes with test support in that
+# group; these are the headline rows of those splits. The `group_scores` entries above for
+# the same splits are the secondary per-technology (D1-donor) and per-library (D4) scores.
+test_group_datasets:
+  - d1-donor-f1
+  - d1-donor-f2
+  - d1-donor-f3
+  - d1-donor-f4
+  - d4-pbmc
