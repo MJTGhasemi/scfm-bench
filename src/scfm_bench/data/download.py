@@ -8,6 +8,7 @@ import shutil
 import time
 import urllib.error
 import urllib.request
+from collections.abc import Sequence
 from pathlib import Path
 
 from scfm_bench.data.spec import SourceFile
@@ -51,6 +52,17 @@ def verify_file(path: Path, source: SourceFile) -> None:
         raise DownloadError(f"{path}: expected md5 {source.md5}, found {md5}")
 
 
+def manual_instructions(missing: Sequence[SourceFile], directory: Path) -> str:
+    """What a person must do about manual files that are not in `directory`."""
+    pages = sorted({source.url for source in missing})
+    listed = "\n".join(f"  {source.filename} ({source.size_bytes} bytes)" for source in missing)
+    return (
+        f"{len(missing)} manually downloaded file(s) are missing from {directory}. This build "
+        f"does not fetch them (the source needs a sign-in). Download them from "
+        f"{', '.join(pages)} and place them there with their names unchanged:\n{listed}"
+    )
+
+
 def _fetch(url: str, dest: Path) -> None:
     request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
     with urllib.request.urlopen(request, timeout=_TIMEOUT_S) as response, dest.open("wb") as out:
@@ -67,13 +79,16 @@ def ensure_file(source: SourceFile, dest: Path) -> bool:
         True if the file was downloaded now, False if a verified copy already existed.
 
     Raises:
-        DownloadError: if the existing or downloaded file fails verification, or the
-            download fails `_MAX_ATTEMPTS` times.
+        DownloadError: if the existing or downloaded file fails verification, the
+            download fails `_MAX_ATTEMPTS` times, or a manual file is missing (it is
+            never fetched).
     """
     if dest.is_file():
         verify_file(dest, source)
         logger.info("have %s (verified)", dest)
         return False
+    if source.manual:
+        raise DownloadError(manual_instructions([source], dest.parent))
 
     dest.parent.mkdir(parents=True, exist_ok=True)
     part = dest.with_name(dest.name + ".part")

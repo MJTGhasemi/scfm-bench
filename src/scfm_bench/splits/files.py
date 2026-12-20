@@ -4,6 +4,9 @@ Per dataset, under `<splits_dir>/<dataset>/`:
   iid.csv, ood.csv   barcode,side          (sorted by barcode)
   fewshot.csv        seed,cell_type,rank,barcode
   splits.json        hashes, held-out groups, removed classes, few-shot shortfalls
+
+A split with several test groups (Stage 9) has the same layout with no iid.csv, and
+  test_groups.csv    barcode,test_group    (the test cells of ood.csv, sorted by barcode)
 """
 
 from __future__ import annotations
@@ -12,6 +15,7 @@ import hashlib
 import io
 import shutil
 import tempfile
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 import pandas as pd
@@ -22,6 +26,7 @@ from scfm_bench.splits.split import Split, SplitError
 
 META_FILE = "splits.json"
 FEWSHOT_FILE = "fewshot.csv"
+TEST_GROUPS_FILE = "test_groups.csv"
 SIDES = ("train", "val", "test")
 
 
@@ -54,25 +59,56 @@ class FewShotRecord(BaseModel):
     short_classes: dict[str, int]
 
 
+class GroupedTestRecord(BaseModel):
+    """The named test groups of a split with several of them."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    file_sha256: str
+    # Test group name -> the values of the split's test column that make it up.
+    groups: dict[str, list[str]]
+    n_test: dict[str, int]
+
+
 class SplitMeta(BaseModel):
-    """The contents of `splits.json`."""
+    """The contents of `splits.json`.
+
+    `iid` is absent, and `processed_dataset` and `test_groups` are present, only for a
+    split with several test groups: there `dataset` is the split's name and
+    `processed_dataset` the dataset whose cells it divides. Absent fields are left out
+    of the file (`meta_json`), so the files of the other splits never change.
+    """
 
     model_config = ConfigDict(extra="forbid")
 
     dataset: str
+    processed_dataset: str | None = None
     data_sha256: str
     spec_sha256: str
     n_cells: int
     min_train_cells_per_class: int
-    iid: SplitRecord
+    iid: SplitRecord | None = None
     ood: OodRecord
+    test_groups: GroupedTestRecord | None = None
     fewshot: FewShotRecord
+
+
+def meta_json(meta: SplitMeta) -> str:
+    """The text of `splits.json`."""
+    return meta.model_dump_json(indent=2, exclude_none=True) + "\n"
 
 
 def split_csv(split: Split) -> str:
     """The CSV text of a split: `barcode,side`, sorted by barcode."""
     rows = [(b, side) for side in SIDES for b in getattr(split, side)]
     frame = pd.DataFrame(sorted(rows), columns=["barcode", "side"])
+    return str(frame.to_csv(index=False, lineterminator="\n"))
+
+
+def grouped_test_csv(test_groups: Mapping[str, Sequence[str]]) -> str:
+    """The CSV text of the test groups: `barcode,test_group`, sorted by barcode."""
+    rows = [(barcode, name) for name, barcodes in test_groups.items() for barcode in barcodes]
+    frame = pd.DataFrame(sorted(rows), columns=["barcode", "test_group"])
     return str(frame.to_csv(index=False, lineterminator="\n"))
 
 
@@ -155,13 +191,41 @@ def read_split(directory: Path, name: str) -> Split:
     meta = read_meta(directory)
     if name not in ("iid", "ood"):
         raise SplitError(f"unknown split {name!r}; expected 'iid' or 'ood'")
-    record: SplitRecord = meta.iid if name == "iid" else meta.ood
+    record: SplitRecord | None = meta.iid if name == "iid" else meta.ood
+    if record is None:
+        raise SplitError(f"{directory} has no iid split; it provides only 'ood'")
     frame = _read_verified(directory, f"{name}.csv", record.file_sha256)
     unknown = sorted(set(frame["side"]) - set(SIDES))
     if unknown:
         raise SplitError(f"{directory / name}.csv holds unknown sides {unknown}")
     by_side = {side: tuple(frame.loc[frame["side"] == side, "barcode"]) for side in SIDES}
     return Split(name=name, train=by_side["train"], val=by_side["val"], test=by_side["test"])
+
+
+def read_test_groups(directory: Path) -> dict[str, tuple[str, ...]]:
+    """Read the named test groups of a split, verified against `splits.json`.
+
+    Returns:
+        Test group name -> its barcodes, sorted; the groups partition the test side.
+
+    Raises:
+        SplitError: if the split has no test groups, or the file is missing, was
+            modified, or disagrees with the groups and sizes that `splits.json` records.
+    """
+    record = read_meta(directory).test_groups
+    if record is None:
+        raise SplitError(f"{directory} has no named test groups")
+    frame = _read_verified(directory, TEST_GROUPS_FILE, record.file_sha256)
+    groups = {
+        str(name): tuple(sorted(rows["barcode"])) for name, rows in frame.groupby("test_group")
+    }
+    sizes = {name: len(barcodes) for name, barcodes in groups.items()}
+    if sizes != record.n_test:
+        raise SplitError(
+            f"{directory / TEST_GROUPS_FILE} holds groups {sizes}, but {META_FILE} "
+            f"records {record.n_test}"
+        )
+    return groups
 
 
 def read_fewshot_ranks(directory: Path) -> pd.DataFrame:

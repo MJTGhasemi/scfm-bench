@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 
 import pandas as pd
 
@@ -79,6 +79,50 @@ def check_groups_held_out(obs: pd.DataFrame, split: Split, test_col: str, val_co
             raise SplitError(
                 f"split {split.name!r}: groups {shared} of obs[{col!r}] appear on both sides"
             )
+
+
+def check_test_groups(
+    obs: pd.DataFrame, split: Split, test_groups: Mapping[str, Sequence[str]], col: str
+) -> None:
+    """Named test groups must partition the test side and share no value of `col`.
+
+    With `check_groups_held_out` on the same column, this gives: no value of `col` (a
+    donor, a library) is on two sides, and no test group shares a cell or a value of
+    `col` with training, validation or another test group.
+
+    Raises:
+        SplitError: naming the cells or values that break the rule.
+    """
+    seen: dict[str, str] = {}
+    values_of: dict[str, set[str]] = {}
+    for name, barcodes in test_groups.items():
+        if not barcodes:
+            raise SplitError(f"split {split.name!r}: test group {name!r} is empty")
+        for barcode in barcodes:
+            if barcode in seen:
+                raise SplitError(
+                    f"split {split.name!r}: cell {barcode!r} is in test groups "
+                    f"{seen[barcode]!r} and {name!r}"
+                )
+            seen[barcode] = name
+        values_of[name] = set(obs.loc[list(barcodes), col].astype(str))
+    if set(seen) != set(split.test):
+        outside = sorted(set(seen) - set(split.test))
+        ungrouped = sorted(set(split.test) - set(seen))
+        raise SplitError(
+            f"split {split.name!r}: test groups must cover the test side exactly; "
+            f"{len(outside)} grouped cells are not test cells (for example {outside[:3]}) and "
+            f"{len(ungrouped)} test cells are in no group (for example {ungrouped[:3]})"
+        )
+    names = sorted(values_of)
+    for i, first in enumerate(names):
+        for second in names[i + 1 :]:
+            shared = sorted(values_of[first] & values_of[second])
+            if shared:
+                raise SplitError(
+                    f"split {split.name!r}: values {shared} of obs[{col!r}] are in test groups "
+                    f"{first!r} and {second!r}"
+                )
 
 
 def check_fewshot(ranks: pd.DataFrame, train_labels: pd.Series, max_k: int) -> None:

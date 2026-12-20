@@ -528,3 +528,293 @@ classes with fewer training cells than the largest k use all of them. Cells used
 - k=25: 0 classes short
 - k=50: 1 classes short (B cell)
 - k=100: 3 classes short (B cell, T cell, stromal cell)
+
+## Splits with several test groups (Stage 9)
+
+Each of these splits has one training side, one validation side and named test groups that are scored separately on the same fitted model. Whole values of one obs column go to a side, and every cell of the dataset is on exactly one side or counted as removed. No iid split is made for them. The label-set rule and the few-shot draws are the ones described above; few-shot subsets come from each split's own training side.
+
+| split | train | val | test: donor | test: tech | test: both |
+|---|---:|---:|---:|---:|---:|
+| d1-donor-f1 | 4892 | 1705 | 1909 | 6278 | 0 |
+| d1-donor-f2 | 3208 | 3593 | 1705 | 6278 | 0 |
+| d1-donor-f3 | 3614 | 1299 | 3593 | 6278 | 0 |
+| d1-donor-f4 | 5298 | 1909 | 1299 | 6278 | 0 |
+| d4-pbmc | 3222 | 3222 | 3362 | 13348 | 7821 |
+
+### d1-donor-f1
+
+Pancreas, inDrop only. Train on donors inDrop3 and inDrop4, validate on inDrop2; test on the held-out donor inDrop1 (`donor`) and on the four other technologies (`tech`).
+
+Made on `d1-pancreas` (data hash `07940fc4b9c6eaa35b3b41024bace3c2af8f3b28ba41d94f0de37992917a81d7`), by obs `donor`. Files under `data/splits/d1-donor/f1/`.
+
+- Train: inDrop3, inDrop4
+- Validation: inDrop2
+- Test group `donor`: inDrop1
+- Test group `tech`: celseq, celseq2, fluidigmc1, smartseq2
+
+| cell_type | train | val | test: donor | test: tech | test |
+|---|---:|---:|---:|---:|---:|
+| acinar | 845 | 3 | 110 | 711 | 821 |
+| activated_stellate | 152 | 81 | 51 | 180 | 231 |
+| alpha | 1414 | 676 | 236 | 2281 | 2517 |
+| beta | 1282 | 371 | 872 | 1172 | 2044 |
+| delta | 262 | 125 | 214 | 405 | 619 |
+| ductal | 656 | 301 | 120 | 1065 | 1185 |
+| endothelial | 99 | 23 | 130 | 61 | 191 |
+| gamma | 99 | 86 | 70 | 359 | 429 |
+| macrophage | 24 | 17 | 14 | 24 | 38 |
+| quiescent_stellate | 59 | 22 | 92 | 20 | 112 |
+| **all cells** | 4892 | 1705 | 1909 | 6278 | 8187 |
+| **classes present** | 10 | 10 | 10 | 10 | 10 |
+
+No cell type is removed: every type has at least 10 training cells.
+
+Classes of the label set with fewer than 20 test cells:
+
+| cell_type | test: donor | test: tech | test |
+|---|---:|---:|---:|
+| macrophage | 14 |  |  |
+
+Few-shot subsets (k cells per class from train, k in [5, 10, 25, 50, 100]):
+
+classes with fewer training cells than the largest k use all of them. Cells used at each k:
+
+| cell_type | train cells | k=5 | k=10 | k=25 | k=50 | k=100 |
+|---|---:|---:|---:|---:|---:|---:|
+| endothelial | 99 | 5 | 10 | 25 | 50 | 99 |
+| gamma | 99 | 5 | 10 | 25 | 50 | 99 |
+| macrophage | 24 | 5 | 10 | 24 | 24 | 24 |
+| quiescent_stellate | 59 | 5 | 10 | 25 | 50 | 59 |
+
+- k=5: 0 classes short
+- k=10: 0 classes short
+- k=25: 1 classes short (macrophage)
+- k=50: 1 classes short (macrophage)
+- k=100: 4 classes short (endothelial, gamma, macrophage, quiescent_stellate)
+
+| File | SHA-256 |
+|---|---|
+| ood.csv | `e2a1438878c85ea81e02b3b7ac3df43f7ba06b69de2f733ea14ed5e5610fded9` |
+| test_groups.csv | `feffeecbe0bd7fd3bef5b00c25e4f63daa6c21a6fa02bdc57a446196b722be04` |
+| fewshot.csv | `d014ac3793fa7abf91d84b8d3fb5eb9272c09f01d75839431cadaa73d31e1f70` |
+
+### d1-donor-f2
+
+Pancreas, inDrop only. Train on donors inDrop1 and inDrop4, validate on inDrop3; test on the held-out donor inDrop2 (`donor`) and on the four other technologies (`tech`).
+
+Made on `d1-pancreas` (data hash `07940fc4b9c6eaa35b3b41024bace3c2af8f3b28ba41d94f0de37992917a81d7`), by obs `donor`. Files under `data/splits/d1-donor/f2/`.
+
+- Train: inDrop1, inDrop4
+- Validation: inDrop3
+- Test group `donor`: inDrop2
+- Test group `tech`: celseq, celseq2, fluidigmc1, smartseq2
+
+| cell_type | train | val | test: donor | test: tech | test |
+|---|---:|---:|---:|---:|---:|
+| acinar | 112 | 843 | 3 | 711 | 714 |
+| activated_stellate | 103 | 100 | 81 | 180 | 261 |
+| alpha | 520 | 1130 | 676 | 2281 | 2957 |
+| beta | 1367 | 787 | 371 | 1172 | 1543 |
+| delta | 315 | 161 | 125 | 405 | 530 |
+| ductal | 400 | 376 | 301 | 1065 | 1366 |
+| endothelial | 137 | 92 | 23 | 61 | 84 |
+| gamma | 133 | 36 | 86 | 359 | 445 |
+| macrophage | 24 | 14 | 17 | 24 | 41 |
+| quiescent_stellate | 97 | 54 | 22 | 20 | 42 |
+| **all cells** | 3208 | 3593 | 1705 | 6278 | 7983 |
+| **classes present** | 10 | 10 | 10 | 10 | 10 |
+
+No cell type is removed: every type has at least 10 training cells.
+
+Classes of the label set with fewer than 20 test cells:
+
+| cell_type | test: donor | test: tech | test |
+|---|---:|---:|---:|
+| acinar | 3 |  |  |
+| macrophage | 17 |  |  |
+
+Few-shot subsets (k cells per class from train, k in [5, 10, 25, 50, 100]):
+
+classes with fewer training cells than the largest k use all of them. Cells used at each k:
+
+| cell_type | train cells | k=5 | k=10 | k=25 | k=50 | k=100 |
+|---|---:|---:|---:|---:|---:|---:|
+| macrophage | 24 | 5 | 10 | 24 | 24 | 24 |
+| quiescent_stellate | 97 | 5 | 10 | 25 | 50 | 97 |
+
+- k=5: 0 classes short
+- k=10: 0 classes short
+- k=25: 1 classes short (macrophage)
+- k=50: 1 classes short (macrophage)
+- k=100: 2 classes short (macrophage, quiescent_stellate)
+
+| File | SHA-256 |
+|---|---|
+| ood.csv | `3dd425068ab8214d50328b0dc4538f9c792857bc73f364fb166bf5a22702a0ad` |
+| test_groups.csv | `24fa361b2acea6a9ca55ed78494e3cdf7d59f0e7d24c6e242b754bb555375ff6` |
+| fewshot.csv | `259e9dcd60d1590fe912bf636a35f4ee8f555d6296dde031a9d7b950e4d5a22c` |
+
+### d1-donor-f3
+
+Pancreas, inDrop only. Train on donors inDrop1 and inDrop2, validate on inDrop4; test on the held-out donor inDrop3 (`donor`) and on the four other technologies (`tech`).
+
+Made on `d1-pancreas` (data hash `07940fc4b9c6eaa35b3b41024bace3c2af8f3b28ba41d94f0de37992917a81d7`), by obs `donor`. Files under `data/splits/d1-donor/f3/`.
+
+- Train: inDrop1, inDrop2
+- Validation: inDrop4
+- Test group `donor`: inDrop3
+- Test group `tech`: celseq, celseq2, fluidigmc1, smartseq2
+
+| cell_type | train | val | test: donor | test: tech | test |
+|---|---:|---:|---:|---:|---:|
+| acinar | 113 | 2 | 843 | 711 | 1554 |
+| activated_stellate | 132 | 52 | 100 | 180 | 280 |
+| alpha | 912 | 284 | 1130 | 2281 | 3411 |
+| beta | 1243 | 495 | 787 | 1172 | 1959 |
+| delta | 339 | 101 | 161 | 405 | 566 |
+| ductal | 421 | 280 | 376 | 1065 | 1441 |
+| endothelial | 153 | 7 | 92 | 61 | 153 |
+| gamma | 156 | 63 | 36 | 359 | 395 |
+| macrophage | 31 | 10 | 14 | 24 | 38 |
+| quiescent_stellate | 114 | 5 | 54 | 20 | 74 |
+| **all cells** | 3614 | 1299 | 3593 | 6278 | 9871 |
+| **classes present** | 10 | 10 | 10 | 10 | 10 |
+
+No cell type is removed: every type has at least 10 training cells.
+
+Classes of the label set with fewer than 20 test cells:
+
+| cell_type | test: donor | test: tech | test |
+|---|---:|---:|---:|
+| macrophage | 14 |  |  |
+
+Few-shot subsets (k cells per class from train, k in [5, 10, 25, 50, 100]):
+
+classes with fewer training cells than the largest k use all of them. Cells used at each k:
+
+| cell_type | train cells | k=5 | k=10 | k=25 | k=50 | k=100 |
+|---|---:|---:|---:|---:|---:|---:|
+| macrophage | 31 | 5 | 10 | 25 | 31 | 31 |
+
+- k=5: 0 classes short
+- k=10: 0 classes short
+- k=25: 0 classes short
+- k=50: 1 classes short (macrophage)
+- k=100: 1 classes short (macrophage)
+
+| File | SHA-256 |
+|---|---|
+| ood.csv | `7133b8f18e808fd968c2df974411a454f612e1d88f2a4bfc2c99b666c8c86a77` |
+| test_groups.csv | `6e4111fe3af0e6dc2990879192ddfd7dcf0af1fbda876c00ba409a8e6dbf0073` |
+| fewshot.csv | `2abd75b703fffc8d6a70e71741221f5efa032f07056c929c7df1b5f9ec9c638d` |
+
+### d1-donor-f4
+
+Pancreas, inDrop only. Train on donors inDrop2 and inDrop3, validate on inDrop1; test on the held-out donor inDrop4 (`donor`) and on the four other technologies (`tech`).
+
+Made on `d1-pancreas` (data hash `07940fc4b9c6eaa35b3b41024bace3c2af8f3b28ba41d94f0de37992917a81d7`), by obs `donor`. Files under `data/splits/d1-donor/f4/`.
+
+- Train: inDrop2, inDrop3
+- Validation: inDrop1
+- Test group `donor`: inDrop4
+- Test group `tech`: celseq, celseq2, fluidigmc1, smartseq2
+
+| cell_type | train | val | test: donor | test: tech | test |
+|---|---:|---:|---:|---:|---:|
+| acinar | 846 | 110 | 2 | 711 | 713 |
+| activated_stellate | 181 | 51 | 52 | 180 | 232 |
+| alpha | 1806 | 236 | 284 | 2281 | 2565 |
+| beta | 1158 | 872 | 495 | 1172 | 1667 |
+| delta | 286 | 214 | 101 | 405 | 506 |
+| ductal | 677 | 120 | 280 | 1065 | 1345 |
+| endothelial | 115 | 130 | 7 | 61 | 68 |
+| gamma | 122 | 70 | 63 | 359 | 422 |
+| macrophage | 31 | 14 | 10 | 24 | 34 |
+| quiescent_stellate | 76 | 92 | 5 | 20 | 25 |
+| **all cells** | 5298 | 1909 | 1299 | 6278 | 7577 |
+| **classes present** | 10 | 10 | 10 | 10 | 10 |
+
+No cell type is removed: every type has at least 10 training cells.
+
+Classes of the label set with fewer than 20 test cells:
+
+| cell_type | test: donor | test: tech | test |
+|---|---:|---:|---:|
+| acinar | 2 |  |  |
+| endothelial | 7 |  |  |
+| macrophage | 10 |  |  |
+| quiescent_stellate | 5 |  |  |
+
+Few-shot subsets (k cells per class from train, k in [5, 10, 25, 50, 100]):
+
+classes with fewer training cells than the largest k use all of them. Cells used at each k:
+
+| cell_type | train cells | k=5 | k=10 | k=25 | k=50 | k=100 |
+|---|---:|---:|---:|---:|---:|---:|
+| macrophage | 31 | 5 | 10 | 25 | 31 | 31 |
+| quiescent_stellate | 76 | 5 | 10 | 25 | 50 | 76 |
+
+- k=5: 0 classes short
+- k=10: 0 classes short
+- k=25: 0 classes short
+- k=50: 1 classes short (macrophage)
+- k=100: 2 classes short (macrophage, quiescent_stellate)
+
+| File | SHA-256 |
+|---|---|
+| ood.csv | `6a9572f88a532bff27603ea3131abb69035c01e2bbff038254ea775e81b3f7b6` |
+| test_groups.csv | `6246adbcc340a8f512ac60817490a4d3915201d9fde44117449209fd8da1137c` |
+| fewshot.csv | `7fa1477addc7e03364c59344bb6bbeb8a969010e7ae6db4e0e41b6302ed629ad` |
+
+### d4-pbmc
+
+PBMC. Train on PBMC1 10x Chromium v2 run A, validate on run B; test on the other technologies of PBMC1 (`tech`), on 10x Chromium v2 of PBMC2 (`donor`) and on the other technologies of PBMC2 (`both`).
+
+Made on `d4-pbmc` (data hash `d90dce7eb7fbb4a4b4714d590ae8c5df741cc46ccfe7e39938951db2c5222c71`), by obs `batch`. Files under `data/splits/d4-pbmc/`.
+
+- Train: pbmc1-10x-v2-a
+- Validation: pbmc1-10x-v2-b
+- Test group `tech`: pbmc1-10x-v3, pbmc1-celseq2, pbmc1-dropseq, pbmc1-indrops, pbmc1-seqwell, pbmc1-smartseq2
+- Test group `donor`: pbmc2-10x-v2
+- Test group `both`: pbmc2-celseq2, pbmc2-dropseq, pbmc2-indrops, pbmc2-seqwell, pbmc2-smartseq2
+
+| cell_type | train | val | test: tech | test: donor | test: both | test |
+|---|---:|---:|---:|---:|---:|---:|
+| B cell | 288 | 388 | 1620 | 862 | 1862 | 4344 |
+| CD14+ monocyte | 640 | 379 | 2778 | 436 | 1317 | 4531 |
+| CD16+ monocyte | 102 | 73 | 384 | 50 | 195 | 629 |
+| CD4+ T cell | 550 | 908 | 2921 | 963 | 2049 | 5933 |
+| Cytotoxic T cell | 1174 | 954 | 4600 | 694 | 1649 | 6943 |
+| Dendritic cell | 55 | 33 | 121 | 76 | 148 | 345 |
+| Megakaryocyte | 221 | 212 | 471 | 32 | 41 | 544 |
+| Natural killer cell | 166 | 263 | 389 | 219 | 528 | 1136 |
+| Plasmacytoid dendritic cell | 26 | 12 | 64 | 30 | 32 | 126 |
+| **all cells** | 3222 | 3222 | 13348 | 3362 | 7821 | 24531 |
+| **classes present** | 9 | 9 | 9 | 9 | 9 | 9 |
+
+No cell type is removed: every type has at least 10 training cells.
+
+Classes of the label set with fewer than 20 test cells:
+
+none.
+
+Few-shot subsets (k cells per class from train, k in [5, 10, 25, 50, 100]):
+
+classes with fewer training cells than the largest k use all of them. Cells used at each k:
+
+| cell_type | train cells | k=5 | k=10 | k=25 | k=50 | k=100 |
+|---|---:|---:|---:|---:|---:|---:|
+| Dendritic cell | 55 | 5 | 10 | 25 | 50 | 55 |
+| Plasmacytoid dendritic cell | 26 | 5 | 10 | 25 | 26 | 26 |
+
+- k=5: 0 classes short
+- k=10: 0 classes short
+- k=25: 0 classes short
+- k=50: 1 classes short (Plasmacytoid dendritic cell)
+- k=100: 2 classes short (Dendritic cell, Plasmacytoid dendritic cell)
+
+| File | SHA-256 |
+|---|---|
+| ood.csv | `0bdebe332749b001c92d974ff54027d111974cc62ff26cf3b000dc124d31707b` |
+| test_groups.csv | `432f3e3098ae5251181bfbbfd812bec387555efb17a77dc95cf392b19871577e` |
+| fewshot.csv | `2a60485442dab870c03bdb7063c0e8dbed2f5289f111611f9caafbfdd6b75e78` |

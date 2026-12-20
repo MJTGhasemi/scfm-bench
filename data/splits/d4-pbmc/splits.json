@@ -1,0 +1,83 @@
+{
+  "dataset": "d4-pbmc",
+  "processed_dataset": "d4-pbmc",
+  "data_sha256": "d90dce7eb7fbb4a4b4714d590ae8c5df741cc46ccfe7e39938951db2c5222c71",
+  "spec_sha256": "cc1af75cd9a726b4aaa403d6fe43739d52d0bf862bb81c92d2d3dd4200d19504",
+  "n_cells": 30975,
+  "min_train_cells_per_class": 10,
+  "ood": {
+    "file_sha256": "0bdebe332749b001c92d974ff54027d111974cc62ff26cf3b000dc124d31707b",
+    "n_train": 3222,
+    "n_val": 3222,
+    "n_test": 24531,
+    "removed": {},
+    "test_col": "batch",
+    "test_groups": [
+      "pbmc1-10x-v3",
+      "pbmc1-celseq2",
+      "pbmc1-dropseq",
+      "pbmc1-indrops",
+      "pbmc1-seqwell",
+      "pbmc1-smartseq2",
+      "pbmc2-10x-v2",
+      "pbmc2-celseq2",
+      "pbmc2-dropseq",
+      "pbmc2-indrops",
+      "pbmc2-seqwell",
+      "pbmc2-smartseq2"
+    ],
+    "val_col": "batch",
+    "val_groups": [
+      "pbmc1-10x-v2-b"
+    ]
+  },
+  "test_groups": {
+    "file_sha256": "432f3e3098ae5251181bfbbfd812bec387555efb17a77dc95cf392b19871577e",
+    "groups": {
+      "tech": [
+        "pbmc1-10x-v3",
+        "pbmc1-celseq2",
+        "pbmc1-dropseq",
+        "pbmc1-indrops",
+        "pbmc1-seqwell",
+        "pbmc1-smartseq2"
+      ],
+      "donor": [
+        "pbmc2-10x-v2"
+      ],
+      "both": [
+        "pbmc2-celseq2",
+        "pbmc2-dropseq",
+        "pbmc2-indrops",
+        "pbmc2-seqwell",
+        "pbmc2-smartseq2"
+      ]
+    },
+    "n_test": {
+      "tech": 13348,
+      "donor": 3362,
+      "both": 7821
+    }
+  },
+  "fewshot": {
+    "file_sha256": "2a60485442dab870c03bdb7063c0e8dbed2f5289f111611f9caafbfdd6b75e78",
+    "ks": [
+      5,
+      10,
+      25,
+      50,
+      100
+    ],
+    "seeds": [
+      0,
+      1,
+      2,
+      3,
+      4
+    ],
+    "short_classes": {
+      "Dendritic cell": 55,
+      "Plasmacytoid dendritic cell": 26
+    }
+  }
+}

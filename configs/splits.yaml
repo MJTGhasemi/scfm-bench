@@ -41,3 +41,63 @@ datasets:
         description: Hold out about 25% of donors as test, drawn within each disease group; validation donors are drawn the same way from the rest.
         test: {col: donor, draw: {fraction: 0.25, stratify_col: disease, seed: 0}}
         val: {col: donor, draw: {fraction: 0.125, stratify_col: disease, seed: 0}}
+# Stage 9 (docs/PLAN_STAGE9.md section 3): splits with several test groups, each scored on
+# the same fitted model. Whole values of `col` go to a side; every cell is on one side.
+shift_splits:
+  # D1-donor: leave one inDrop donor out. The validation donor is the next donor in name
+  # order (wrapping around), the other two are training. The `tech` group is the test side
+  # of the v1.0 D1 OOD split. In D1, `donor` is the study for the non-inDrop technologies.
+  - name: d1-donor-f1
+    dataset: d1-pancreas
+    directory: d1-donor/f1
+    description: Pancreas, inDrop only. Train on donors inDrop3 and inDrop4, validate on inDrop2; test on the held-out donor inDrop1 (`donor`) and on the four other technologies (`tech`).
+    col: donor
+    train: [inDrop3, inDrop4]
+    val: [inDrop2]
+    test:
+      donor: [inDrop1]
+      tech: [smartseq2, celseq2, celseq, fluidigmc1]
+  - name: d1-donor-f2
+    dataset: d1-pancreas
+    directory: d1-donor/f2
+    description: Pancreas, inDrop only. Train on donors inDrop1 and inDrop4, validate on inDrop3; test on the held-out donor inDrop2 (`donor`) and on the four other technologies (`tech`).
+    col: donor
+    train: [inDrop1, inDrop4]
+    val: [inDrop3]
+    test:
+      donor: [inDrop2]
+      tech: [smartseq2, celseq2, celseq, fluidigmc1]
+  - name: d1-donor-f3
+    dataset: d1-pancreas
+    directory: d1-donor/f3
+    description: Pancreas, inDrop only. Train on donors inDrop1 and inDrop2, validate on inDrop4; test on the held-out donor inDrop3 (`donor`) and on the four other technologies (`tech`).
+    col: donor
+    train: [inDrop1, inDrop2]
+    val: [inDrop4]
+    test:
+      donor: [inDrop3]
+      tech: [smartseq2, celseq2, celseq, fluidigmc1]
+  - name: d1-donor-f4
+    dataset: d1-pancreas
+    directory: d1-donor/f4
+    description: Pancreas, inDrop only. Train on donors inDrop2 and inDrop3, validate on inDrop1; test on the held-out donor inDrop4 (`donor`) and on the four other technologies (`tech`).
+    col: donor
+    train: [inDrop2, inDrop3]
+    val: [inDrop1]
+    test:
+      donor: [inDrop4]
+      tech: [smartseq2, celseq2, celseq, fluidigmc1]
+  # D4: train on one 10x Chromium v2 run of PBMC1, validate on the other run of the same
+  # sample. `tech`: other technologies, same sample. `donor`: same technology, the other
+  # sample. `both`: other technologies, the other sample.
+  - name: d4-pbmc
+    dataset: d4-pbmc
+    directory: d4-pbmc
+    description: PBMC. Train on PBMC1 10x Chromium v2 run A, validate on run B; test on the other technologies of PBMC1 (`tech`), on 10x Chromium v2 of PBMC2 (`donor`) and on the other technologies of PBMC2 (`both`).
+    col: batch
+    train: [pbmc1-10x-v2-a]
+    val: [pbmc1-10x-v2-b]
+    test:
+      tech: [pbmc1-10x-v3, pbmc1-celseq2, pbmc1-dropseq, pbmc1-seqwell, pbmc1-smartseq2, pbmc1-indrops]
+      donor: [pbmc2-10x-v2]
+      both: [pbmc2-celseq2, pbmc2-dropseq, pbmc2-seqwell, pbmc2-smartseq2, pbmc2-indrops]

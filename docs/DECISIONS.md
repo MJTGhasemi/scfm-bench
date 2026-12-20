@@ -3061,7 +3061,7 @@ MJ's decisions on the open points of the plan entry above. `docs/PLAN_STAGE9.md`
 
 ### Confirmed by MJ (2026-12-19, after the commit above)
 
-MJ confirmed the three readings put to him, so they are decisions and no longer mine:
+MJ confirmed the three readings put to MJ, so they are decisions and no longer mine:
 
 - **The gate:** stop and ask if the recomputed point total without block E exceeds $30;
   block E is not launched without MJ's go-ahead if the total with it exceeds $35.
@@ -3069,3 +3069,131 @@ MJ confirmed the three readings put to him, so they are decisions and no longer 
   A model that fits but is slow goes to the cost gate, not to the 4-layer fallback.
 - **E3 stays confirmatory** on its own question. If E1 fails, no claim about the kind of
   shift is made, whatever E2 shows.
+
+## 2026-12-20: Stage 9a (data and splits)
+
+MJ downloaded the ten SCP424 files into `data/raw/d4-pbmc/` and asked for sub-stage 9a
+only. No model was run and no compute was rented. Nothing in section 7 of
+`docs/PLAN_STAGE9.md` (the predictions) was touched.
+
+### The size discrepancy (reported by MJ) and its cause
+
+The two count matrices have exactly the sizes the portal lists. The eight small files are
+larger on disk than listed. MJ's instruction: treat the listed sizes of those eight as
+wrong, record the actual sizes and SHA-256 values, and log the cause.
+
+**Cause, checked on the files:** the portal lists the size of a gzip-compressed copy.
+Compressing each of the eight files with gzip at its default level (6) gives the listed
+byte count exactly, for all eight. The two count matrices are already `.gz` files and are
+served as they are. So the bytes are the right ones; the listing describes the stored,
+compressed object, and the browser decompressed it on download. This is an inference from
+that exact match. I did not find it stated by the portal.
+
+| File | Portal listing | On disk | gzip -6 of the file on disk | SHA-256 of the file on disk |
+|---|---:|---:|---:|---|
+| `meta.txt` | 642,280 | 2,912,578 | 642,280 | `d01be97dd1da7c2da7a21913538f057e16adaa806afc10fe7fbf08faa54907b4` |
+| `cells.umi.new.txt` | 225,844 | 1,415,854 | 225,844 | `f572978a8527b63e75399047b1412e6716a6070ee444ceb30af393ea3facce8c` |
+| `genes.umi.txt` | 238,677 | 840,938 | 238,677 | `0cdde18ee05b80df13411c41afc8908ae547fb5c7c35c163645fa3e4f9b589a0` |
+| `cells.read.new.txt` | 227,736 | 1,426,781 | 227,736 | `d1033ad47af6153eb4b9e05d879fe9c833a88e12c42cd8f7a1911dbcadc0e0dc` |
+| `genes.read.txt` | 238,677 | 840,938 | 238,677 | `0cdde18ee05b80df13411c41afc8908ae547fb5c7c35c163645fa3e4f9b589a0` |
+| `meta.counts.new.txt` | 348,407 | 3,029,831 | 348,407 | `cf862e95ae25a06269f1a62ee3b6c4d115836519fff0e77197881bef4275a093` |
+| `map.CPM.names.Count.names.txt` | 347,477 | 3,010,276 | 347,477 | `7a787f8b49301a6a972e70fe193f634d6d0bf505c55b252e81d5ae0d1ab451d6` |
+| `README_PBMC_cell.docx` | 1,217,980 | 1,276,371 | 1,217,980 | `dd8ddb4b8e58601d1a409b8e986fd056b377ef5021895360b0ae1cfd7cff7d59` |
+| `counts.umi.txt.gz` | 115,274,569 | 115,274,569 | not applicable | `2e040d7cf148e208ae7d3a5df63148742d611e05eece95a92b6b61d04c867011` |
+| `counts.read.txt.gz` | 152,983,329 | 152,983,329 | not applicable | `c9752b2f1d85696830bb76de6f679470170c0961887c05f128638462e3bbeb32` |
+
+The gzip column was computed once, by hand, with Python's `gzip` module at level 6; it
+is evidence for the cause and nothing depends on it. `genes.umi.txt` and `genes.read.txt`
+are the same file. `configs/datasets/d4_pbmc.yaml` holds the sizes on disk and these
+hashes; from now on `make data` refuses a file whose size or hash differs. A consequence
+for anyone repeating the download: a client that does not decompress would get the
+smaller files and be refused, with the expected and found sizes in the message.
+
+### The open D4 checks (plan section 3b), settled by opening the files
+
+- **Integer counts: yes.** Both matrices are MatrixMarket `integer` files and every stored
+  value is an integer of at least 1. All 14 libraries are `kept_integer` under the count
+  policy; nothing is rounded and no technology is dropped (count policy table in
+  `docs/data_card_d4-pbmc.md`).
+- **Did the authors' sampling change the counts: no.** For every one of the labelled
+  cells, `nUMI` and `nGene` in `meta.txt` equal the column total and the number of
+  non-zero genes of the count column used here (the UMI matrix; the read matrix for
+  Smart-seq2). So the sampling selected cells (31,021 of 45,017) and left their counts
+  alone. This is a test on the real data (`tests/test_real_data.py`).
+- **Which matrix for which technology.** The UMI matrix has 44,433 cells: every cell of
+  the six UMI-based methods and no Smart-seq2 cell. The read matrix has 45,017: the same
+  cells plus the 584 Smart-seq2 cells. A cell takes UMI counts when it is in the UMI
+  matrix and read counts otherwise, so read counts are used for Smart-seq2 only (526
+  labelled cells). The loader refuses a method with cells in both sources. The authors'
+  README describes the read matrix as the one "used for Smart-seq2 QC metrics".
+- **Columns of `meta.txt`:** NAME, nGene, nUMI, percent.mito, Cluster, CellType,
+  Experiment, Method; its second line holds the portal's column types. 31,021 cells.
+- **Name mapping: complete, and simpler than planned.** The `.new` cell-name files
+  already use the names of `meta.txt`: all 31,021 labelled cells are in
+  `cells.read.new.txt` (30,495 of them also in `cells.umi.new.txt`), each exactly once.
+  `map.CPM.names.Count.names.txt` and `meta.counts.new.txt` list the read matrix's cells
+  in its order, and the map is one-to-one onto an older naming. The loader checks all of
+  this and needs no name conversion.
+- **Method names differ between the two tables** (`10x Chromium (v2) A` in `meta.txt`,
+  `10x Chromium V2 A` in `meta.counts.new.txt`). They correspond one-to-one, which the
+  loader checks; the processed file keeps the count table's spelling in obs `method`,
+  because that table covers every cell.
+- **Gene identifiers:** 33,694 names of the form `ENSG..._SYMBOL`, the same list for both
+  matrices, Ensembl IDs unique, symbols not unique. No file states the annotation release
+  behind them; that item stays unverified. It does not affect the build, which maps by
+  Ensembl ID against release 107, as for D3: every gene keeps its Ensembl ID, and the
+  share of genes and of counts that get a symbol from release 107 is in the data card.
+  The source's own symbols are not used; this is the existing rule (the native identifier
+  is kept, the other is looked up), kept so that D4 is treated like D3.
+- **Cells.** 45,017 in the source; 13,996 without a label and the 46 `Unassigned` cells
+  (rare-cell-type rule) are dropped; 30,975 remain, in 9 cell types and 14 libraries,
+  the same per-library counts as the plan's table.
+- **Donors:** still not stated by any source; nothing in the files adds to this.
+
+### Choices made in 9a
+
+- **Manual source files.** `SourceFile` gained `manual` (default false). A manual file is
+  verified like any other and never fetched; if any are missing the build stops with the
+  list of names, sizes and the study address. The field is left out of the build hash
+  when unset, so the build hashes of D1 to D3 are unchanged (tested against the committed
+  manifest), and their manifest records and data cards are byte-identical.
+- **`donor` in D4 is the experiment** (`pbmc1`, `pbmc2`); `batch` is the library (one
+  method in one experiment). Two donors is an inference, as logged on 2026-12-19.
+- **Split layout.** A split with several test groups is stored in the v1.0 layout
+  (`ood.csv`, `fewshot.csv`, `splits.json`) with no `iid.csv`, plus `test_groups.csv`
+  (test cell, group), hashed in `splits.json`. D1-donor is one sub-directory per fold
+  (`data/splits/d1-donor/f1` to `f4`) where the plan said one file per fold; D4 is
+  `data/splits/d4-pbmc/`. Reason: the runner and every model read such a split through
+  the v1.0 reader unchanged; only the scorer has to learn about groups (9b).
+  Alternative rejected: a new file format with all folds in one file, which would have
+  needed a second reader in the runner.
+- **Each split names every value of its column** (`donor` for D1-donor, where it is the
+  study for the non-inDrop technologies; `batch` for D4), and the build refuses a value
+  that is on no side. Nothing is left out silently.
+- **`splits.json` of the v1.0 splits is unchanged.** The metadata model gained optional
+  fields, which are left out of the file when absent. `make splits` reports the three
+  v1.0 directories as unchanged, and they are identical to the `v1.0` tag.
+- **README.** A marked Stage 9 section holds section 7 of the plan word for word, through
+  the README template; a test compares the two texts.
+
+### Not done, and open for MJ
+
+- **The D4 split trained on inDrops (pre-specified secondary) is not frozen.** The plan
+  gives it "the same test logic" but names no validation side: PBMC1 has a single inDrops
+  library, so there is no second run to validate on as there is for 10x v2. Section 6
+  also counts no runs for it (150 = four folds plus one D4 split). It needs MJ's decision
+  on the validation side and on whether its runs are added; it should be frozen before
+  any D4 run is scored.
+- The exploratory D4 train-technology by test-technology matrix has no split files
+  either, for the same reason (no runs are counted for it in section 6).
+
+### Follow-ups
+
+- 9b: the scorer reports each test group of `test_groups.csv` as its own scope; run
+  configs for the five new splits (`d1-donor-f1` to `f4`, `d4-pbmc`).
+- `scripts/repro_check.py` runs `make data` and `make splits`, which now need the D4
+  files. The fresh-clone check in the README describes the `v1.0` tag. Before the Stage 9
+  write-up (9e) the check has to be given the D4 files or limited to D1 to D3.
+- Without the D4 files, `make splits` stops before it verifies the v1.0 splits, because
+  all splits are planned before any is checked. Harmless with the files in place; noted
+  in the README.

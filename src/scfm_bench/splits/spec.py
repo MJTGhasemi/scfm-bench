@@ -87,6 +87,41 @@ class DatasetSplitSpec(Strict):
     alternatives: dict[str, OodSpec] = Field(default_factory=dict)
 
 
+class ShiftSplitSpec(Strict):
+    """A split with several named test groups (Stage 9), all chosen by one obs column.
+
+    Training, validation and each test group are named values of `col`. Every cell of the
+    dataset must fall on exactly one of them, so nothing is left out silently. The files
+    go to `<splits_dir>/<directory>/` in the layout of the other splits (the split is
+    stored as `ood`, with no iid split), plus `test_groups.csv`.
+    """
+
+    name: str = Field(min_length=1, pattern=r"^[A-Za-z0-9-]+$")
+    # The processed dataset the split is made on; several splits may share one.
+    dataset: str = Field(min_length=1, pattern=r"^[A-Za-z0-9-]+$")
+    directory: str = Field(min_length=1, pattern=r"^[A-Za-z0-9-]+(/[A-Za-z0-9-]+)*$")
+    description: str = Field(min_length=1)
+    col: str = Field(min_length=1)
+    train: list[str] = Field(min_length=1)
+    val: list[str] = Field(min_length=1)
+    # Test group name -> values of `col`.
+    test: dict[str, list[str]] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def _one_side_per_value(self) -> ShiftSplitSpec:
+        sides = {"train": self.train, "val": self.val}
+        sides.update({f"test group {name!r}": values for name, values in self.test.items()})
+        seen: dict[str, str] = {}
+        for side, values in sides.items():
+            if not values:
+                raise ValueError(f"{side} names no value of {self.col!r}")
+            for value in values:
+                if value in seen:
+                    raise ValueError(f"{value!r} is given to both {seen[value]} and {side}")
+                seen[value] = side
+        return self
+
+
 class SplitsConfig(Strict):
     """The whole split build."""
 
@@ -102,13 +137,37 @@ class SplitsConfig(Strict):
     # Classes with fewer test cells than this are listed in the report.
     small_test_class: int = Field(gt=0)
     datasets: list[DatasetSplitSpec] = Field(min_length=1)
+    # Stage 9: splits with several test groups, built after the ones above.
+    shift_splits: list[ShiftSplitSpec] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def _unique_names(self) -> SplitsConfig:
         names = [dataset.name for dataset in self.datasets]
+        names += [split.name for split in self.shift_splits]
         if len(set(names)) != len(names):
-            raise ValueError(f"dataset names must be unique, found {names}")
+            raise ValueError(f"dataset and split names must be unique, found {names}")
+        directories = [split.directory for split in self.shift_splits]
+        directories += [dataset.name for dataset in self.datasets]
+        if len(set(directories)) != len(directories):
+            raise ValueError(f"split directories must be unique, found {directories}")
         return self
+
+    def shift_spec_sha256(self, name: str) -> str:
+        """Hash of everything that determines the files of shift split `name`.
+
+        Raises:
+            ConfigError: if no shift split has that name.
+        """
+        for split in self.shift_splits:
+            if split.name == name:
+                payload = {
+                    "split": split.model_dump(mode="json", exclude={"description", "directory"}),
+                    "fewshot": self.fewshot.model_dump(mode="json"),
+                    "min_train_cells_per_class": self.min_train_cells_per_class,
+                }
+                canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"))
+                return hashlib.sha256(canonical.encode()).hexdigest()
+        raise ConfigError(f"unknown shift split {name!r} in the splits config")
 
     def spec_sha256(self, name: str) -> str:
         """Hash of everything that determines the split files of dataset `name`.

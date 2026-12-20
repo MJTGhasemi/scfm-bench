@@ -118,9 +118,10 @@ training. The validation donor is fixed by this rule, not chosen from scores.
   f1 and f3. The v1.0 D1 OOD models were trained on three donors, these on two, so
   Stage 9 technology-shift scores are not the v1.0 D1 OOD scores and are not compared with
   them as if they were.
-- **Files.** A new split directory `data/splits/d1-donor/` (one file per fold, frozen like
-  the others) that points at the existing processed D1 file. The v1.0 split directories
-  are not touched.
+- **Files.** A new split directory `data/splits/d1-donor/` (frozen like the others) that
+  points at the existing processed D1 file. The v1.0 split directories are not touched.
+  As built in 9a: one sub-directory per fold (`f1` to `f4`) in the layout of the v1.0
+  splits, plus `test_groups.csv`, so the runner reads a fold as it reads any split.
 
 **Alternative, not proposed:** one fixed split (test inDrop1, the v1.0 validation donor).
 It gives a single test donor, so nothing could be said about donor-to-donor variation.
@@ -182,21 +183,25 @@ D4 needs one manual, signed-in download, and the README must say so.
 
 Files to download from the Download tab of
 `https://singlecell.broadinstitute.org/single_cell/study/SCP424`, with their names
-unchanged, into `data/raw/d4-pbmc/` (ignored by git, like all raw data). Sizes are the
-portal's own listing; hashes are not published.
+unchanged, into `data/raw/d4-pbmc/` (ignored by git, like all raw data). Hashes are not
+published. **Updated in sub-stage 9a (2026-12-20):** for the eight small files the
+portal lists the size of the gzip-compressed copy it stores, and the browser decompresses
+on download, so the file on disk is larger. The sizes on disk and the SHA-256 values
+pinned on first use are in `configs/datasets/d4_pbmc.yaml` and the data card
+(`docs/DECISIONS.md`, 2026-12-20).
 
-| File | Bytes (portal listing) | Needed for |
-|---|---:|---|
-| `meta.txt` | 642,280 | labels, method, experiment per cell |
-| `counts.umi.txt.gz` | 115,274,569 | raw UMI counts (six technologies) |
-| `cells.umi.new.txt` | 225,844 | cell names of the UMI matrix |
-| `genes.umi.txt` | 238,677 | gene names of the UMI matrix |
-| `counts.read.txt.gz` | 152,983,329 | raw read counts (Smart-seq2) |
-| `cells.read.new.txt` | 227,736 | cell names of the read matrix |
-| `genes.read.txt` | 238,677 | gene names of the read matrix |
-| `meta.counts.new.txt` | 348,407 | experiment, method and barcode for the count-matrix cell names |
-| `map.CPM.names.Count.names.txt` | 347,477 | correspondence between count-matrix names and the names `meta.txt` uses |
-| `README_PBMC_cell.docx` | 1,217,980 | the authors' description of the files (read, not parsed) |
+| File | Bytes (portal listing) | Bytes on disk | Needed for |
+|---|---:|---:|---|
+| `meta.txt` | 642,280 | 2,912,578 | labels, method, experiment per cell |
+| `counts.umi.txt.gz` | 115,274,569 | 115,274,569 | raw UMI counts (six technologies) |
+| `cells.umi.new.txt` | 225,844 | 1,415,854 | cell names of the UMI matrix |
+| `genes.umi.txt` | 238,677 | 840,938 | gene names of the UMI matrix |
+| `counts.read.txt.gz` | 152,983,329 | 152,983,329 | raw read counts (Smart-seq2) |
+| `cells.read.new.txt` | 227,736 | 1,426,781 | cell names of the read matrix |
+| `genes.read.txt` | 238,677 | 840,938 | gene names of the read matrix |
+| `meta.counts.new.txt` | 348,407 | 3,029,831 | experiment and method for every count-matrix cell |
+| `map.CPM.names.Count.names.txt` | 347,477 | 3,010,276 | correspondence between these cell names and an older naming |
+| `README_PBMC_cell.docx` | 1,217,980 | 1,276,371 | the authors' description of the files (read, not parsed) |
 
 Not to download: the log-normalised matrix, the Smart-seq2 RSEM TPM files, the t-SNE
 cluster files, bulk results and GTFs.
@@ -205,9 +210,9 @@ How `make data` checks them:
 1. **Presence and names.** A missing or renamed file stops the build with the list above
    and the portal address. `make data` never contacts the portal.
 2. **Size.** Each file's byte count must equal the value in
-   `configs/datasets/d4-pbmc.yaml`, which starts as the portal listing above. If a
-   downloaded file differs from the listing, the build stops and MJ is told; the config
-   is changed only after looking at why.
+   `configs/datasets/d4_pbmc.yaml` (the size on disk; see the update above). If a
+   file differs, the build stops and MJ is told; the config is changed only after
+   looking at why.
 3. **SHA-256, pinned on first use.** The first successful check prints each file's
    SHA-256; those values are committed to the config in sub-stage 9a (as for the EBI and
    Ensembl files in Stage 1). From then on a mismatch is refused, and the hashes go into
@@ -226,7 +231,20 @@ Alternatives, not proposed:
   repackaged copy by a tool maintainer, not the primary source; its contents were not
   inspected.
 
-**VERIFY in sub-stage 9a, by opening the files** (the checks above): that `counts.umi` and `counts.read` hold
+**Settled in sub-stage 9a (2026-12-20), by opening the files.** Both matrices hold
+integers only. For every labelled cell the UMI total and gene count in `meta.txt` equal
+those of its `counts.umi` column (`counts.read` for Smart-seq2), so the authors' sampling
+chose cells and did not change counts. `meta.txt` has the columns NAME, nGene, nUMI,
+percent.mito, Cluster, CellType, Experiment, Method. The `.new` cell-name files already
+use the names of `meta.txt`, so every one of the 31,021 labelled cells has exactly one
+count column without any conversion; the name map is one-to-one and is checked but not
+needed. Gene names are `ENSG..._SYMBOL` with unique Ensembl IDs; the annotation release
+is not stated in any file, and the build maps by Ensembl ID against release 107, as for
+D3 (coverage in the data card). No technology is dropped. Details and figures:
+`docs/DECISIONS.md`, 2026-12-20, and `docs/data_card_d4-pbmc.md`. The paragraph below is
+the question as it stood in the plan.
+
+*As planned on 2026-12-19:* VERIFY in sub-stage 9a, by opening the files (the checks above): that `counts.umi` and `counts.read` hold
 integer counts for the 31,021 labelled cells (the SCP description says "raw"; whether read
 sampling changed them is not stated); the column names of `meta.txt`; that the name
 mapping is complete; gene identifiers (`ENSG_symbol` in the GEO gene file; the annotation
@@ -263,7 +281,9 @@ turns out to hold normalised values, it is dropped under the count policy and MJ
   technologies.
 - **Pre-specified secondary split (the D1 parallel):** train on PBMC1 inDrops, same test
   logic. inDrops PBMC1 has no NK or dendritic label, so its label set is smaller; this is
-  why it is not the primary.
+  why it is not the primary. **Not frozen in 9a, open for MJ:** this plan names no
+  validation side for it (PBMC1 has one inDrops library) and section 6 counts no runs for
+  it (`docs/DECISIONS.md`, 2026-12-20).
 - Cell types with fewer than 50 cells in total: none. Subsampling to 100,000: not needed.
 
 ---

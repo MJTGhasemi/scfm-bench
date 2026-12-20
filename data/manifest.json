@@ -908,6 +908,376 @@
         "share_counts_with_gene_symbol": 0.9501909005222668,
         "share_counts_with_ensembl_id": 1.0
       }
+    },
+    "d4-pbmc": {
+      "name": "d4-pbmc",
+      "title": "Human peripheral blood mononuclear cells, two samples profiled with seven single-cell RNA-seq methods (Ding et al. 2020), from the authors' release on the Broad Single Cell Portal (SCP424).",
+      "source_page": "https://singlecell.broadinstitute.org/single_cell/study/SCP424",
+      "licence": "No licence is stated for the study. The Single Cell Portal terms of service describe the data of a public study as available for unrestricted public view, redistribution and reuse. This repository redistributes cell names only.",
+      "licence_url": "https://singlecell.broadinstitute.org/single_cell/terms_of_service",
+      "citations": [
+        "Ding et al., Systematic comparison of single-cell and single-nucleus RNA-sequencing methods, Nature Biotechnology 38, 737-746 (2020). https://doi.org/10.1038/s41587-020-0465-8",
+        "Broad Institute Single Cell Portal, study SCP424. Also deposited as GEO GSE132044 (counts without cell-type labels)."
+      ],
+      "notes": [
+        "`batch` is the library: one method in one experiment (14 libraries). `donor` is the experiment (`pbmc1` or `pbmc2`). No source states the number of donors; the two experiments are two samples, run on different days, and are two donors by inference from the GEO sample records. Donor, day and sample handling are therefore one confounded factor.",
+        "Counts are the authors' raw count matrices, integers throughout: UMI counts for the six UMI-based methods and read counts for Smart-seq2 (obs `count_source`). The read matrix also holds read counts for the UMI-based methods; they are not used.",
+        "The source has more cells than the label table: the authors labelled a subset that they sampled for a like-for-like comparison of methods. Cells without a label are dropped; the number is in the build table. For every labelled cell, the UMI total in the label table equals the column total of the count matrix used here (read total for Smart-seq2), so the authors' sampling chose cells and did not change counts.",
+        "Cell-type labels are the authors' labels, used unchanged. They were assigned per library by clustering and marker-gene scores, are not harmonised across methods, and have no independent ground truth. Some types are absent from whole libraries. `Unassigned` cells fall under the rare-cell-type rule and are dropped.",
+        "`method` keeps the source's method names. The three 10x Chromium v2 libraries are named `10x Chromium V2 A` and `10x Chromium V2 B` (two runs, PBMC1) and `10x Chromium V2` (PBMC2).",
+        "This dataset cannot be rebuilt without a manual, signed-in download of the source files from the Single Cell Portal."
+      ],
+      "build_sha256": "7c34560953a0a7473d1433a896564769c03ef25fd0768d4ff35c3c71758e352a",
+      "built_at_utc": "2026-12-20T17:27:38+00:00",
+      "sources": [
+        {
+          "role": "labels",
+          "url": "https://singlecell.broadinstitute.org/single_cell/study/SCP424",
+          "filename": "meta.txt",
+          "size_bytes": 2912578,
+          "sha256": "d01be97dd1da7c2da7a21913538f057e16adaa806afc10fe7fbf08faa54907b4",
+          "md5": "8cf01cd9d0ad5f22d7eff558deeaa511",
+          "downloaded_at_utc": "2026-12-20T17:16:39+00:00"
+        },
+        {
+          "role": "umi_matrix",
+          "url": "https://singlecell.broadinstitute.org/single_cell/study/SCP424",
+          "filename": "counts.umi.txt.gz",
+          "size_bytes": 115274569,
+          "sha256": "2e040d7cf148e208ae7d3a5df63148742d611e05eece95a92b6b61d04c867011",
+          "md5": "14fc106e9a349b38862fbbb3e3f945ae",
+          "downloaded_at_utc": "2026-12-20T17:17:52+00:00"
+        },
+        {
+          "role": "umi_cells",
+          "url": "https://singlecell.broadinstitute.org/single_cell/study/SCP424",
+          "filename": "cells.umi.new.txt",
+          "size_bytes": 1415854,
+          "sha256": "f572978a8527b63e75399047b1412e6716a6070ee444ceb30af393ea3facce8c",
+          "md5": "1911cb2c9b16c28ef46aa1cbbd07defe",
+          "downloaded_at_utc": "2026-12-20T17:18:14+00:00"
+        },
+        {
+          "role": "umi_genes",
+          "url": "https://singlecell.broadinstitute.org/single_cell/study/SCP424",
+          "filename": "genes.umi.txt",
+          "size_bytes": 840938,
+          "sha256": "0cdde18ee05b80df13411c41afc8908ae547fb5c7c35c163645fa3e4f9b589a0",
+          "md5": "46933ccfb027ef0f2377e976db743c82",
+          "downloaded_at_utc": "2026-12-20T17:18:40+00:00"
+        },
+        {
+          "role": "read_matrix",
+          "url": "https://singlecell.broadinstitute.org/single_cell/study/SCP424",
+          "filename": "counts.read.txt.gz",
+          "size_bytes": 152983329,
+          "sha256": "c9752b2f1d85696830bb76de6f679470170c0961887c05f128638462e3bbeb32",
+          "md5": "32184a38599447af515a8f4aca1cc6c7",
+          "downloaded_at_utc": "2026-12-20T17:19:10+00:00"
+        },
+        {
+          "role": "read_cells",
+          "url": "https://singlecell.broadinstitute.org/single_cell/study/SCP424",
+          "filename": "cells.read.new.txt",
+          "size_bytes": 1426781,
+          "sha256": "d1033ad47af6153eb4b9e05d879fe9c833a88e12c42cd8f7a1911dbcadc0e0dc",
+          "md5": "e58832899557c6769f51c60993e4d4d9",
+          "downloaded_at_utc": "2026-12-20T17:19:30+00:00"
+        },
+        {
+          "role": "read_genes",
+          "url": "https://singlecell.broadinstitute.org/single_cell/study/SCP424",
+          "filename": "genes.read.txt",
+          "size_bytes": 840938,
+          "sha256": "0cdde18ee05b80df13411c41afc8908ae547fb5c7c35c163645fa3e4f9b589a0",
+          "md5": "46933ccfb027ef0f2377e976db743c82",
+          "downloaded_at_utc": "2026-12-20T17:19:54+00:00"
+        },
+        {
+          "role": "count_metadata",
+          "url": "https://singlecell.broadinstitute.org/single_cell/study/SCP424",
+          "filename": "meta.counts.new.txt",
+          "size_bytes": 3029831,
+          "sha256": "cf862e95ae25a06269f1a62ee3b6c4d115836519fff0e77197881bef4275a093",
+          "md5": "601488b8be4a55c7e53ff8a7cc25646e",
+          "downloaded_at_utc": "2026-12-20T17:20:17+00:00"
+        },
+        {
+          "role": "name_map",
+          "url": "https://singlecell.broadinstitute.org/single_cell/study/SCP424",
+          "filename": "map.CPM.names.Count.names.txt",
+          "size_bytes": 3010276,
+          "sha256": "7a787f8b49301a6a972e70fe193f634d6d0bf505c55b252e81d5ae0d1ab451d6",
+          "md5": "22b2b9496c3fc3f7499f463e5933e653",
+          "downloaded_at_utc": "2026-12-20T17:20:46+00:00"
+        },
+        {
+          "role": "readme",
+          "url": "https://singlecell.broadinstitute.org/single_cell/study/SCP424",
+          "filename": "README_PBMC_cell.docx",
+          "size_bytes": 1276371,
+          "sha256": "dd8ddb4b8e58601d1a409b8e986fd056b377ef5021895360b0ae1cfd7cff7d59",
+          "md5": "091f2e5c4bc0f34475ab8c1bffd714f4",
+          "downloaded_at_utc": "2026-12-20T17:21:20+00:00"
+        }
+      ],
+      "processed_file": "data/processed/d4-pbmc.h5ad",
+      "data_sha256": "d90dce7eb7fbb4a4b4714d590ae8c5df741cc46ccfe7e39938951db2c5222c71",
+      "native_gene_id": "ensembl_id",
+      "n_cells_source": 45017,
+      "n_genes_source": 33694,
+      "n_cells": 30975,
+      "n_genes": 33694,
+      "count_groups": [
+        {
+          "group": "pbmc1 10x Chromium V2 A",
+          "n_cells": 5184,
+          "n_nonzero": 4160030,
+          "noninteger_share": 0.0,
+          "max_abs_deviation": 0.0,
+          "rounded_to_zero_share": 0.0,
+          "min_nonzero": 1.0,
+          "total_change_share": 0.0,
+          "total_cv": 0.7210550662273539,
+          "action": "kept_integer",
+          "reason": "all values are integers"
+        },
+        {
+          "group": "pbmc1 10x Chromium V2 B",
+          "n_cells": 3222,
+          "n_nonzero": 2805685,
+          "noninteger_share": 0.0,
+          "max_abs_deviation": 0.0,
+          "rounded_to_zero_share": 0.0,
+          "min_nonzero": 1.0,
+          "total_change_share": 0.0,
+          "total_cv": 0.5915778175855505,
+          "action": "kept_integer",
+          "reason": "all values are integers"
+        },
+        {
+          "group": "pbmc1 10x Chromium V3",
+          "n_cells": 4027,
+          "n_nonzero": 6091275,
+          "noninteger_share": 0.0,
+          "max_abs_deviation": 0.0,
+          "rounded_to_zero_share": 0.0,
+          "min_nonzero": 1.0,
+          "total_change_share": 0.0,
+          "total_cv": 0.5767097827502873,
+          "action": "kept_integer",
+          "reason": "all values are integers"
+        },
+        {
+          "group": "pbmc1 CEL-Seq2",
+          "n_cells": 253,
+          "n_nonzero": 654113,
+          "noninteger_share": 0.0,
+          "max_abs_deviation": 0.0,
+          "rounded_to_zero_share": 0.0,
+          "min_nonzero": 1.0,
+          "total_change_share": 0.0,
+          "total_cv": 0.374257004639536,
+          "action": "kept_integer",
+          "reason": "all values are integers"
+        },
+        {
+          "group": "pbmc1 Drop-seq",
+          "n_cells": 4640,
+          "n_nonzero": 3149999,
+          "noninteger_share": 0.0,
+          "max_abs_deviation": 0.0,
+          "rounded_to_zero_share": 0.0,
+          "min_nonzero": 1.0,
+          "total_change_share": 0.0,
+          "total_cv": 0.6029788688517002,
+          "action": "kept_integer",
+          "reason": "all values are integers"
+        },
+        {
+          "group": "pbmc1 Seq-Well",
+          "n_cells": 5125,
+          "n_nonzero": 2899866,
+          "noninteger_share": 0.0,
+          "max_abs_deviation": 0.0,
+          "rounded_to_zero_share": 0.0,
+          "min_nonzero": 1.0,
+          "total_change_share": 0.0,
+          "total_cv": 0.8352434302532892,
+          "action": "kept_integer",
+          "reason": "all values are integers"
+        },
+        {
+          "group": "pbmc1 Smart-seq2",
+          "n_cells": 311,
+          "n_nonzero": 757629,
+          "noninteger_share": 0.0,
+          "max_abs_deviation": 0.0,
+          "rounded_to_zero_share": 0.0,
+          "min_nonzero": 1.0,
+          "total_change_share": 0.0,
+          "total_cv": 0.2934239430118321,
+          "action": "kept_integer",
+          "reason": "all values are integers"
+        },
+        {
+          "group": "pbmc1 inDrops",
+          "n_cells": 6184,
+          "n_nonzero": 2254747,
+          "noninteger_share": 0.0,
+          "max_abs_deviation": 0.0,
+          "rounded_to_zero_share": 0.0,
+          "min_nonzero": 1.0,
+          "total_change_share": 0.0,
+          "total_cv": 0.9593882710059785,
+          "action": "kept_integer",
+          "reason": "all values are integers"
+        },
+        {
+          "group": "pbmc2 10x Chromium V2",
+          "n_cells": 3362,
+          "n_nonzero": 3803870,
+          "noninteger_share": 0.0,
+          "max_abs_deviation": 0.0,
+          "rounded_to_zero_share": 0.0,
+          "min_nonzero": 1.0,
+          "total_change_share": 0.0,
+          "total_cv": 0.5707932838804721,
+          "action": "kept_integer",
+          "reason": "all values are integers"
+        },
+        {
+          "group": "pbmc2 CEL-Seq2",
+          "n_cells": 307,
+          "n_nonzero": 787994,
+          "noninteger_share": 0.0,
+          "max_abs_deviation": 0.0,
+          "rounded_to_zero_share": 0.0,
+          "min_nonzero": 1.0,
+          "total_change_share": 0.0,
+          "total_cv": 0.35409364988339515,
+          "action": "kept_integer",
+          "reason": "all values are integers"
+        },
+        {
+          "group": "pbmc2 Drop-seq",
+          "n_cells": 6412,
+          "n_nonzero": 6154873,
+          "noninteger_share": 0.0,
+          "max_abs_deviation": 0.0,
+          "rounded_to_zero_share": 0.0,
+          "min_nonzero": 1.0,
+          "total_change_share": 0.0,
+          "total_cv": 0.6102886152378317,
+          "action": "kept_integer",
+          "reason": "all values are integers"
+        },
+        {
+          "group": "pbmc2 Seq-Well",
+          "n_cells": 551,
+          "n_nonzero": 232390,
+          "noninteger_share": 0.0,
+          "max_abs_deviation": 0.0,
+          "rounded_to_zero_share": 0.0,
+          "min_nonzero": 1.0,
+          "total_change_share": 0.0,
+          "total_cv": 0.5881723124098005,
+          "action": "kept_integer",
+          "reason": "all values are integers"
+        },
+        {
+          "group": "pbmc2 Smart-seq2",
+          "n_cells": 273,
+          "n_nonzero": 763144,
+          "noninteger_share": 0.0,
+          "max_abs_deviation": 0.0,
+          "rounded_to_zero_share": 0.0,
+          "min_nonzero": 1.0,
+          "total_change_share": 0.0,
+          "total_cv": 0.27313211896337125,
+          "action": "kept_integer",
+          "reason": "all values are integers"
+        },
+        {
+          "group": "pbmc2 inDrops",
+          "n_cells": 5166,
+          "n_nonzero": 3240140,
+          "noninteger_share": 0.0,
+          "max_abs_deviation": 0.0,
+          "rounded_to_zero_share": 0.0,
+          "min_nonzero": 1.0,
+          "total_change_share": 0.0,
+          "total_cv": 0.6787371857297521,
+          "action": "kept_integer",
+          "reason": "all values are integers"
+        }
+      ],
+      "n_cells_dropped_count_policy": 0,
+      "n_cells_dropped_unlabelled": 13996,
+      "n_cells_dropped_zero_counts": 0,
+      "dropped_cell_types": {
+        "Unassigned": 46
+      },
+      "n_cells_dropped_subsample": 0,
+      "cells_per_cell_type": {
+        "B cell": 5020,
+        "CD4+ T cell": 7391,
+        "CD14+ monocyte": 5550,
+        "CD16+ monocyte": 804,
+        "Cytotoxic T cell": 9071,
+        "Dendritic cell": 433,
+        "Megakaryocyte": 977,
+        "Natural killer cell": 1565,
+        "Plasmacytoid dendritic cell": 164
+      },
+      "cells_per_donor": {
+        "pbmc1": 19792,
+        "pbmc2": 11183
+      },
+      "cells_per_batch": {
+        "pbmc1-10x-v2-a": 3222,
+        "pbmc1-10x-v2-b": 3222,
+        "pbmc1-10x-v3": 3222,
+        "pbmc1-celseq2": 253,
+        "pbmc1-dropseq": 3222,
+        "pbmc1-indrops": 3222,
+        "pbmc1-seqwell": 3176,
+        "pbmc1-smartseq2": 253,
+        "pbmc2-10x-v2": 3362,
+        "pbmc2-celseq2": 273,
+        "pbmc2-dropseq": 3362,
+        "pbmc2-indrops": 3362,
+        "pbmc2-seqwell": 551,
+        "pbmc2-smartseq2": 273
+      },
+      "extra_obs": {
+        "method": {
+          "10x Chromium V2": 3362,
+          "10x Chromium V2 A": 3222,
+          "10x Chromium V2 B": 3222,
+          "10x Chromium V3": 3222,
+          "CEL-Seq2": 526,
+          "Drop-seq": 6584,
+          "Seq-Well": 3727,
+          "Smart-seq2": 526,
+          "inDrops": 6584
+        },
+        "count_source": {
+          "read": 526,
+          "umi": 30449
+        }
+      },
+      "gene_coverage": {
+        "annotation": "Ensembl release 107 (GRCh38) gene annotation",
+        "n_genes": 33694,
+        "n_with_gene_symbol": 24712,
+        "n_with_ensembl_id": 33694,
+        "n_ambiguous": 0,
+        "share_genes_with_gene_symbol": 0.7334243485487031,
+        "share_genes_with_ensembl_id": 1.0,
+        "share_counts_with_gene_symbol": 0.9717218810555176,
+        "share_counts_with_ensembl_id": 1.0
+      }
     }
   }
 }

@@ -13,7 +13,7 @@ import numpy as np
 import pandas as pd
 
 from scfm_bench.data.schema import LABEL_COL
-from scfm_bench.splits.spec import GroupSelector, IidSpec, OodSpec
+from scfm_bench.splits.spec import GroupSelector, IidSpec, OodSpec, ShiftSplitSpec
 from scfm_bench.splits.split import Split, SplitError
 
 SIDES = ("train", "val", "test")
@@ -38,6 +38,14 @@ class OodResult(BuiltSplit):
 
     test_groups: tuple[str, ...]
     val_groups: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class ShiftResult(BuiltSplit):
+    """A split whose test side is made of named groups; the groups partition `split.test`."""
+
+    # Test group name -> its barcodes, sorted.
+    test_groups: dict[str, tuple[str, ...]]
 
 
 def restrict_label_set(
@@ -179,3 +187,49 @@ def make_iid_split(
         sides["train"] += shuffled[n_test + n_val :].tolist()
     masks = {side: pd.Series(labels.index.isin(sides[side]), index=labels.index) for side in SIDES}
     return restrict_label_set(labels, name, masks, min_train_cells)
+
+
+def make_shift_split(obs: pd.DataFrame, spec: ShiftSplitSpec, min_train_cells: int) -> ShiftResult:
+    """Put whole values of `spec.col` on train, validation and the named test groups.
+
+    Cell types with fewer than `min_train_cells` training cells are removed from every
+    side and counted (see `restrict_label_set`). Nothing else is dropped.
+
+    Raises:
+        SplitError: if a named value is absent from the data, a value present in the data
+            is given to no side, or a side or test group ends up empty.
+    """
+    labels = _column(obs, LABEL_COL)
+    values = _column(obs, spec.col)
+    present = set(values.unique())
+    named = {*spec.train, *spec.val, *(v for group in spec.test.values() for v in group)}
+    missing = sorted(named - present)
+    if missing:
+        raise SplitError(
+            f"split {spec.name!r}: values {missing} not found in obs[{spec.col!r}]; "
+            f"present: {sorted(present)}"
+        )
+    unassigned = sorted(present - named)
+    if unassigned:
+        raise SplitError(
+            f"split {spec.name!r}: values {unassigned} of obs[{spec.col!r}] are on no side"
+        )
+    in_group: dict[str, pd.Series] = {name: values.isin(group) for name, group in spec.test.items()}
+    in_test = pd.Series(False, index=obs.index)
+    for mask in in_group.values():
+        in_test = in_test | mask
+    sides: dict[str, pd.Series] = {
+        "train": values.isin(spec.train),
+        "val": values.isin(spec.val),
+        "test": in_test,
+    }
+    built = restrict_label_set(labels, spec.name, sides, min_train_cells)
+    kept_test = set(built.split.test)
+    test_groups = {
+        name: tuple(sorted(b for b in obs.index[mask] if b in kept_test))
+        for name, mask in in_group.items()
+    }
+    empty = sorted(name for name, barcodes in test_groups.items() if not barcodes)
+    if empty:
+        raise SplitError(f"split {spec.name!r}: test groups {empty} are empty")
+    return ShiftResult(split=built.split, removed=built.removed, test_groups=test_groups)

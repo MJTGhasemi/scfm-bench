@@ -13,9 +13,9 @@ import pandas as pd
 
 from scfm_bench.data.schema import LABEL_COL
 from scfm_bench.splits.fewshot import fewshot_shortfalls
-from scfm_bench.splits.files import fewshot_csv, split_csv, text_sha256
-from scfm_bench.splits.make_splits import SIDES, BuiltSplit, OodResult
-from scfm_bench.splits.spec import DatasetSplitSpec, OodSpec, SplitsConfig
+from scfm_bench.splits.files import fewshot_csv, grouped_test_csv, split_csv, text_sha256
+from scfm_bench.splits.make_splits import SIDES, BuiltSplit, OodResult, ShiftResult
+from scfm_bench.splits.spec import DatasetSplitSpec, OodSpec, ShiftSplitSpec, SplitsConfig
 from scfm_bench.splits.split import Split
 
 GENERATED_NOTE = (
@@ -36,6 +36,17 @@ class DatasetPlan:
     ood: OodResult
     alternatives: dict[str, OodResult]
     iid: BuiltSplit
+    fewshot_ranks: pd.DataFrame
+
+
+@dataclass(frozen=True)
+class ShiftPlan:
+    """Everything the split build decides for one split with several test groups."""
+
+    spec: ShiftSplitSpec
+    obs: pd.DataFrame
+    data_sha256: str
+    result: ShiftResult
     fewshot_ranks: pd.DataFrame
 
 
@@ -216,7 +227,91 @@ def render_dataset(plan: DatasetPlan, config: SplitsConfig) -> list[str]:
     return lines
 
 
-def render_report(plans: Sequence[DatasetPlan], config: SplitsConfig, frozen: bool) -> str:
+def shift_table(plan: ShiftPlan) -> pd.DataFrame:
+    """Cells per class for train, val, each test group and the whole test side."""
+    split = plan.result.split
+    sides: dict[str, Sequence[str]] = {"train": split.train, "val": split.val}
+    sides.update({f"test: {name}": cells for name, cells in plan.result.test_groups.items()})
+    sides["test"] = split.test
+    return side_counts(plan.obs, sides)
+
+
+def render_shift(plan: ShiftPlan, config: SplitsConfig) -> list[str]:
+    """Markdown section of one split with several test groups."""
+    spec, obs, split = plan.spec, plan.obs, plan.result.split
+    table = shift_table(plan)
+    lines = [f"### {spec.name}", "", spec.description, ""]
+    lines += [
+        f"Made on `{spec.dataset}` (data hash `{plan.data_sha256}`), by obs `{spec.col}`. "
+        f"Files under `{config.splits_dir}/{spec.directory}/`.",
+        "",
+        f"- Train: {', '.join(sorted(spec.train))}",
+        f"- Validation: {', '.join(sorted(spec.val))}",
+    ]
+    lines += [
+        f"- Test group `{name}`: {', '.join(sorted(values))}" for name, values in spec.test.items()
+    ]
+    lines += ["", *md_table(table), ""]
+    lines += _removed_lines(plan.result, config.min_train_cells_per_class)
+    small = small_test_classes(table.loc[table["train"] > 0], config.small_test_class)
+    lines += [
+        f"Classes of the label set with fewer than {config.small_test_class} test cells:",
+        "",
+    ]
+    lines += md_table(small, totals=False) if len(small) else ["none."]
+    lines += ["", *_fewshot_lines(obs, split, config.fewshot.ks)]
+    lines += [
+        "| File | SHA-256 |",
+        "|---|---|",
+        f"| ood.csv | `{text_sha256(split_csv(split))}` |",
+        f"| test_groups.csv | `{text_sha256(grouped_test_csv(plan.result.test_groups))}` |",
+        f"| fewshot.csv | `{text_sha256(fewshot_csv(plan.fewshot_ranks))}` |",
+        "",
+    ]
+    return lines
+
+
+def shift_overview(plans: Sequence[ShiftPlan]) -> pd.DataFrame:
+    """One row per split: cells on train, val and in each test group (0 where absent)."""
+    rows: dict[str, dict[str, int]] = {}
+    for plan in plans:
+        split = plan.result.split
+        row = {"train": len(split.train), "val": len(split.val)}
+        row.update({f"test: {name}": len(c) for name, c in plan.result.test_groups.items()})
+        rows[plan.spec.name] = row
+    table = pd.DataFrame.from_dict(rows, orient="index").fillna(0).astype(int)
+    table.index.name = "split"
+    return table
+
+
+def render_shift_section(plans: Sequence[ShiftPlan], config: SplitsConfig) -> list[str]:
+    """The Stage 9 part of the report; empty when there are no such splits."""
+    if not plans:
+        return []
+    lines = [
+        "## Splits with several test groups (Stage 9)",
+        "",
+        "Each of these splits has one training side, one validation side and named test "
+        "groups that are scored separately on the same fitted model. Whole values of one "
+        "obs column go to a side, and every cell of the dataset is on exactly one side or "
+        "counted as removed. No iid split is made for them. The label-set rule and the "
+        "few-shot draws are the ones described above; few-shot subsets come from each "
+        "split's own training side.",
+        "",
+        *md_table(shift_overview(plans), totals=False),
+        "",
+    ]
+    for plan in plans:
+        lines += render_shift(plan, config)
+    return lines
+
+
+def render_report(
+    plans: Sequence[DatasetPlan],
+    config: SplitsConfig,
+    frozen: bool,
+    shift_plans: Sequence[ShiftPlan] = (),
+) -> str:
     """The whole Markdown report."""
     status = (
         f"These splits are frozen under `{config.splits_dir}/`."
@@ -235,4 +330,5 @@ def render_report(plans: Sequence[DatasetPlan], config: SplitsConfig, frozen: bo
     ]
     for plan in plans:
         lines += render_dataset(plan, config)
+    lines += render_shift_section(shift_plans, config)
     return "\n".join(lines).rstrip() + "\n"

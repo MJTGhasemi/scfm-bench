@@ -8,6 +8,7 @@ from pathlib import Path
 
 import anndata as ad
 import numpy as np
+import pandas as pd
 import pytest
 from scipy import sparse
 
@@ -85,3 +86,33 @@ def test_manifest_matches_the_file_and_the_config(
     assert all(source.downloaded_at_utc for source in record.sources)
     card = card_path(REPO_ROOT / "docs", record.name).read_text()
     assert record.data_sha256 in card
+
+
+def test_d4_counts_are_the_authors_unsampled_counts(config: DataConfig) -> None:
+    """Stage 9a checks on D4, against the authors' label table.
+
+    The table gives each labelled cell its number of UMIs (reads for Smart-seq2) and of
+    detected genes. Both must equal what the processed counts give, so the counts used
+    here are the ones the authors' figures describe and were not changed by their
+    sampling; and every labelled cell must be in the file except the `Unassigned` ones.
+    """
+    spec = config.dataset("d4-pbmc")
+    adata = ad.read_h5ad(REPO_ROOT / config.processed_path("d4-pbmc"))
+    labels_path = REPO_ROOT / config.raw_path("d4-pbmc", spec.source("labels"))
+    table = pd.read_csv(labels_path, sep="\t", skiprows=[1], index_col="NAME")
+    assigned = table[table["CellType"] != "Unassigned"]
+    assert sorted(adata.obs_names) == sorted(assigned.index)
+    assert len(table) - len(assigned) == 46
+
+    counts = sparse.csr_matrix(adata.layers[COUNTS_LAYER])
+    row = table.loc[adata.obs_names]
+    assert (np.asarray(counts.sum(axis=1)).ravel() == row["nUMI"].to_numpy()).all()
+    assert (np.diff(counts.indptr) == row["nGene"].to_numpy()).all()
+    assert (adata.obs[LABEL_COL].astype(str) == row["CellType"]).all()
+    assert (adata.obs["donor"].astype(str) == row["Experiment"]).all()
+
+    by_source = adata.obs.groupby("count_source", observed=True)["method"].unique().map(sorted)
+    assert by_source["read"] == ["Smart-seq2"]
+    assert "Smart-seq2" not in by_source["umi"]
+    assert adata.obs["batch"].nunique() == 14
+    assert adata.var["ensembl_id"].str.fullmatch(r"ENSG\d{11}").all()

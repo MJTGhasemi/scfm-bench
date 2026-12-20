@@ -18,3 +18,5 @@ datasets:
   - datasets/d1_pancreas.yaml
   - datasets/d2_immune.yaml
   - datasets/d3_ms.yaml
+  # Stage 9. Needs manually downloaded files (see the file).
+  - datasets/d4_pbmc.yaml

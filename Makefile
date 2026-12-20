@@ -36,8 +36,10 @@ smoke:
 	uv run python -m scfm_bench.runner --config configs/smoke.yaml --seed 0 --results-dir results/smoke
 
 # Pipeline targets from docs/PLAN.md. The stubs fail until their stage is built.
-# Download, preprocess and check the three datasets; writes data/manifest.json and
+# Download, preprocess and check the datasets; writes data/manifest.json and
 # docs/data_card_*.md. Skips work that is already done; `make data FORCE=1` rebuilds.
+# D4 (Stage 9) is built from manually downloaded files in data/raw/d4-pbmc/ and is never
+# fetched; without them the build stops after D1 to D3 and lists what is missing.
 data:
 	uv run python -m scfm_bench.data.build --config configs/data.yaml $(if $(FORCE),--force)
 	uv run pytest -m realdata tests/test_real_data.py
@@ -45,7 +47,8 @@ data:
 # Freeze the iid, ood and few-shot split files under data/splits/ and write docs/splits.md,
 # then run the leakage checks on the frozen files. Frozen files are never overwritten: a
 # build that would change them fails. `make splits-proposal OUT=<file>` writes only the
-# report, for review before anything is frozen.
+# report, for review before anything is frozen. The Stage 9 splits (`shift_splits` in the
+# config: D1-donor folds and D4, several test groups each) are built and checked as well.
 splits:
 	uv run python -m scfm_bench.splits.build --config configs/splits.yaml --freeze
 	uv run pytest -m realdata tests/test_real_splits.py

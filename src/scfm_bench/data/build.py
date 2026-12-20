@@ -25,7 +25,12 @@ import pandas as pd
 from anndata import AnnData
 
 from scfm_bench.data.cards import write_card
-from scfm_bench.data.download import ensure_file, file_digests
+from scfm_bench.data.download import (
+    DownloadError,
+    ensure_file,
+    file_digests,
+    manual_instructions,
+)
 from scfm_bench.data.genes import read_gtf_genes
 from scfm_bench.data.loaders import LOADERS
 from scfm_bench.data.manifest import (
@@ -136,6 +141,14 @@ def build_dataset(config: DataConfig, spec: DatasetSpec, annotation: pd.DataFram
         DownloadError, SourceFormatError, CountPolicyError, PreprocessError, SchemaError:
             from the step that failed; nothing is written to the processed path then.
     """
+    missing = [
+        source
+        for source in spec.sources
+        if source.manual and not config.raw_path(spec.name, source).is_file()
+    ]
+    if missing:
+        directory = config.raw_path(spec.name, missing[0]).parent
+        raise DownloadError(manual_instructions(missing, directory))
     sources: list[SourceRecord] = []
     for source in spec.sources:
         path = config.raw_path(spec.name, source)

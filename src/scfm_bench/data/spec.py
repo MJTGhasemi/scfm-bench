@@ -11,13 +11,37 @@ from pydantic import Field, ValidationError, model_validator
 
 from scfm_bench.config import ConfigError, Strict, read_yaml_mapping
 
-FileRole = Literal["h5ad", "matrix", "genes", "barcodes", "cell_metadata", "gtf"]
-Loader = Literal["scib_h5ad", "scxa_mtx"]
+FileRole = Literal[
+    "h5ad",
+    "matrix",
+    "genes",
+    "barcodes",
+    "cell_metadata",
+    "gtf",
+    # Single Cell Portal study SCP424 (loader `scp_ding`): a UMI and a read count matrix,
+    # each with its cell and gene names, the label table, and the authors' other files.
+    "umi_matrix",
+    "umi_cells",
+    "umi_genes",
+    "read_matrix",
+    "read_cells",
+    "read_genes",
+    "labels",
+    "count_metadata",
+    "name_map",
+    "readme",
+]
+Loader = Literal["scib_h5ad", "scxa_mtx", "scp_ding"]
 NativeGeneId = Literal["gene_symbol", "ensembl_id"]
 
 
 class SourceFile(Strict):
-    """One file to download. `sha256` is pinned after the first verified download."""
+    """One source file. `sha256` is pinned after the first verified download.
+
+    A `manual` file cannot be fetched without a sign-in: a person downloads it from `url`
+    (the page that offers it) and places it in the raw directory under `filename`. The
+    build verifies it like any other file and never contacts `url`.
+    """
 
     role: FileRole
     url: str = Field(pattern=r"^https://")
@@ -25,6 +49,7 @@ class SourceFile(Strict):
     size_bytes: int = Field(gt=0)
     sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
     md5: str | None = Field(default=None, pattern=r"^[0-9a-f]{32}$")
+    manual: bool = False
 
 
 class DatasetSpec(Strict):
@@ -108,6 +133,11 @@ class DataConfig(Strict):
         """Hash of everything that determines the processed file of dataset `name`."""
         payload = self.model_dump(mode="json", exclude={"datasets", "data_dir"})
         payload["dataset"] = self.dataset(name).model_dump(mode="json")
+        # `manual` was added after v1.0. It is left out of the hash when unset, so the
+        # build hashes recorded for the v1.0 datasets stay what they were.
+        for source in (payload["gene_annotation"], *payload["dataset"]["sources"]):
+            if not source["manual"]:
+                del source["manual"]
         canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"))
         return hashlib.sha256(canonical.encode()).hexdigest()
 

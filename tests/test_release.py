@@ -49,3 +49,15 @@ def test_article_length_is_within_the_plan() -> None:
     lines = (ROOT / "docs" / "ARTICLE.md").read_text().splitlines()
     prose = [ln for ln in lines if not ln.startswith(("|", "<!--", "!["))]
     assert 1200 <= len(" ".join(prose).split()) <= 1800
+
+
+def test_readme_holds_the_stage9_predictions_word_for_word() -> None:
+    """Section 7 of docs/PLAN_STAGE9.md, from its first sentence after the acceptance
+    note to the end of the fallback sentence, is in the README unchanged."""
+    plan = (ROOT / "docs" / "PLAN_STAGE9.md").read_text()
+    start = plan.index("Each is stated so that it can fail.")
+    last = "model's probe, and every table says so."
+    block = plan[start : plan.index(last) + len(last)]
+    for marker in ("- **E1 ", "- **E2 ", "- **E3 ", "**Where the claim rests"):
+        assert marker in block
+    assert block in (ROOT / "README.md").read_text()
