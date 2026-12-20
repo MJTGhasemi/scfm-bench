@@ -3197,3 +3197,30 @@ smaller files and be refused, with the expected and found sizes in the message.
 - Without the D4 files, `make splits` stops before it verifies the v1.0 splits, because
   all splits are planned before any is checked. Harmless with the files in place; noted
   in the README.
+
+## 2026-12-20: Amendment to the Stage 9 plan (D4 secondary split and technology matrix dropped)
+
+MJ's decisions on the two items 9a left open. Made and committed before any D4 run was
+made or scored: at this commit `results/runs/` holds no run of `d4-pbmc` or of any
+`d1-donor` fold, and `results/summary.parquet` holds v1.0 rows only.
+
+1. **The pre-specified secondary D4 split trained on PBMC1 inDrops is dropped, and so is
+   the exploratory D4 train-technology by test-technology matrix.** Reason (MJ): no
+   validation side exists for a split trained on inDrops (PBMC1 has a single inDrops
+   library, so there is no second run to validate on as there is for 10x v2), and D4 is
+   the supporting test (E2), not the primary one. No split file, config or run existed
+   for either, so nothing is removed from the repository. D4 keeps its one split (train
+   on PBMC1 10x v2 run A).
+   - What this removes from the report: one pre-specified secondary result and one
+     exploratory one. No confirmatory test, no prediction (section 7 is untouched) and
+     no run count changes; section 6 never counted runs for either.
+   - What it costs: known weakness (3) of the D4 split (10x data dominates
+     foundation-model pretraining corpora, so a 10x training side may favour them) was to
+     be looked at through the matrix. It now stands without that check and goes into the
+     limitations of the write-up (9e).
+   - `docs/PLAN_STAGE9.md` sections 3b and 8 are amended in place, dated, with the
+     original wording kept.
+2. **The existing gene-symbol rule is kept for D4:** symbols are looked up from Ensembl
+   release 107 by Ensembl ID, as for D3; the source's own symbols are not used. The
+   annotation release behind the source's identifiers stays unverified, as logged in 9a;
+   it does not affect the build.

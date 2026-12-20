@@ -277,13 +277,18 @@ turns out to hold normalised values, it is dropped under the count policy and MJ
   probably carry another type's label. This lowers every model's score on those
   libraries; it need not be neutral between models. (2) The `donor` group is one sample
   of one technology. (3) 10x data dominates foundation-model pretraining corpora, so a
-  10x training side may favour them; the exploratory matrix below shows other training
-  technologies.
-- **Pre-specified secondary split (the D1 parallel):** train on PBMC1 inDrops, same test
+  10x training side may favour them. *Amended 2026-12-20:* the exploratory matrix that
+  was to show other training technologies is dropped (see below), so this weakness
+  stands without that check and is stated as a limitation.
+- **Dropped by amendment, 2026-12-20, before any D4 run was made or scored (MJ's
+  decision; `docs/DECISIONS.md`, 2026-12-20, "Amendment"):** the pre-specified secondary
+  D4 split trained on PBMC1 inDrops, and the exploratory train-technology by
+  test-technology matrix. Reason: no validation side exists for a split trained on
+  inDrops (PBMC1 has one inDrops library), and D4 is the supporting test, not the primary
+  one. D4 has one split, the one in the table above. *As planned on 2026-12-19:*
+  "Pre-specified secondary split (the D1 parallel): train on PBMC1 inDrops, same test
   logic. inDrops PBMC1 has no NK or dendritic label, so its label set is smaller; this is
-  why it is not the primary. **Not frozen in 9a, open for MJ:** this plan names no
-  validation side for it (PBMC1 has one inDrops library) and section 6 counts no runs for
-  it (`docs/DECISIONS.md`, 2026-12-20).
+  why it is not the primary."
 - Cell types with fewer than 50 cells in total: none. Subsampling to 100,000: not needed.
 
 ---
@@ -521,13 +526,15 @@ rest on it).
 **Pre-specified secondary** (reported, no verdict rests on them): the kNN rows; B2 to B5,
 including each probe against the strongest baseline of a cell, which is chosen on the
 test set and therefore descriptive, as in Stage 7; per-donor, per-fold and per-technology
-scores; the D4 `both` group; the D4 split trained on inDrops; technology-level intervals;
-the shift contrast at the few-shot budgets.
+scores; the D4 `both` group; technology-level intervals; the shift contrast at the
+few-shot budgets. (The D4 split trained on inDrops was in this list until the amendment
+of 2026-12-20, section 3b.)
 
 **Exploratory** (labelled as such; unadjusted intervals, no p-values):
 - Fine-tuned scGPT at full data on D1-donor and D4 (block E), including its shift
   contrast against B1.
-- D4 train-technology by test-technology matrix for B1 and the probes.
+- ~~D4 train-technology by test-technology matrix for B1 and the probes.~~ Dropped by the
+  amendment of 2026-12-20 (section 3b), before any D4 run.
 - A coarse-label sensitivity on D4: cytotoxic T and NK merged; CD14+ monocytes, CD16+
   monocytes and dendritic cells merged.
 - Any comparison between foundation models. Their pretraining overlap differs, so no
