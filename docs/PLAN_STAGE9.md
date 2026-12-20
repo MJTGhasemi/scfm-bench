@@ -1,10 +1,10 @@
 # Stage 9 (extension after v1.0): is it the tissue or the kind of shift?
 
-Plan version: draft 1, 2026-12-19. Written before any Stage 9 data was downloaded, any
-model was run or any compute was rented. Sources for every verified fact are in
+Plan version: 2, 2026-12-19, with MJ's decisions of that day (`docs/DECISIONS.md`,
+"2026-12-19: Stage 9 decisions by MJ"). Written before any Stage 9 data was downloaded,
+any model was run or any compute was rented. Sources for every verified fact are in
 `docs/DECISIONS.md`, entry "2026-12-19: Stage 9 (plan)". Items marked **VERIFY** are not
-confirmed yet and must be confirmed in the sub-stage where they appear. Items marked
-**DECIDE (MJ)** need MJ's decision before the sub-stage that depends on them.
+confirmed yet and must be confirmed in the sub-stage where they appear.
 
 Cell counts in this file are copied from command output on `data/` or from the sources
 named in the decisions entry. They are design inputs, not results. No score is typed here.
@@ -46,11 +46,14 @@ In scope:
 - Two new foundation models as frozen embedders (section 5), with kNN (R1) and linear
   probe (R2), on D1, D2, D3 (the v1.0 splits), D1-donor and D4.
 - The existing frozen rows (`scgpt-knn`, `scgpt-probe`, `geneformer-knn`,
-  `geneformer-probe`) and baselines B0, B1, B2 on D1-donor and D4.
+  `geneformer-probe`) and baselines B0 to B5 on D1-donor and D4 (B3, B4 and B5 added by
+  MJ's decision; CPU only).
+- One exploratory arm: fine-tuned scGPT (`scgpt-ft`, the v1.0 settings) at full data on
+  D1-donor and D4 (section 6, block E).
 
 Out of scope (do not build):
-- Any fine-tuning. scGPT fine-tuning is not rerun on the new test sets.
-- B3, B4 and B5 on the new test sets (**DECIDE (MJ)** if wanted; CPU only, no GPU cost).
+- Fine-tuning of any model other than the exploratory scGPT arm; few-shot fine-tuning;
+  `scgpt-ft-default`.
 - New hypotheses about H1 to H3. The v1.0 verdicts stand as published.
 - Any change to the v1.0 splits, runs, summary rows or documents, other than a new,
   clearly marked Stage 9 section in the README once results exist.
@@ -172,13 +175,48 @@ Labelled cells per library (SCP annotation, authors' subset):
 | PBMC2 | Smart-seq2 | 57 | 26 | 10 | 54 | 76 | 0 | 0 | 50 | 0 | 0 | 273 |
 | PBMC2 | inDrops | 671 | 1032 | 136 | 599 | 556 | 148 | 41 | 147 | 32 | 0 | 3362 |
 
-**Proposed source (DECIDE (MJ)): SCP424, downloaded by MJ after signing in.** Files:
-`meta.txt`, `counts.umi.txt.gz`, `counts.read.txt.gz`, their cell and gene name files, and
-`map.CPM.names.Count.names.txt`. They are placed in `data/raw/d4-pbmc/`; `make data`
-checks their hashes (pinned on first use) and builds the processed file. This is a
-deviation from "`make data` reproduces every dataset from scratch": D4 needs one manual,
-signed-in download, and the README must say so. Reasons: it is the authors' own release
-and the only one where labels and counts share cell names.
+**Source (decided by MJ, 2026-12-19): SCP424, downloaded by MJ through MJ's own
+sign-in.** It is the authors' own release and the only one where labels and counts share
+cell names. This is a deviation from "`make data` reproduces every dataset from scratch":
+D4 needs one manual, signed-in download, and the README must say so.
+
+Files to download from the Download tab of
+`https://singlecell.broadinstitute.org/single_cell/study/SCP424`, with their names
+unchanged, into `data/raw/d4-pbmc/` (ignored by git, like all raw data). Sizes are the
+portal's own listing; hashes are not published.
+
+| File | Bytes (portal listing) | Needed for |
+|---|---:|---|
+| `meta.txt` | 642,280 | labels, method, experiment per cell |
+| `counts.umi.txt.gz` | 115,274,569 | raw UMI counts (six technologies) |
+| `cells.umi.new.txt` | 225,844 | cell names of the UMI matrix |
+| `genes.umi.txt` | 238,677 | gene names of the UMI matrix |
+| `counts.read.txt.gz` | 152,983,329 | raw read counts (Smart-seq2) |
+| `cells.read.new.txt` | 227,736 | cell names of the read matrix |
+| `genes.read.txt` | 238,677 | gene names of the read matrix |
+| `meta.counts.new.txt` | 348,407 | experiment, method and barcode for the count-matrix cell names |
+| `map.CPM.names.Count.names.txt` | 347,477 | correspondence between count-matrix names and the names `meta.txt` uses |
+| `README_PBMC_cell.docx` | 1,217,980 | the authors' description of the files (read, not parsed) |
+
+Not to download: the log-normalised matrix, the Smart-seq2 RSEM TPM files, the t-SNE
+cluster files, bulk results and GTFs.
+
+How `make data` checks them:
+1. **Presence and names.** A missing or renamed file stops the build with the list above
+   and the portal address. `make data` never contacts the portal.
+2. **Size.** Each file's byte count must equal the value in
+   `configs/datasets/d4-pbmc.yaml`, which starts as the portal listing above. If a
+   downloaded file differs from the listing, the build stops and MJ is told; the config
+   is changed only after looking at why.
+3. **SHA-256, pinned on first use.** The first successful check prints each file's
+   SHA-256; those values are committed to the config in sub-stage 9a (as for the EBI and
+   Ensembl files in Stage 1). From then on a mismatch is refused, and the hashes go into
+   `data/manifest.json` and the data card.
+4. **Content checks before anything is built:** the cell and gene name files have as many
+   lines as their matrix has columns and rows; every labelled cell of `meta.txt` maps to
+   exactly one count-matrix column through the two mapping files; the count policy's
+   figures per technology (share of non-integer entries, totals per cell). A technology
+   that fails the count policy is dropped and reported, not repaired.
 
 Alternatives, not proposed:
 - GEO counts plus labels read from the SCP visualisation API. No account, but there is no
@@ -188,7 +226,7 @@ Alternatives, not proposed:
   repackaged copy by a tool maintainer, not the primary source; its contents were not
   inspected.
 
-**VERIFY in sub-stage 9a, by opening the files:** that `counts.umi` and `counts.read` hold
+**VERIFY in sub-stage 9a, by opening the files** (the checks above): that `counts.umi` and `counts.read` hold
 integer counts for the 31,021 labelled cells (the SCP description says "raw"; whether read
 sampling changed them is not stated); the column names of `meta.txt`; that the name
 mapping is complete; gene identifiers (`ENSG_symbol` in the GEO gene file; the annotation
@@ -262,10 +300,9 @@ Additions, fixed now:
      resamples whole technologies instead of cells, reported next to the main intervals.
      Approximate with so few units; no decision rests on it.
    - D4 `donor`: one sample. No inference beyond that sample.
-4. **Embedding seed.** UCE samples genes at random. Its embeddings are computed once with
-   a fixed sampling seed and reused across run seeds, so run seeds vary only the few-shot
-   subset, as for Geneformer (**DECIDE (MJ)**; the alternative, one embedding per run
-   seed as for scGPT, multiplies UCE's embedding cost by five).
+4. **Embedding seed (decided by MJ).** UCE samples genes at random. Its embeddings are
+   computed once with one fixed sampling seed (0) and reused across run seeds, so run
+   seeds vary only the few-shot subset, as for Geneformer.
 
 ---
 
@@ -332,9 +369,16 @@ corpus that can be checked).
   and `scgpt-probe`: kNN with 10 neighbours, uniform votes, Euclidean distance; L2
   logistic regression on embeddings standardised with training-cell statistics, six
   candidates. A test pins them to the scGPT heads, as for Geneformer.
-- **UCE.** Repository `snap-stanford/UCE` at commit `9c41600`. Main rows use the 33-layer
-  checkpoint (the paper's model); **DECIDE (MJ)**: the alternative is the 4-layer
-  checkpoint, which the script loads by default. Settings as the official script:
+- **UCE.** Repository `snap-stanford/UCE` at commit `9c41600`. The 33-layer checkpoint
+  (the paper's model), one fixed sampling seed (decided by MJ). **Pre-specified
+  fallback:** if the 33-layer model does not fit in 24 GB at the smoke run, the 4-layer
+  checkpoint (`4layer_model.torch`) is used for every dataset and every UCE row, and the
+  report says so. "Does not fit" is read as: an out-of-memory error at batch size 1, at
+  the official precision and sequence length, on the smoke cells of any dataset (the
+  smoke includes each dataset's cells with the most expressed genes). The two
+  checkpoints are never mixed, and the choice is made on memory alone, before any score
+  exists. A model that fits but is slow is a matter for the cost gate (section 9), not
+  for this fallback. Settings as the official script:
   1,024 sampled genes, pad length 1,536, the `X_uce` output as returned (unit length).
   Deviations forced by the benchmark, each tested: the sampling is seeded per cell from
   the fixed embedding seed and the barcode; the script's gene and cell filters are not
@@ -371,55 +415,98 @@ corpus that can be checked).
 
 | Block | Models | Splits | Runs | Where |
 |---|---|---|---:|---|
-| A. Baselines on new test sets | B0, B1, B2 | D1-donor (4 folds), D4 | 2 x 150 + 5 = 305 | Mac, CPU |
+| A. Baselines on new test sets | B0, B1, B2, B3, B4, B5 | D1-donor (4 folds), D4 | 5 x 150 + 5 = 755 | Mac, CPU |
 | B. Existing frozen rows on new test sets | scgpt-knn, scgpt-probe, geneformer-knn, geneformer-probe | D1-donor, D4 | 4 x 150 = 600 | GPU pod (D4 embeddings are new; D1 embeddings are in the cache) |
 | C. New models on new test sets | uce-knn, uce-probe, tf-knn, tf-probe | D1-donor, D4 | 4 x 150 = 600 | GPU pod |
 | D. New models on v1.0 splits | the same four | D1, D2, D3 (OOD and IID, as v1.0) | 4 x 105 = 420 | GPU pod |
+| E. Exploratory: fine-tuned scGPT | scgpt-ft | D1-donor (4 folds), D4; full data only | 5 x 5 = 25 | GPU pod, last |
 
-150 = (4 folds + 1 D4 split) x 6 budgets x 5 seeds. No IID split is built for the new test
-sets. Each (model, dataset) is embedded once in a separate step that fills the cache
-alone; head runs then only read the cache and may run several at a time. The cache gets
-the file lock left open as a Stage 5 follow-up before any parallel head run.
+150 = (4 folds + 1 D4 split) x 6 budgets x 5 seeds. B0 runs at full data only, once per
+split. No IID split is built for the new test sets. B1 to B5 use their v1.0 configs
+unchanged (grids, class weighting, the B2 few-shot rule, B5 semi-supervised in few-shot
+runs and marked so). Each (model, dataset) is embedded once in a separate step that fills
+the cache alone; head runs then only read the cache and may run several at a time. The
+cache gets the file lock left open as a Stage 5 follow-up before any parallel head run.
+
+**Block E (added by MJ, exploratory).** `scgpt-ft` with `configs/models/scgpt_finetune.yaml`
+unchanged: six candidates (three learning rates by class weighting) selected on
+validation macro-F1, 10 epochs, 3,000 highly variable genes chosen on training cells.
+Full data only, seeds 0 to 4, each D1-donor fold and the D4 split, scored on every test
+group. It is reported with intervals and without p-values, in no test family, and no
+prediction or verdict uses it. It runs after blocks B, C and D are complete and scored,
+so that a spend stop cuts it before anything confirmatory.
+
+**Run order on the pod:** smoke and gate; block D embeddings and heads for D1; blocks B
+and C; the rest of block D; block E.
 
 ---
 
-## 7. Predictions (drafts for MJ to edit; to be committed before any Stage 9 run)
+## 7. Predictions (final, 2026-12-19)
+
+Accepted by MJ on 2026-12-19 as worded below, and committed before any Stage 9 data was
+downloaded or any Stage 9 run was made. They are not edited after this commit; a change
+would be a dated amendment in `docs/DECISIONS.md` and reported as such.
 
 Each is stated so that it can fail. "Probe" means the linear-probe row of a model; the
 four probes are scGPT, Geneformer, UCE and TranscriptFormer.
 
-- **E1 (pancreas: the deficit is about technology).** On D1-donor at full data, the shift
-  contrast C is below zero (Holm over the four probes) for at least three of the four
-  probes, with the same sign in all four held-out donors for each probe counted.
+- **E1 (pancreas: the deficit is about technology). Primary confirmatory test.** On
+  D1-donor at full data, the shift contrast C is below zero (Holm over the four probes)
+  for at least three of the four probes, with the same sign in all four held-out donors
+  for each probe counted.
   *If it fails:* the probes' deficit on pancreas is not specific to technology shift.
-- **E2 (blood: the same holds in another tissue).** On D4 at full data, the shift
-  contrast C between the `tech` and the `donor` group is below zero (Holm over the four
-  probes) for at least three of the four probes.
+- **E2 (blood: the same holds in another tissue). Secondary, supporting test.** On D4 at
+  full data, the shift contrast C between the `tech` and the `donor` group is below zero
+  (Holm over the four probes) for at least three of the four probes.
   *If E1 holds and E2 fails:* the v1.0 pancreas result looks tissue- or dataset-specific.
   *If both hold:* kind of shift is the better explanation in these two tissues.
-- **E3 (newer models repeat the v1.0 pattern).** With the Stage 7 primary rule applied to
-  the two new probes (12 tests per test set, Holm): on the two technology-shift test sets
-  (v1.0 D1 OOD and D4 `tech`) neither new probe is "FM better" than B1 at full data; on
-  D3 both are "FM better" at full data, under cell-level and donor-level intervals.
+- **E3 (newer models repeat the v1.0 pattern). Confirmatory, on a separate question.**
+  With the Stage 7 primary rule applied to the two new probes (12 tests per test set,
+  Holm): on the two technology-shift test sets (v1.0 D1 OOD and D4 `tech`) neither new
+  probe is "FM better" than B1 at full data; on D3 both are "FM better" at full data,
+  under cell-level and donor-level intervals.
   *If it fails on the technology side:* a newer frozen model closes the gap that scGPT
   and Geneformer left.
+
+**Where the claim rests (decided by MJ).** Any statement in the write-up about the kind
+of shift rests on E1. E2 keeps its rule and is reported with its verdict, but only as
+support, for two reasons known before any run: D4's labels were assigned per library and
+are not harmonised across technologies, so label noise differs between its test groups;
+and its donor group is a single sample. So:
+- E1 holds, E2 holds: the claim is made for pancreas and described as supported in blood.
+- E1 holds, E2 fails or is not shown: the claim is made for pancreas only, and the report
+  says that the supporting test did not agree.
+- E1 fails: no claim about the kind of shift is made, whatever E2 shows. An E2 result on
+  its own is reported as an observation on D4, with its two limitations.
+
+If the UCE fallback (section 5b) is used, "the UCE probe" in E1 to E3 is the 4-layer
+model's probe, and every table says so.
 
 ---
 
 ## 8. Confirmatory and exploratory
 
+**Primary confirmatory:** E1.
+
 **Confirmatory** (rules fixed in this file; reported whatever the outcome):
-- E1, E2 and E3 as worded when committed.
+- E3 as worded above.
 - Primary comparisons on each new test group: each probe minus B1 at k in
   {5, 10, 25, 50, 100, full}; 24 tests per group, Holm within the group.
 - New-model primary comparisons on the v1.0 OOD splits of D1, D2 and D3 (12 tests per
   dataset), with donor-level decisions on D3.
 
-**Pre-specified secondary** (reported, no verdict rests on them): the kNN rows; B2;
-per-donor, per-fold and per-technology scores; the D4 `both` group; the D4 split trained
-on inDrops; technology-level intervals; the shift contrast at the few-shot budgets.
+**Secondary, supporting:** E2 (rule fixed above; verdict reported; the claim does not
+rest on it).
+
+**Pre-specified secondary** (reported, no verdict rests on them): the kNN rows; B2 to B5,
+including each probe against the strongest baseline of a cell, which is chosen on the
+test set and therefore descriptive, as in Stage 7; per-donor, per-fold and per-technology
+scores; the D4 `both` group; the D4 split trained on inDrops; technology-level intervals;
+the shift contrast at the few-shot budgets.
 
 **Exploratory** (labelled as such; unadjusted intervals, no p-values):
+- Fine-tuned scGPT at full data on D1-donor and D4 (block E), including its shift
+  contrast against B1.
 - D4 train-technology by test-technology matrix for B1 and the probes.
 - A coarse-label sensitivity on D4: cytotoxic T and NK merged; CD14+ monocytes, CD16+
   monocytes and dendritic cells merged.
@@ -448,23 +535,40 @@ before the grids start.
 | Geneformer embeddings for D4, 31,021 cells | measured: 12,875 D1 cells in 1,028 s | 0.7 | 0.60 |
 | Head runs, 1,620, several at a time | assumed 40 s per run, 8 at a time, doubled | 4.5 | 4.05 |
 | Scoring, pushes, time between jobs | Stages 5 to 7 | 3.0 | 2.70 |
-| **Total, point** | | **27.3** | **24.55** |
-| **Total with the 1.5 margin** | | | **36.85** |
+| Fine-tuned scGPT, block E: 25 runs, one at a time | measured: the D1 timing run (6,597 training cells) took 0.343 h; scaled by training cells per fold and split, plus 0.05 h per D4 run for its larger test side | 5.5 | 4.95 |
+| **Total, point** | | **32.8** | **29.50** |
+| **Total with the 1.5 margin** | | | **44.25** |
+
+Block E per seed: folds f1 to f4 at 0.254, 0.167, 0.188 and 0.275 h and D4 at 0.218 h,
+1.10 h in all; five seeds, 5.5 h. In Stage 5 the full-data fine-tunes of D2 and D3 took
+1.3 to 1.4 times a forecast made this way.
 
 127,201 = 14,784 (D1) + 32,484 (D2) + 48,912 (D3) + 31,021 (D4). Earlier stages ran 1.3 to
 2 times over their point forecasts. Baselines (block A) run on the Mac at no cost.
 Storage of the network volume, if billed separately, is not counted.
 
-**Spend stops (DECIDE (MJ); proposed):** no new launch at **$40**, hard stop at **$45**,
+**Where this leaves the stops.** The point total is under MJ's $35 line, so nothing is
+cut. With the 1.5 margin it is above the $40 launch stop and just under the $45 hard
+stop. If the stage runs over the way earlier stages did, the launch stop is reached
+during block E, the last and only exploratory block, and what is not run is reported as
+not run.
+
+**Spend stops (decided by MJ):** no new launch at **$40**, hard stop at **$45**,
 counted as pod uptime times the hourly price since each pod's start, idle time included,
 enforced by `scripts/spend_guard.py` as in Stages 5 to 7.
 
-**Gate inside sub-stage 9c:** after the smoke runs on D1 (measured memory and cells per
-second for UCE and TranscriptFormer on the pod), the forecast is recomputed from the
-measurements and printed. If the point total exceeds **$30**, or UCE's 33-layer model
-does not fit in 24 GB at any batch size, nothing more is launched and MJ decides (for
-example the 4-layer checkpoint, or dropping block D for UCE). No checkpoint, seed count or
-dataset is changed without that decision.
+**Gate inside sub-stage 9c (kept by MJ):** after the smoke runs on D1 (measured memory
+and cells per second for UCE and TranscriptFormer on the pod), the forecast is recomputed
+from the measurements and printed.
+- If UCE's 33-layer model does not fit in 24 GB, the pre-specified fallback of section 5b
+  applies (4-layer for every dataset, reported); the forecast is recomputed with it and
+  the stage goes on without waiting.
+- If the recomputed point total for the **confirmatory work** (everything except
+  block E) exceeds **$30**, nothing more is launched and MJ decides.
+- If the recomputed point total **including block E** exceeds **$35**, block E is not
+  launched without MJ's go-ahead; the confirmatory blocks go on.
+- No seed count or dataset is changed without MJ's decision, and no checkpoint other than
+  by the fallback above.
 
 ---
 
@@ -481,10 +585,11 @@ splits; data card; split tables.
   sides of a D1-donor fold; no library on two sides of D4; the two test groups of a fold
   share nothing with train or validation.
 - `docs/splits.md` shows the new splits; the v1.0 split files are byte-identical.
-- The predictions E1 to E3, as edited by MJ, are committed in the README before 9b.
+- The predictions E1 to E3 are final in section 7 of this file (2026-12-19). They are
+  copied word for word into a marked Stage 9 section of the README before 9b.
 
-**9b. Baselines (Mac).** Block A.
-- All 305 runs complete from a clean tree and scored; sanity checks pass (every baseline
+**9b. Baselines (Mac).** Block A, B0 to B5.
+- All 755 runs complete from a clean tree and scored; sanity checks pass (every baseline
   above B0); the scorer reports each test group as its own scope.
 - `make score` still reproduces every v1.0 row of `results/summary.parquet` exactly.
 
@@ -494,7 +599,10 @@ splits; data card; split tables.
 - Smoke on training and validation cells only; measured memory and throughput recorded.
 - Re-forecast printed; the gate of section 9 applied; MJ's go-ahead recorded.
 
-**9d. Grids.** Blocks B, C and D.
+**9d. Grids.** Blocks B, C and D, then block E.
+- Block E starts only after blocks B, C and D are complete and scored, and only if the
+  spend guard allows; if it is cut or stopped part-way, that is reported and its
+  complete runs are kept.
 - All runs complete from a clean tree, few-shot runs without validation labels, every
   embedding step run alone; nothing dropped without MJ's decision; spend under the stop.
 - Scored; sanity checks pass; overlap marks present in every table.
@@ -513,7 +621,9 @@ splits; data card; split tables.
 
 | Risk | Mitigation |
 |---|---|
-| UCE 33-layer does not fit or is too slow on 24 GB | Measured in the smoke; the gate stops and asks |
+| UCE 33-layer does not fit on 24 GB | Pre-specified fallback to the 4-layer model for every dataset, reported |
+| UCE 33-layer fits but is too slow | The cost gate stops and asks |
+| The stage overruns its forecast | Exploratory block E runs last and is the first thing a stop cuts |
 | D4 SCP count files turn out to be sampled or not raw | Checked in 9a before splits are frozen; fall back to GEO counts with the official name map, or stop and ask |
 | D4 label noise drives the result | Per-technology scores, the coarse-label sensitivity, the limitation stated |
 | TranscriptFormer's count clip hurts full-length data | Official recipe kept; reported per technology; no tuning |

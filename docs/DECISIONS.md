@@ -2986,3 +2986,75 @@ session's scratch directory.
 - 9a: settle the D4 VERIFY items by opening the SCP files.
 - 9c: the embedding cache needs its file lock before head runs go in parallel (open
   since Stage 5).
+
+## 2026-12-19: Stage 9 decisions by MJ (before any data, run or compute)
+
+MJ's decisions on the open points of the plan entry above. `docs/PLAN_STAGE9.md` (version
+2) was changed to match in the same commit. Nothing was downloaded, run or rented.
+
+### Decisions by MJ (2026-12-19)
+
+1. **E1, E2 and E3 are accepted as drafted and are final as of 2026-12-19.** They are in
+   the plan, section 7, and are not edited after this commit.
+2. **E1 is the primary confirmatory test. E2 is a secondary, supporting test.** E2 keeps
+   its rule, but the write-up's claim about the kind of shift rests on E1, because D4's
+   labels are not harmonised across technologies and its donor group is one sample.
+3. **D4 source: SCP424 through MJ's own sign-in.** The files, their place and the checks
+   are in the plan, section 3b.
+4. **UCE: the 33-layer model with one fixed sampling seed.** Pre-specified fallback: if it
+   does not fit in 24 GB at the smoke run, the 4-layer model is used for every dataset
+   and that is reported.
+5. **B3, B4 and B5 also run on the new test sets**, CPU only.
+6. **Spend stops: no new launch at $40, hard stop at $45.** The gate after the smoke runs
+   stays.
+7. **One exploratory arm is added:** fine-tuned scGPT with the v1.0 `scgpt-ft` settings,
+   full data only, five seeds, on the four D1-donor folds and on D4; labelled exploratory,
+   no p-values. If the point total goes above $35, say so and propose what to cut.
+
+### How the decisions are implemented (my reading; each is open to MJ)
+
+- **E3 stays confirmatory**, on its own question (the newer models), since decision 2
+  names only E1 and E2. The plan spells out what is claimed in each combination of E1
+  and E2: if E1 fails, no claim about the kind of shift is made, whatever E2 shows.
+- **"Does not fit in 24 GB"** is read as an out-of-memory error at batch size 1, at the
+  official precision and sequence length, on the smoke cells of any dataset; the smoke
+  includes each dataset's cells with the most expressed genes. The choice is made on
+  memory alone, before any score exists, and the two checkpoints are never mixed. A
+  model that fits but is slow goes to the cost gate, not to the fallback. If the
+  fallback is used, "the UCE probe" in E1 to E3 is the 4-layer model's.
+- **D4 files and checks.** Ten files, named in the plan with the byte sizes the portal
+  lists (`upload_file_size` of the SCP424 study record, read 2026-12-19; not rechecked
+  by me, and no hash is published). `make data` never contacts the portal: it checks
+  presence and names, then sizes against the config, then SHA-256 values that are pinned
+  on first use in sub-stage 9a (the Stage 1 rule for sources without a published hash),
+  then that every labelled cell maps to exactly one count column.
+- **Block A grows to 755 runs** (five baselines x 150, plus five B0 runs). B1 to B5 use
+  their v1.0 configs unchanged. They enter the pre-specified secondary comparisons
+  (each probe against the strongest baseline, descriptive, as in Stage 7); B1 stays the
+  comparator of every test.
+- **The exploratory arm is block E:** `configs/models/scgpt_finetune.yaml` unchanged (six
+  candidates selected on validation macro-F1), 25 runs, one at a time. It runs last,
+  after blocks B, C and D are complete and scored, so a spend stop cuts it before
+  anything confirmatory. This order is my choice.
+- **Forecast with block E.** Scaled from the measured D1 timing run (0.343 h for 6,597
+  training cells, `results/timing/timings.parquet`) by training cells: 0.254, 0.167,
+  0.188 and 0.275 h for the four folds, and 0.218 h for D4 including an assumed 0.05 h
+  for its larger test side; 1.10 h per seed, 5.5 h and $4.95 for five seeds. **New point
+  total: $29.50** (was $24.55); **$44.25 with the 1.5 margin** (was $36.85). The point
+  total is under MJ's $35 line, so nothing is cut. With the margin it is above the $40
+  launch stop and just under the $45 hard stop; an overrun like those of Stages 5 to 7
+  would reach the launch stop during block E. The UCE and TranscriptFormer embedding
+  times remain assumptions until the smoke run.
+- **The gate, restated because block E moved the total to within $0.50 of its old
+  threshold.** The plan's draft said: stop and ask if the recomputed point total exceeds
+  $30. That figure was set for the confirmatory work, before block E existed. It now
+  reads: stop and ask if the recomputed point total without block E exceeds $30; and do
+  not launch block E without MJ's go-ahead if the total with it exceeds $35 (MJ's line in
+  decision 7), while the confirmatory blocks go on. This is my reading of "keep the
+  gate"; if MJ meant $30 for everything, the gate is one number to change.
+
+### Follow-ups
+
+- MJ: download the ten SCP424 files into `data/raw/d4-pbmc/` before sub-stage 9a.
+- 9a: copy E1 to E3 word for word into a marked Stage 9 section of the README (the
+  README is generated, so this goes through its template).
