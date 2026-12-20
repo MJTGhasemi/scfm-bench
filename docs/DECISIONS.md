@@ -3058,3 +3058,14 @@ MJ's decisions on the open points of the plan entry above. `docs/PLAN_STAGE9.md`
 - MJ: download the ten SCP424 files into `data/raw/d4-pbmc/` before sub-stage 9a.
 - 9a: copy E1 to E3 word for word into a marked Stage 9 section of the README (the
   README is generated, so this goes through its template).
+
+### Confirmed by MJ (2026-12-19, after the commit above)
+
+MJ confirmed the three readings put to him, so they are decisions and no longer mine:
+
+- **The gate:** stop and ask if the recomputed point total without block E exceeds $30;
+  block E is not launched without MJ's go-ahead if the total with it exceeds $35.
+- **"Does not fit in 24 GB":** an out-of-memory error at batch size 1 on the smoke cells.
+  A model that fits but is slow goes to the cost gate, not to the 4-layer fallback.
+- **E3 stays confirmatory** on its own question. If E1 fails, no claim about the kind of
+  shift is made, whatever E2 shows.

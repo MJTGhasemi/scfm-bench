@@ -373,7 +373,7 @@ corpus that can be checked).
   (the paper's model), one fixed sampling seed (decided by MJ). **Pre-specified
   fallback:** if the 33-layer model does not fit in 24 GB at the smoke run, the 4-layer
   checkpoint (`4layer_model.torch`) is used for every dataset and every UCE row, and the
-  report says so. "Does not fit" is read as: an out-of-memory error at batch size 1, at
+  report says so. "Does not fit" means (confirmed by MJ): an out-of-memory error at batch size 1, at
   the official precision and sequence length, on the smoke cells of any dataset (the
   smoke includes each dataset's cells with the most expressed genes). The two
   checkpoints are never mixed, and the choice is made on memory alone, before any score
@@ -557,7 +557,7 @@ not run.
 counted as pod uptime times the hourly price since each pod's start, idle time included,
 enforced by `scripts/spend_guard.py` as in Stages 5 to 7.
 
-**Gate inside sub-stage 9c (kept by MJ):** after the smoke runs on D1 (measured memory
+**Gate inside sub-stage 9c (kept by MJ; thresholds confirmed by MJ, 2026-12-19):** after the smoke runs on D1 (measured memory
 and cells per second for UCE and TranscriptFormer on the pod), the forecast is recomputed
 from the measurements and printed.
 - If UCE's 33-layer model does not fit in 24 GB, the pre-specified fallback of section 5b
