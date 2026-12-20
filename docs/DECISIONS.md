@@ -3293,3 +3293,46 @@ before any run is scored.
 
 - 9e: state in the Stage 9 write-up that B2's few-shot rank rule was chosen on D1
   validation data, for the `d1-donor-f*` rows too (the footnote is not attached there).
+
+### Timing pass and forecast (before the launch)
+
+The timing pass ran at commit 226bd8e: 22 runs, all with exit status 0
+(`results/timing_stage9/log.jsonl`). The text below is the output of `make stage9-forecast`,
+unedited.
+
+Measured, seed 0, one run at a time (launcher wall-clock):
+
+| split | model | training cells | full data, s | k=100, s |
+|---|---|---:|---:|---:|
+| d1-donor-f1 | majority | 4892 | 3.8 | - |
+| d1-donor-f1 | lr | 4892 | 599.9 | 4.4 |
+| d1-donor-f1 | pca-knn | 4892 | 4.5 | 4.1 |
+| d1-donor-f1 | mlp | 4892 | 32.2 | 7.3 |
+| d1-donor-f1 | lightgbm | 4892 | 75.3 | 12.5 |
+| d1-donor-f1 | scvi-lr | 4892 | 150.0 | 4.1 |
+| d4-pbmc | majority | 3222 | 2.9 | - |
+| d4-pbmc | lr | 3222 | 367.8 | 3.1 |
+| d4-pbmc | pca-knn | 3222 | 3.4 | 3.2 |
+| d4-pbmc | mlp | 3222 | 30.1 | 6.6 |
+| d4-pbmc | lightgbm | 3222 | 58.3 | 7.9 |
+| d4-pbmc | scvi-lr | 3222 | 97.4 | 3.1 |
+
+Forecast for the 755 runs, one at a time:
+
+| model | hours |
+|---|---:|
+| majority | 0.00 |
+| lr | 3.55 |
+| pca-knn | 0.16 |
+| mlp | 0.44 |
+| lightgbm | 0.85 |
+| scvi-lr | 0.99 |
+| **total** | **6.00** |
+
+Point forecast 6.00 h; with the 1.5 margin 9.00 h. Limit 12 h: the point forecast is under the limit.
+
+The forecast is under MJ's limit of 12 hours, with and without the margin, so the grid is
+launched with `make stage9-launch`, one run at a time (uncontended timings). What the
+forecast assumes and did not measure: linear scaling of full-data time with training cells
+across the D1-donor folds, k=100 as the cost of every few-shot budget, and seed 0 as the
+cost of every seed.
