@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from scfm_bench.config import ModelConfig
 from scfm_bench.models.base import CellTypeModel
+from scfm_bench.models.frozen.heads import TfKnnModel, TfProbeModel, UceKnnModel, UceProbeModel
 from scfm_bench.models.gbm import LightGbmModel
 from scfm_bench.models.geneformer.models import GeneformerKnnModel, GeneformerProbeModel
 from scfm_bench.models.knn import PcaKnnModel
@@ -25,6 +26,10 @@ MODEL_KINDS: dict[str, type[CellTypeModel]] = {
     "scgpt_finetune": ScGptFineTuneModel,
     "geneformer_knn": GeneformerKnnModel,
     "geneformer_probe": GeneformerProbeModel,
+    "uce_knn": UceKnnModel,
+    "uce_probe": UceProbeModel,
+    "transcriptformer_knn": TfKnnModel,
+    "transcriptformer_probe": TfProbeModel,
 }
 
 

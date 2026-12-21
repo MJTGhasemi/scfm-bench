@@ -1,0 +1,32 @@
+# The TranscriptFormer environment (Stage 9c): the official package from PyPI, whose own
+# metadata pins torch==2.5.1, numpy==2.2.6, anndata==0.11.4 and the rest.
+#
+#   make setup-transcriptformer      (from the repo root)
+[project]
+name = "scfm-bench-transcriptformer-env"
+version = "0.1.0"
+requires-python = "==3.11.*"
+dependencies = [
+    "scfm-bench",
+    "transcriptformer==0.6.1",
+    "torch==2.5.1",
+    # triton 3.1.0 (torch's own pin) imports setuptools without declaring it; without it
+    # torch.compile, which the package uses by default, fails.
+    "setuptools",
+]
+
+[dependency-groups]
+# transcriptformer pins pytest==8.4.
+dev = ["pytest==8.4"]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+scfm-bench = { path = "../..", editable = true }
+
+# As in envs/uce: only the embedding modules of scfm-bench run here (see the note there).
+[[tool.uv.dependency-metadata]]
+name = "scfm-bench"
+version = "0.1.0"
+requires-dist = ["numpy", "scipy", "pydantic>=2.14.4", "pyyaml>=6.0.4"]

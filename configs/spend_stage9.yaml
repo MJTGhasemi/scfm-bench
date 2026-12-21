@@ -1,0 +1,7 @@
+# Spend stops for Stage 9 (docs/PLAN_STAGE9.md section 9, decided by MJ on 2026-12-19),
+# counted as pod uptime times the hourly price since the pod's start (container start), idle
+# time included: no new launch at $40, hard stop at $45. The stops cover the whole stage; if
+# 9d uses another pod, the earlier pods' spend must be subtracted from both numbers first.
+# Enforced by `scripts/spend_guard.py watch configs/spend_stage9.yaml`.
+launch_stop_usd: 40.0
+hard_stop_usd: 45.0

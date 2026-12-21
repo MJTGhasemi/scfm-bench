@@ -1,0 +1,19 @@
+# Stage 9, block C, probe heads of UCE and TranscriptFormer (docs/PLAN_STAGE9.md section 6):
+# the four D1-donor folds and D4, full data and few-shot, five seeds; 2 x 150 runs. The
+# embedding cache must be filled first (`make embed-uce`, `make embed-transcriptformer`).
+results_dir: results/runs
+regime: linear_probe
+datasets:
+  - configs/runs/d1-donor-f1.dataset.yaml
+  - configs/runs/d1-donor-f2.dataset.yaml
+  - configs/runs/d1-donor-f3.dataset.yaml
+  - configs/runs/d1-donor-f4.dataset.yaml
+  - configs/runs/d4-pbmc.dataset.yaml
+models:
+  - configs/models/uce_probe.yaml
+  - configs/models/transcriptformer_probe.yaml
+seeds: [0, 1, 2, 3, 4]
+splits: [ood]
+fewshot:
+  split: ood
+  ks: [5, 10, 25, 50, 100]

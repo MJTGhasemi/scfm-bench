@@ -19,7 +19,7 @@ import time
 from collections.abc import Sequence
 from importlib import metadata
 from pathlib import Path
-from typing import Any, ClassVar
+from typing import Any, ClassVar, Protocol
 
 import numpy as np
 from anndata import AnnData
@@ -157,6 +157,14 @@ class GeneformerEmbedder:
         return np.asarray(cache.lookup(barcodes), dtype=np.float64)
 
 
+class CellEmbedder(Protocol):
+    """What the heads need of an embedder: features of cells, and facts for run.json."""
+
+    info: dict[str, Any]
+
+    def embed(self, adata: AnnData) -> FloatArray: ...
+
+
 def knn_head(
     X: FloatArray, y: Sequence[str], n_neighbors: int, few_shot_k: int | None
 ) -> Estimator:
@@ -209,8 +217,12 @@ class GeneformerKnnModel(GridSearchModel):
     uses_gpu: ClassVar[bool] = True
     settings: GeneformerKnnParams
 
+    def _new_embedder(self) -> CellEmbedder:
+        """Where the features come from; the Stage 9 models override this and nothing else."""
+        return GeneformerEmbedder(self.settings.checkpoint, self.settings.embedding)
+
     def _fit_features(self, train: AnnData, unlabelled: AnnData | None) -> FloatArray:
-        self.embedder = GeneformerEmbedder(self.settings.checkpoint, self.settings.embedding)
+        self.embedder = self._new_embedder()
         features = self.embedder.embed(train)
         self.fit_info_ = {**self.fit_info_, "embedding": self.embedder.info}
         return unit_length(features) if self.settings.normalize else features
@@ -244,8 +256,12 @@ class GeneformerProbeModel(GridSearchModel):
     uses_gpu: ClassVar[bool] = True
     settings: GeneformerProbeParams
 
+    def _new_embedder(self) -> CellEmbedder:
+        """Where the features come from; the Stage 9 models override this and nothing else."""
+        return GeneformerEmbedder(self.settings.checkpoint, self.settings.embedding)
+
     def _fit_features(self, train: AnnData, unlabelled: AnnData | None) -> FloatArray:
-        self.embedder = GeneformerEmbedder(self.settings.checkpoint, self.settings.embedding)
+        self.embedder = self._new_embedder()
         features = self.embedder.embed(train)
         self.mean = features.mean(axis=0)
         std = features.std(axis=0)

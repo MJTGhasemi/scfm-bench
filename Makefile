@@ -1,4 +1,4 @@
-.PHONY: stage9-majority stage9-baselines stage9-launch stage9-timing stage9-forecast donor-sensitivity release-docs repro-check analysis followups-prepare followups-score timing-forecast timing-collect fm-default pilot pilot-tokens setup test lint format typecheck check smoke data splits splits-proposal majority baselines fm score sanity report setup-scgpt test-scgpt setup-geneformer test-geneformer fm-geneformer
+.PHONY: stage9-majority stage9-baselines stage9-launch stage9-timing stage9-forecast donor-sensitivity release-docs repro-check analysis followups-prepare followups-score timing-forecast timing-collect fm-default pilot pilot-tokens setup test lint format typecheck check smoke data splits splits-proposal majority baselines fm score sanity report setup-scgpt test-scgpt setup-geneformer test-geneformer fm-geneformer setup-uce setup-transcriptformer embed-inputs test-uce test-transcriptformer embed-uce embed-transcriptformer stage9-gate
 
 # The scvi extra (scvi-tools, PyTorch) is needed by baseline B5 only. CI installs without
 # it (`make setup EXTRAS=`) and skips the B5 tests.
@@ -220,3 +220,48 @@ stage9-timing:
 
 stage9-forecast:
 	uv run python scripts/stage9_baseline_timing.py forecast
+
+# Stage 9, sub-stage 9c: UCE and TranscriptFormer, each in its own environment on local disk.
+# Their pins exclude this repository's numpy and anndata, so cells reach them as label-free
+# .npz files (`embed-inputs`) and head runs read the embedding cache from the main environment.
+UCE_COMMIT = 9c416007be15ad6753dc84af4468c1dc10421ab9
+UCE_SRC = /workspace/vendor/uce-src-$(UCE_COMMIT)
+UCE_LOCAL_ENV ?= /root/venvs/uce
+TF_LOCAL_ENV ?= /root/venvs/transcriptformer
+EMBED_INPUTS ?= /root/embed_inputs
+EMBED_DATASETS = d1-pancreas d2-immune d3-ms d4-pbmc
+
+setup-uce:
+	test -d $(UCE_SRC) || (git clone https://github.com/snap-stanford/UCE $(UCE_SRC) && git -C $(UCE_SRC) checkout $(UCE_COMMIT))
+	cd envs/uce && UV_PROJECT_ENVIRONMENT=$(UCE_LOCAL_ENV) uv sync --locked
+
+setup-transcriptformer:
+	cd envs/transcriptformer && UV_PROJECT_ENVIRONMENT=$(TF_LOCAL_ENV) uv sync --locked
+
+# <dataset>.npz holds every cell; <dataset>.trainval.npz only training and validation cells
+# (of the IID split where there is one, else the OOD split), for the tests and the smoke.
+embed-inputs:
+	for d in $(EMBED_DATASETS); do \
+		uv run python -m scfm_bench.models.frozen.export --dataset configs/runs/$$d.dataset.yaml --out $(EMBED_INPUTS)/$$d.npz || exit 1; \
+		if [ $$d = d4-pbmc ]; then s=ood; else s=iid; fi; \
+		uv run python -m scfm_bench.models.frozen.export --dataset configs/runs/$$d.dataset.yaml --split $$s --sides train val --out $(EMBED_INPUTS)/$$d.trainval.npz || exit 1; \
+	done
+
+# The fidelity checks: the adapters against the authors' own code, on real cells.
+test-uce:
+	SCFM_EMBED_INPUTS=$(EMBED_INPUTS) $(UCE_LOCAL_ENV)/bin/python -m pytest -s -m uce tests/test_uce_env.py
+
+test-transcriptformer:
+	SCFM_EMBED_INPUTS=$(EMBED_INPUTS) $(TF_LOCAL_ENV)/bin/python -m pytest -s -m transcriptformer tests/test_transcriptformer_env.py
+
+# Fill the embedding cache, one dataset after another; cells already cached are skipped.
+embed-uce:
+	for d in $(EMBED_DATASETS); do $(UCE_LOCAL_ENV)/bin/python -m scfm_bench.models.uce.embed --input $(EMBED_INPUTS)/$$d.npz || exit 1; done
+
+embed-transcriptformer:
+	for d in $(EMBED_DATASETS); do $(TF_LOCAL_ENV)/bin/python -m scfm_bench.models.transcriptformer.embed --input $(EMBED_INPUTS)/$$d.npz || exit 1; done
+
+# The gate: the forecast recomputed from the smoke files (results/smoke_stage9/) and the v1.0
+# run records. Exits with status 1 if a limit of docs/PLAN_STAGE9.md section 9 is exceeded.
+stage9-gate:
+	uv run python scripts/stage9_gate_forecast.py

@@ -1,0 +1,39 @@
+# The UCE environment (Stage 9c). UCE is not a package: its code is the official repository
+# at the pinned commit, checked out to /workspace/vendor (`make setup-uce`), and this
+# environment holds its requirements.txt pins (docs/DECISIONS.md, 2026-12-21).
+#
+#   make setup-uce      (from the repo root)
+[project]
+name = "scfm-bench-uce-env"
+version = "0.1.0"
+requires-python = "==3.11.*"
+dependencies = [
+    "scfm-bench",
+    # requirements.txt of snap-stanford/UCE at 9c41600, unchanged.
+    "numpy==1.26.4",
+    "scipy==1.14.1",
+    "pandas==2.2.2",
+    "tqdm==4.66.5",
+    "torch==2.1.1",
+    "scanpy==1.10.2",
+    "accelerate==0.24.0",
+    "requests==2.25.1",
+    "urllib3==1.26.6",
+]
+
+[dependency-groups]
+dev = ["pytest>=9.2.0"]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+scfm-bench = { path = "../..", editable = true }
+
+# scfm-bench declares numpy>=2.4 and anndata>=0.12, which UCE's pins exclude. Only its
+# embedding modules run here, and they import nothing beyond these four packages. Datasets
+# reach this environment as neutral .npz files (models/frozen/inputs.py), never as .h5ad.
+[[tool.uv.dependency-metadata]]
+name = "scfm-bench"
+version = "0.1.0"
+requires-dist = ["numpy", "scipy", "pydantic>=2.14.4", "pyyaml>=6.0.4"]

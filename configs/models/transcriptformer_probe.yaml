@@ -1,0 +1,74 @@
+# TranscriptFormer TF-Sapiens (Stage 9), frozen embeddings + probe. Committed before any run.
+# Settings are the package's inference defaults; docs/PLAN_STAGE9.md, 5b.
+# The probe head is scGPT R2's: L2 logistic regression on standardised embeddings, same grid.
+name: tf-probe
+kind: transcriptformer_probe
+params:
+  checkpoint:
+    checkpoint_dir: /workspace/models/tf-sapiens/tf_sapiens
+    sha256:
+      config.json: 2413d512e8fdd550389bc574dc465357e943e23b4411cab6d23423af08095c2f
+      model_weights.pt: eff027e7393f92a32cadcbb2e13a917e24b62b71341571bf40f38ff6ec6d3021
+      vocabs/assay_vocab.json: 0c405e4ead45a4b8350d8e874f834273efdd3f7ad4669b52d3e3727fb4fe70af
+      vocabs/homo_sapiens_gene.h5: 676640be87ba4ba7ea7af8d9dc470a8ae8be02768989478027dec5fe61f465e2
+  embedding:
+    clip_counts: 30
+    batch_size: 8
+    precision: 16-mixed
+    # Labels of the checkpoint's own assay vocabulary; sources in docs/DECISIONS.md,
+    # 2026-12-21. "unknown" is the vocabulary's own entry for an assay it lacks.
+    assays:
+      d1-pancreas:
+        celseq: unknown
+        celseq2: CEL-seq2
+        fluidigmc1: unknown
+        smartseq2: Smart-seq2
+        indrop: inDrop
+      d2-immune:
+        10X: 10x 3' v3
+        Freytag: 10x 3' v2
+        Oetjen: 10x 3' v2
+        Sun: 10x 3' transcription profiling
+      d3-ms:
+        C1: 10x 3' transcription profiling
+        C2: 10x 3' transcription profiling
+        C3: 10x 3' transcription profiling
+        C4: 10x 3' transcription profiling
+        C5: 10x 3' transcription profiling
+        C6: 10x 3' transcription profiling
+        C7: 10x 3' transcription profiling
+        C8: 10x 3' transcription profiling
+        C9: 10x 3' transcription profiling
+        MS1: 10x 3' transcription profiling
+        MS2: 10x 3' transcription profiling
+        MS3: 10x 3' transcription profiling
+        MS4: 10x 3' transcription profiling
+        MS5: 10x 3' transcription profiling
+        MS6: 10x 3' transcription profiling
+        MS7: 10x 3' transcription profiling
+        MS8: 10x 3' transcription profiling
+        MS9: 10x 3' transcription profiling
+        MS10: 10x 3' transcription profiling
+        MS11: 10x 3' transcription profiling
+        MS12: 10x 3' transcription profiling
+      d4-pbmc:
+        pbmc1-10x-v2-a: 10x 3' v2
+        pbmc1-10x-v2-b: 10x 3' v2
+        pbmc1-10x-v3: 10x 3' v3
+        pbmc1-celseq2: CEL-seq2
+        pbmc1-dropseq: Drop-seq
+        pbmc1-seqwell: Seq-Well
+        pbmc1-smartseq2: Smart-seq2
+        pbmc1-indrops: inDrop
+        pbmc2-10x-v2: 10x 3' v2
+        pbmc2-celseq2: CEL-seq2
+        pbmc2-dropseq: Drop-seq
+        pbmc2-seqwell: Seq-Well
+        pbmc2-smartseq2: Smart-seq2
+        pbmc2-indrops: inDrop
+    versions: {transcriptformer: 0.6.1, torch: 2.5.1}
+    cache_dir: results/cache/transcriptformer_emb
+  max_iter_lbfgs: 1000
+  grid:
+    C: [0.01, 0.1, 1.0]
+    class_weight: [null, balanced]

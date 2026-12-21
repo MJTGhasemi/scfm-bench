@@ -1,0 +1,35 @@
+# UCE (Stage 9), frozen 33-layer embeddings + probe. Committed before any benchmark run.
+# Settings are eval_single_anndata.py's at the pinned commit; docs/PLAN_STAGE9.md, 5b.
+# The probe head is scGPT R2's: L2 logistic regression on standardised embeddings, same grid.
+name: uce-probe
+kind: uce_probe
+params:
+  checkpoint:
+    repo_dir: /workspace/vendor/uce-src-9c416007be15ad6753dc84af4468c1dc10421ab9
+    code_sha256:
+      model.py: 4c0e8509bcca1055dc16396676900c6d4a019cda71815f87be36e7846dc715d8
+      eval_data.py: f0adfa2171a91302e56dc7609bde5bc4c41bfba3fea8fc30bfbaeb9a8e0af313
+      data_proc/data_utils.py: f70f3b340fed57f5cd7800294bba352e5f401ad111f344b3adc27511fc5d0fb6
+      data_proc/gene_embeddings.py: 32522fd92910e9457aa5f54de0328bff1b8fca5b49d7a7069748ac9b1de205ce
+    model_dir: /workspace/models/uce
+    weights: 33l_8ep_1024t_1280.torch
+    n_layers: 33
+    protein_embeddings: Homo_sapiens.GRCh38.gene_symbol_to_embedding_ESM2.pt
+    gene_positions: species_chrom.csv
+    species_offsets: species_offsets.pkl
+    sha256:
+      33l_8ep_1024t_1280.torch: 3f458726196308e171611ed28394b55865708749f82af68cfd7771d5dfee661e
+      Homo_sapiens.GRCh38.gene_symbol_to_embedding_ESM2.pt: a210e1cc7901513999b2bca3836ba9e2f203cd008be4e9a9d6412a2267de9748
+      species_chrom.csv: a9e801829ffaf05b5d7e6c6ef12404326cf6796ad561ad62ce701884f07969f5
+      species_offsets.pkl: abda5b2bc4018187e408623b292686a061912f449daceb4c9c9603caf0d62538
+  embedding:
+    sample_size: 1024
+    pad_length: 1536
+    sampling_seed: 0
+    batch_size: 25
+    versions: {torch: 2.1.1, numpy: 1.26.4}
+    cache_dir: results/cache/uce_emb
+  max_iter_lbfgs: 1000
+  grid:
+    C: [0.01, 0.1, 1.0]
+    class_weight: [null, balanced]

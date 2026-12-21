@@ -1,0 +1,20 @@
+# Inputs of the gate forecast (scripts/stage9_gate_forecast.py, docs/PLAN_STAGE9.md section
+# 9) that are not measured on this pod. Everything else is read from the smoke files and
+# from the v1.0 run records.
+cells: {d1-pancreas: 14784, d2-immune: 32484, d3-ms: 48912, d4-pbmc: 30975}
+# Batch size of each family's configs; the smoke row of that batch size gives the rate.
+batch_size: {uce: 25, transcriptformer: 8}
+embedding_dim: {geneformer: 1152, uce: 1280, transcriptformer: 2048}
+# Python start-up and imports of one head run, which run records do not include. Assumed.
+startup_s: 15
+# Head runs at a time, and the plan's factor two on their contention. scGPT's heads load a
+# checkpoint onto the GPU (about 2 GB each), so fewer of them run together. Assumed.
+jobs: {scgpt: 4, other: 8}
+contention: 2
+# The plan's figures, unchanged: scoring, pushes and time between jobs; block E.
+overhead_hours: 3.0
+block_e_hours: 5.5
+margin: 1.5
+# The gate (decided by MJ, 2026-12-19).
+confirmatory_limit_usd: 30.0
+total_limit_usd: 35.0

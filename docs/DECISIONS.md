@@ -3369,3 +3369,235 @@ sanity failures over the whole summary: 0
   four figures regenerate pixel-identical (their files were left as committed).
 - No score is interpreted here; the comparisons and verdicts belong to 9e, whose analysis
   code is committed before it runs on these predictions.
+
+## 2026-12-21: Stage 9c (UCE and TranscriptFormer: environments, fidelity, smoke, gate)
+
+Sub-stage 9c only, on a rented pod (1x RTX 4090, $0.90 per hour; container start
+2026-12-21 17:53:34 UTC). No benchmark run was started, no benchmark embedding was
+computed (the smoke embeds into memory only), and no label was read by any new code path.
+
+### Rebuild (step 1)
+
+- **Environments** are on local disk (`/root/venvs/`), with `UV_CACHE_DIR=/root/.cache/uv`,
+  as decided in Stages 6 and 7. The main one is built from the unchanged `uv.lock`.
+- **`make check`, `make data`, `make splits` pass.** To save pod time the parts of
+  `make check` ran side by side (lint, mypy, the default tests, the scVI tests); nothing
+  was left out. `make data` accepted the ten D4 files against the pinned SHA-256 values,
+  built D4 and passed its 21 real-data tests. `make splits` reported every one of the eight
+  split directories "unchanged" and passed its 43 tests; git shows no difference in
+  `data/splits/` or `data/manifest.json`.
+- **Spend stops:** `configs/spend_stage9.yaml` holds MJ's $40 and $45;
+  `scripts/spend_guard.py watch` ran in tmux from the start of the session.
+
+### Checkpoints and code (hashes in the configs)
+
+- **UCE.** Code: commit `9c41600`, in `/workspace/vendor/`. Its torch 2.1.1 (CUDA 12.1
+  build) runs on this pod's driver (595.112.13); checked before the weights were
+  downloaded, as the plan asks. From figshare (record 24320806), every MD5 equal to the
+  published one: the 33-layer checkpoint, `all_tokens.torch`, `protein_embeddings.tar.gz`,
+  `species_chrom.csv`, `species_offsets.pkl`. The 4-layer checkpoint was not downloaded,
+  because the fallback is not used (below). SHA-256 values are pinned on first use.
+- **TranscriptFormer.** Package 0.6.1 from PyPI and `tf_sapiens.tar.gz` (1,819,975,447
+  bytes, the size logged on 2026-12-19). No hash is published; the SHA-256 of each
+  unpacked file is pinned on first use. The archive's own SHA-256 is
+  `d108a7a9ee7fdf38e0dcd4e58593e94304cba927df6ec63e82ea74e2b177e529`.
+- **`setuptools` is added to the TranscriptFormer environment.** triton 3.1.0, torch
+  2.5.1's own pin, imports it without declaring it; without it `torch.compile`, which the
+  package uses by default, fails.
+
+### How the models are run (mine; open to MJ)
+
+- **Two environments, one neutral file.** Both models pin numpy and anndata versions that
+  exclude this repository's, so their environments cannot open the processed files.
+  `models/frozen/export.py` writes counts, gene names, barcodes and `batch` to an `.npz`
+  that has no label field; the model's environment embeds from it into the cache; the head
+  runs (`models/frozen/heads.py`) read the cache in the main environment and refuse to run
+  if a cell is missing. A consequence: **the head runs of blocks C and D need no GPU.**
+- **The adapters call the authors' functions** for the gene lookup, the token sequence and
+  the network, and check the hashes of the UCE code files. Only the loops around them are
+  ours.
+- **UCE batches hold cells of equal length.** `model.py` passes the padding mask as a float
+  tensor. PyTorch adds a float mask to the attention scores, so padding gets +1 instead of
+  being masked, and an official embedding depends on the longest cell in its batch. The
+  effect is small (measured below) but breaks the plan's rule that an embedding must not
+  depend on its batch. Without padding there is nothing to leak: the result equals the
+  official script at batch size 1.
+- **UCE sampling:** NumPy's global generator is seeded per cell from the sampling seed (0)
+  and the barcode, then the official sampling function is called. The script's filters are
+  not applied (plan, section 5b). Genes whose symbol repeats (D3, D4) are kept as separate
+  genes, as the official code does.
+- **TranscriptFormer:** genes without an Ensembl ID are left out first, because the package
+  refuses a repeated (empty) ID. Batch size 8, 16-bit mixed precision and clipping at 30
+  are the package's defaults.
+- **The embedding cache has its file lock** (open since Stage 5), with a test of 24
+  parallel writes.
+
+### Assay labels for TranscriptFormer (settles the VERIFY of plan section 5a)
+
+The vocabulary (`vocabs/assay_vocab.json`) has 39 assays and "unknown". The mapping is in
+`configs/models/transcriptformer_*.yaml`, fixed before any run:
+
+| Dataset | Batch | Label | Basis |
+|---|---|---|---|
+| D1 | celseq2, smartseq2, indrop | CEL-seq2, Smart-seq2, inDrop | same method |
+| D1 | celseq | unknown | CEL-seq (the first version) is not in the vocabulary |
+| D1 | fluidigmc1 | unknown | a capture platform; not in the vocabulary |
+| D2 | Oetjen | 10x 3' v2 | GEO GSE120221: "10X Genomics Single Cell 3' Solution, version 2" |
+| D2 | Freytag | 10x 3' v2 | GEO GSE115189: the 3' protocol; version from the scIB file (`chemistry` v2_10X) |
+| D2 | 10X | 10x 3' v3 | version from the scIB file (v3_10X); 3' is inferred: the vocabulary has no 5' v3, and I did not check the source page |
+| D2 | Sun | 10x 3' transcription profiling | GEO GSE128066: "Chromium Single Cell 3'"; no version stated, so the generic label |
+| D3 | all donors | 10x 3' transcription profiling | paper (PMC6731122), Methods: "10X Genomics Single-Cell 3' system"; I found no version |
+| D4 | 10x v2, v3, Drop-seq, Seq-Well, CEL-Seq2, Smart-seq2, inDrops | the vocabulary's entry of that method | `method` column; 10x read as 3' because the study compares 3'-end methods |
+
+### Fidelity checks (step 2)
+
+Output lines of `make test-uce` and `make test-transcriptformer`, unedited. "File" means
+that other cells were exported with them and the batches differed.
+
+```
+# UCE
+d1-pancreas: max abs difference from the official script 3.5762786865234375e-07
+d3-ms: max abs difference from the official script 3.2782554626464844e-07
+official batch 16 against batch 1: max abs 9.806454181671143e-05, min cosine 0.9999996423721313
+3 passed, 5 deselected, 71 warnings in 232.74s (0:03:52)
+d1-pancreas: max abs difference between files 2.9802322387695312e-08
+d1-pancreas: 17549 of 19093 genes, 0.9393 of counts
+d2-immune: max abs difference between files 1.1920928955078125e-07
+d2-immune: 11961 of 12303 genes, 0.9475 of counts
+d3-ms: max abs difference between files 1.4901161193847656e-08
+d3-ms: 18485 of 44252 genes, 0.8403 of counts
+d4-pbmc: max abs difference between files 1.7881393432617188e-07
+d4-pbmc: 19445 of 33694 genes, 0.9166 of counts
+5 passed, 3 deselected in 86.06s (0:01:26)
+# TranscriptFormer
+shipped reference: max abs 0.000414 (values up to 5.02), min cosine 0.99999982
+d1-pancreas run_inference: max abs 0 (values up to 5.73), min cosine 0.99999988
+d4-pbmc run_inference: max abs 0 (values up to 3.18), min cosine 0.99999988
+d1-pancreas other batches: max abs 0 (values up to 5.43), min cosine 0.99999988
+d1-pancreas: 17515 of 19093 genes, 0.9317 of counts
+d2-immune other batches: max abs 0 (values up to 4.71), min cosine 0.99999988
+d2-immune: 11944 of 12303 genes, 0.9485 of counts
+d3-ms other batches: max abs 0 (values up to 5.47), min cosine 0.99999988
+d3-ms: 19100 of 44252 genes, 0.8506 of counts
+d4-pbmc other batches: max abs 0 (values up to 3.24), min cosine 0.99999988
+d4-pbmc: 19824 of 33694 genes, 0.9137 of counts
+7 passed, 3 warnings in 70.54s (0:01:10)
+```
+
+- Loading is strict for both models: a missing or unexpected weight is an error.
+- UCE equals the official script end to end (its preprocessing, its index files, its data
+  loader) at batch size 1. At the official batch size 16 the script differs from itself at
+  batch size 1 by the third figure: that is the padding effect.
+- My first version of that padding test required a difference above 1e-4 and failed at
+  9.8e-5. The threshold was a guess; it is now 1e-5, about 30 times the agreement at batch
+  size 1.
+- TranscriptFormer equals `run_inference` exactly. It differs from the reference embeddings
+  shipped in the repository in the fourth decimal; the repository does not say on
+  what hardware those were made.
+- Gene coverage is in the lines above. The lowest share of counts that reaches a model is
+  on D3.
+
+### Smoke (step 3)
+
+Cells: training and validation cells only, of the IID split for D1 to D3 (so that every
+technology is included) and of the D4 split; half of them the cells with the most expressed
+genes, half random. One process at a time on the GPU. Output of `make stage9-gate`:
+
+| Model | Dataset | Cells | Batch | Status | Peak allocated, GiB | Peak reserved, GiB | Cells/s | At UCE's maximum length: status, peak reserved GiB |
+|---|---|---:|---:|---|---:|---:|---:|---|
+| uce | d1-pancreas | 256 | 1 | ok | 5.5 | 5.7 | 11.0 | ok, 5.9 |
+| uce | d1-pancreas | 256 | 8 | ok | 6.5 | 6.8 | 17.6 | ok, 8.9 |
+| uce | d1-pancreas | 256 | 25 | ok | 8.8 | 9.7 | 16.0 | ok, 16.3 |
+| uce | d2-immune | 128 | 1 | ok | 5.5 | 5.7 | 13.4 | ok, 5.9 |
+| uce | d2-immune | 128 | 25 | ok | 8.8 | 11.4 | 17.0 | ok, 16.3 |
+| uce | d3-ms | 128 | 1 | ok | 5.5 | 5.7 | 10.8 | ok, 5.9 |
+| uce | d3-ms | 128 | 25 | ok | 8.8 | 9.7 | 16.6 | ok, 16.3 |
+| uce | d4-pbmc | 128 | 1 | ok | 5.5 | 5.7 | 15.0 | ok, 5.9 |
+| uce | d4-pbmc | 128 | 25 | ok | 8.8 | 12.0 | 16.8 | ok, 16.3 |
+| transcriptformer | d1-pancreas | 256 | 1 | ok | 2.5 | 2.6 | 22.5 | - |
+| transcriptformer | d1-pancreas | 256 | 8 | ok | 3.8 | 4.1 | 57.1 | - |
+| transcriptformer | d1-pancreas | 256 | 16 | ok | 5.3 | 6.1 | 61.1 | - |
+| transcriptformer | d1-pancreas | 256 | 32 | ok | 8.2 | 9.5 | 41.6 | - |
+| transcriptformer | d2-immune | 128 | 1 | ok | 2.5 | 2.6 | 36.6 | - |
+| transcriptformer | d2-immune | 128 | 8 | ok | 3.8 | 4.1 | 59.0 | - |
+| transcriptformer | d3-ms | 128 | 1 | ok | 2.5 | 2.6 | 16.5 | - |
+| transcriptformer | d3-ms | 128 | 8 | ok | 3.8 | 4.1 | 57.6 | - |
+| transcriptformer | d4-pbmc | 128 | 1 | ok | 2.5 | 2.6 | 33.7 | - |
+| transcriptformer | d4-pbmc | 128 | 8 | ok | 3.8 | 4.1 | 60.0 | - |
+
+- **UCE rule: the 33-layer model fits, so the 4-layer fallback is not used.** Batch size 1
+  ran on the smoke cells of every dataset without an out-of-memory error. Neither model's
+  memory grows with a cell's gene count: UCE always samples 1,024 genes, and
+  TranscriptFormer always runs 2,047 positions. For UCE the last column also covers the
+  longest input the model accepts.
+- UCE's configs use batch size 25, the authors' figure for the 33-layer model.
+- **One smoke step was repeated.** The first TranscriptFormer step on D1 failed after
+  batch size 1, because its compiled attention is tied to one batch size and my script
+  changed the size within a process. The script now rebuilds the model for each size.
+- A type check ran for part of the UCE D1 step at batch size 25, so that rate (the slowest
+  of the four, and the one the forecast uses) may be slightly low.
+
+### Gate (step 4)
+
+Output of `make stage9-gate`, unedited:
+
+| Item | Basis | Hours | USD |
+|---|---|---:|---:|
+| 9c so far on this pod | uptime | 0.65 | 0.58 |
+| uce embeddings, 127155 cells | smoke: 16.0 cells/s | 2.21 | 1.99 |
+| transcriptformer embeddings, 127155 cells | smoke: 57.1 cells/s | 0.62 | 0.56 |
+| geneformer embeddings, D4 | v1.0: 13.2 cells/s | 0.65 | 0.59 |
+| scgpt embeddings, D4, 5 seeds | v1.0: 399.0 cells/s | 0.11 | 0.10 |
+| block B heads, 600 runs | timed fits and v1.0 medians, several at a time | 5.64 | 5.08 |
+| block C heads, 600 runs | timed fits and v1.0 medians, several at a time | 1.43 | 1.29 |
+| block D heads, 420 runs | timed fits and v1.0 medians, several at a time | 1.38 | 1.24 |
+| scoring, pushes, time between jobs | plan | 3.00 | 2.70 |
+| **Confirmatory work, point** | | **15.69** | **14.12** |
+| Confirmatory work, with the 1.5 margin | | 23.54 | 21.18 |
+| **With block E, point** | | **21.19** | **19.07** |
+| With block E, with the 1.5 margin | | 31.79 | 28.61 |
+
+```
+Confirmatory work: point $14.12 is under the gate's $30.00.
+With block E: point $19.07 is under the gate's $35.00.
+```
+
+- **Gate: passed, so by MJ's rule nothing waits on a decision about cost.** The
+  confirmatory work is under $30 and the total with block E is under $35.
+- **The embeddings are measured; the head runs rest on assumptions.** Assumed: eight head
+  runs at a time (four for scGPT), a factor two for contention, and 15 s of start-up per
+  run. The plan assumed eight at a time and the same factor. Not measured: the few-shot
+  fits, the probes at TranscriptFormer's width (scaled linearly from Geneformer's), and
+  scGPT's behaviour with four jobs.
+- **My first version of this forecast was over the gate** ($38.54 for the confirmatory work,
+  $43.49 with block E). It took the v1.0 head-run times as they are and ran them one at a
+  time. Those times are not a fair basis: they were recorded before threads were limited to
+  the pod's CPU quota (Stage 7 entry), and every scGPT run in them spends about a minute
+  loading its checkpoint from the network volume. I then timed the probe fits here
+  (`scripts/stage9_head_timing.py`: training cells and labels only, nothing predicted or
+  scored) and returned to the plan's several-at-a-time assumption. If 9d ran its head runs
+  one at a time with no thread limit, it would go over.
+- **Largest remaining cost: block B's scGPT heads**, because of that checkpoint load.
+- Spend stops are unchanged; the spend of this pod is in the first line of the forecast.
+
+### Verification at the end
+
+On the final code: ruff and mypy pass; the default tests (seven shards, all files) and the
+scVI tests pass; the UCE fidelity tests were repeated after the last edit to its adapter.
+`docs/`, the v1.0 configs, splits and summary are unchanged except for this entry. One v1.0
+module changed without changing behaviour: the Geneformer heads create their embedder
+through a method the new models override; the shared cache gained its lock.
+
+### Follow-ups
+
+- 9d, in this order: `OMP_NUM_THREADS=2` (and the BLAS equivalents) for parallel head runs;
+  `make embed-inputs`, `make embed-uce`, `make embed-transcriptformer`; the scGPT and
+  Geneformer environments (`make setup-scgpt`, `make setup-geneformer`), which are not
+  built on this pod.
+- 9d: the grid configs for block C exist (`configs/experiment_stage9_newmodels_*.yaml`);
+  those of blocks B, D and E are still to be written.
+- 9d: GPU time of the new embeddings is in `steps.jsonl` in each cache directory, not in
+  `run.json`, because the head runs use no GPU.
+- 9d or 9e: overlap marks for the new models in `report/overlap.py`, from the plan's table.
+- The README's Stage 9 status line still says that no Stage 9 model has been run; it has
+  been out of date since 9b.

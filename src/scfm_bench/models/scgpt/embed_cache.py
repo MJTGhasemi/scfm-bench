@@ -10,11 +10,13 @@ so barcodes of different datasets never meet in one directory.
 
 from __future__ import annotations
 
+import fcntl
 import hashlib
 import json
 import os
 import tempfile
-from collections.abc import Mapping, Sequence
+from collections.abc import Iterator, Mapping, Sequence
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -24,6 +26,7 @@ import numpy.typing as npt
 # Embeddings and barcodes in one file, so one rename replaces both.
 CACHE_FILE = "embeddings.npz"
 META_FILE = "meta.json"
+LOCK_FILE = ".lock"
 
 
 def embedding_key(meta: Mapping[str, Any], genes: Sequence[str]) -> str:
@@ -75,6 +78,20 @@ class EmbeddingCache:
         Raises:
             ValueError: if a barcode is already stored or shapes disagree.
         """
+        self.directory.mkdir(parents=True, exist_ok=True)
+        with self._locked():
+            self._add(barcodes, embeddings, meta)
+
+    @contextmanager
+    def _locked(self) -> Iterator[None]:
+        """One writer at a time: reading, merging and replacing the file is one step."""
+        with (self.directory / LOCK_FILE).open("w") as handle:
+            fcntl.flock(handle, fcntl.LOCK_EX)
+            yield
+
+    def _add(
+        self, barcodes: Sequence[str], embeddings: npt.NDArray[np.float32], meta: Mapping[str, Any]
+    ) -> None:
         stored, matrix = self._read()
         overlap = set(stored) & set(barcodes)
         if overlap:
@@ -82,7 +99,6 @@ class EmbeddingCache:
         if embeddings.shape[0] != len(barcodes):
             raise ValueError("one embedding row per barcode expected")
         merged = embeddings if not stored else np.vstack([matrix, embeddings])
-        self.directory.mkdir(parents=True, exist_ok=True)
         fd, tmp = tempfile.mkstemp(dir=self.directory, prefix=".tmp-", suffix=".npz")
         os.close(fd)
         with open(tmp, "wb") as handle:
