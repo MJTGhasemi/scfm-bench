@@ -56,7 +56,8 @@ class ExperimentConfig(Strict):
     models: list[Path] = Field(min_length=1)
     seeds: list[int] = Field(min_length=1)
     splits: list[SplitName] = Field(min_length=1)
-    fewshot: FewShotGrid
+    # None: full data only (Stage 9 block E).
+    fewshot: FewShotGrid | None = None
 
 
 @dataclass(frozen=True)
@@ -116,7 +117,8 @@ def plan_runs(
             if models is not None and first.model.name not in models:
                 continue
             configs = [cell(split, None) for split in experiment.splits]
-            configs += [cell(experiment.fewshot.split, k) for k in experiment.fewshot.ks]
+            if experiment.fewshot is not None:
+                configs += [cell(experiment.fewshot.split, k) for k in experiment.fewshot.ks]
             for seed in experiment.seeds:
                 runs += [PlannedRun(dataset_path, model_path, c, seed) for c in configs]
     for wanted, seen, kind in (

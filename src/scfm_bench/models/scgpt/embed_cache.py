@@ -27,6 +27,9 @@ import numpy.typing as npt
 CACHE_FILE = "embeddings.npz"
 META_FILE = "meta.json"
 LOCK_FILE = ".lock"
+# Set to 1 for head runs that may only read (Stage 9d): `add` then refuses to write, so a
+# missing embedding stops the run instead of being computed next to other readers.
+READONLY_ENV = "SCFM_EMBED_CACHE_READONLY"
 
 
 def embedding_key(meta: Mapping[str, Any], genes: Sequence[str]) -> str:
@@ -77,7 +80,14 @@ class EmbeddingCache:
 
         Raises:
             ValueError: if a barcode is already stored or shapes disagree.
+            RuntimeError: if the process is marked read-only (`READONLY_ENV`).
         """
+        if os.environ.get(READONLY_ENV) == "1":
+            raise RuntimeError(
+                f"{READONLY_ENV}=1: this process may not write the embedding cache "
+                f"({len(barcodes)} cells are missing from {self.directory}); "
+                "run the embedding step first"
+            )
         self.directory.mkdir(parents=True, exist_ok=True)
         with self._locked():
             self._add(barcodes, embeddings, meta)

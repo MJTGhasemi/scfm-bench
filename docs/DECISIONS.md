@@ -3626,3 +3626,90 @@ the extracted file, size and SHA-256):
   disk only, which does not survive the pod. They are needed only by the test that runs the
   authors' script (`tests/test_uce_env.py`); a new pod that wants that test must download
   the archive again from the URL above.
+
+### Disk (MJ's decision 3)
+
+- `df` on `/workspace` shows the storage cluster (124 TB free), not this volume. The quota
+  was measured: a scratch file was written until "Disk quota exceeded" and then deleted. It
+  reached 7,168 MiB next to 44,520 MiB in use (`du`, after the two archives were deleted),
+  so the quota is about 51,688 MiB and **7.0 GiB were free before the launch**.
+- **Estimate of what 9d writes: about 3.6 GiB**, which leaves about 3.4 GiB, above MJ's
+  3 GB line by a small margin. Embedding caches 2.0 GiB (float32: TranscriptFormer 127,155
+  cells x 2,048; UCE x 1,280; Geneformer D4 30,975 x 1,152; scGPT D4 x 512 x 5 seeds).
+  Predictions about 1.6 GiB, from the bytes per predicted cell of the stored v1.0 runs and
+  the test sizes of the new splits (probe files are ten times kNN files). A cache file is
+  rewritten whole at each chunk, so up to 0.4 GiB more is held for a moment early on.
+- The rule is also enforced: `scripts/stage9d.py gate` runs before every launch of an
+  embedding step or a grid and stops the pipeline if less than 3 GiB would be free
+  (`configs/stage9d.yaml`).
+- `envs/scgpt/.venv` (12 GB, the volume copy of the scGPT environment from Stage 5) is not
+  used on this pod: jobs run from local disk. Deleting it would end the shortage. Not
+  done; MJ's decision.
+
+### Environments and the v1.0 reproduction check
+
+- `make setup-scgpt` (local-disk copy only; the volume copy exists) and
+  `make setup-geneformer`, from the unchanged lock files and the wheel in
+  `/workspace/wheels`.
+- **Each environment reproduces one stored v1.0 prediction file exactly.** Made in a clean
+  detached worktree on local disk (`/root/reprowt`, at the commit before this entry, its
+  own empty `results/cache`), so the embeddings were computed again on this pod and not
+  read from the v1.0 cache:
+
+| Run | Cells embedded here | SHA-256 of `predictions.parquet`, stored and rerun |
+|---|---:|---|
+| `d1-pancreas__ood__scgpt-knn__zero_shot_knn__kfull__seed0__e7599c78` | 12,875 | `f1b46c60aa8d29dba7711c891f9b6be3795208476e71745266805273082e8376`, equal |
+| `d1-pancreas__ood__geneformer-knn__zero_shot_knn__kfull__seed0__100937f5` | 12,875 | `f67b3fb0a36e402709cc59285d30d88f905046c428e38875760f17f7c4a1778d`, equal |
+
+- The Geneformer rerun took 1,031 s (1,024 s of it embedding), as in Stage 6. Files under
+  `src/` were being edited for 9d while it ran; its modules were loaded before the first
+  edit, and the scGPT rerun had finished before it.
+
+### How 9d runs (mine, within MJ's rules)
+
+- **Embedding steps run alone and end with a seal.** `models/frozen/seal.py` checks that
+  every cell of the dataset is in the cache and every value finite, and writes the
+  SHA-256 of the cache file to `results/cache/sealed/<family>__<dataset>[__seed<s>].json`.
+  A seal is never overwritten with another hash.
+- **scGPT and Geneformer get an embedding-only step** (`models/frozen/precompute.py`): the
+  v1.0 embedder, unchanged, called once on every cell of the dataset with the label column
+  removed. In v1.0 the head runs computed missing embeddings themselves, which is why they
+  ran one at a time. For D1 the step finds the v1.0 cache and only seals it; if a D1 cell
+  were missing it would be embedded there, alone.
+- **Head runs cannot write a cache.** They run with `SCFM_EMBED_CACHE_READONLY=1`;
+  `EmbeddingCache.add` then raises, so a missing embedding stops the run. Before the head
+  runs of a model start, each of its caches is hashed again and compared with its seal.
+- **Two streams.** While the GPU fills the next cache, the head runs of an already sealed
+  model run on the CPU: eight at a time, two threads each. No two jobs write the same
+  cache: one embedding stream, and read-only heads.
+- **scGPT heads also run eight at a time**, not four as the 9c forecast assumed. The four
+  rested on a guess that each run loads the model onto the GPU. Measured in a scratch
+  directory (never `results/runs`, nothing scored or opened): with a complete cache a
+  `scgpt-knn` run on a D1-donor fold allocates no GPU memory and spends 215 of its 221 s
+  in single-thread CPU work of the v1.0 code path (gene collapsing and checkpoint
+  hashing happen whether or not a cell is missing). That code is not changed.
+- **Order.** Embeddings: TranscriptFormer (four datasets), scGPT (D1 seals, D4 for five
+  seeds), Geneformer (D1 seal, D4), UCE. Heads: TranscriptFormer (blocks C and D), scGPT
+  and Geneformer (block B), UCE (blocks C and D). This differs from the order in section
+  6 of the plan (D1 of block D first) only within the confirmatory blocks, to keep the CPU
+  busy while the GPU embeds. Block E is last.
+- **Block E and scoring.** The plan lets block E start after blocks B, C and D are
+  "complete and scored". MJ's instruction for 9d moves all scoring of Stage 9
+  foundation-model runs to 9e, so block E starts when B, C and D are complete, and only if
+  `stage9d.py gate-e` finds spend so far plus the plan's 5.5 h under $35.
+- **Spend guard.** At the hard stop it now also terminates the pipeline and the embedding
+  steps (it knew only the grids and runs). The launch stop is also checked by the gate
+  before each launch.
+- **Runs:** block B 600, block C 600, block D 420, block E 25: 1,645
+  (`tests/test_grid.py` pins the counts and that the models of blocks B and E are the v1.0
+  configs unchanged). `ExperimentConfig.fewshot` became optional for block E's full-data
+  grid.
+
+### CI fix (MJ, during 9d, before the launch)
+
+CI failed on fa6201a: `models/uce/embed.py` carried `# type: ignore[no-untyped-call]`, which
+is unused, and so an error, where torch is not installed. The call now goes through a name
+typed `Any`, which passes mypy with and without torch. From now on the torch-free sequence
+(`make setup EXTRAS=`, `make lint`, `make typecheck`, `make test`, `make smoke`) runs in a
+throwaway clone before every commit; it passed on the state of this commit (torch absent
+from that environment, checked), and `make check` passed in the full environment.

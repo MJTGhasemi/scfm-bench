@@ -1,0 +1,18 @@
+# Stage 9, block D, probe heads of UCE and TranscriptFormer on the v1.0 splits
+# (docs/PLAN_STAGE9.md section 6): D1, D2 and D3, OOD and IID at full data and few-shot
+# on OOD, five seeds, as the v1.0 grids; 2 x 105 runs. The embedding caches must be
+# sealed first (`make stage9d`).
+results_dir: results/runs
+regime: linear_probe
+datasets:
+  - configs/runs/d1-pancreas.dataset.yaml
+  - configs/runs/d2-immune.dataset.yaml
+  - configs/runs/d3-ms.dataset.yaml
+models:
+  - configs/models/uce_probe.yaml
+  - configs/models/transcriptformer_probe.yaml
+seeds: [0, 1, 2, 3, 4]
+splits: [ood, iid]
+fewshot:
+  split: ood
+  ks: [5, 10, 25, 50, 100]

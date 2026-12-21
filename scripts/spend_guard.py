@@ -12,9 +12,11 @@ is up, and that already contains every run made on it, so run-record costs are p
 as a cross-check and not added (adding them would count run time twice). The pod's start
 is the start time of the container's first process. Thresholds are in the config:
 - at `launch_stop_usd` the grid launchers are terminated (SIGTERM to `scfm_bench.grid`
-  processes only); runs already started finish and are complete, nothing new starts;
+  processes only); runs already started finish and are complete, nothing new starts
+  (the Stage 9d pipeline checks the same stop before each of its launches);
   `results/STOP_SPEND` is written so no further grid is launched by hand;
-- at `hard_stop_usd` every run process is terminated too. An interrupted run leaves
+- at `hard_stop_usd` every run process is terminated too, and so are the Stage 9d
+  pipeline and its embedding steps. An interrupted run leaves
   only its temporary directory (runs are written to a temp path and renamed), so it is
   never counted as complete.
 """
@@ -97,8 +99,10 @@ def main(argv: list[str]) -> int:
         if usd >= hard_stop:
             logger.error("billed $%.2f >= hard stop $%.2f: terminating every run", usd, hard_stop)
             STOP_FILE.write_text(f"hard stop at ${usd:.2f}\n")
+            _terminate("stage9d_pipeline.sh")
             _terminate("scfm_bench.grid")
             _terminate("scfm_bench.runner")
+            _terminate("scfm_bench.models.")  # the embedding steps of Stage 9d
         elif usd >= launch_stop:
             if not STOP_FILE.exists():
                 logger.error("billed $%.2f >= launch stop $%.2f: no new runs", usd, launch_stop)

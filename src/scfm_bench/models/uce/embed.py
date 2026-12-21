@@ -37,7 +37,7 @@ import numpy.typing as npt
 import torch
 
 from scfm_bench.config import read_yaml_mapping
-from scfm_bench.models.frozen.driver import fill_cache
+from scfm_bench.models.frozen.driver import fill_and_seal
 from scfm_bench.models.frozen.inputs import EmbedInput
 from scfm_bench.models.geneformer.genes import file_sha256
 from scfm_bench.models.scgpt.tokens import cell_seed
@@ -180,7 +180,10 @@ class UceEmbedder:
             )  # fmt: skip
             # The token table is part of the checkpoint (evaluate.py loads it the same way).
             table = torch.zeros(N_TOKENS, TOKEN_DIM)
-            net.pe_embedding = torch.nn.Embedding.from_pretrained(table)  # type: ignore[no-untyped-call]
+            # Called through an `Any` name: torch leaves `from_pretrained` untyped, and a
+            # `type: ignore` for that is itself an error where torch is not installed (CI).
+            from_pretrained: Any = torch.nn.Embedding.from_pretrained
+            net.pe_embedding = from_pretrained(table)
             state = torch.load(self.ckpt.model_dir / self.ckpt.weights, map_location="cpu")
             net.load_state_dict(state, strict=True)
             self._model = net.eval().to("cuda")
@@ -228,7 +231,8 @@ def main(argv: Sequence[str] | None = None) -> None:
     args = parser.parse_args(argv)
     embedder = from_config(args.model)
     cache_dir = args.cache_dir or embedder.settings.cache_dir
-    print(json.dumps(fill_cache(embedder, EmbedInput.load(args.input), cache_dir), indent=2))
+    cells = EmbedInput.load(args.input)
+    print(json.dumps(fill_and_seal(embedder, cells, cache_dir, "uce"), indent=2))
 
 
 if __name__ == "__main__":

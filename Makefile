@@ -1,4 +1,4 @@
-.PHONY: stage9-majority stage9-baselines stage9-launch stage9-timing stage9-forecast donor-sensitivity release-docs repro-check analysis followups-prepare followups-score timing-forecast timing-collect fm-default pilot pilot-tokens setup test lint format typecheck check smoke data splits splits-proposal majority baselines fm score sanity report setup-scgpt test-scgpt setup-geneformer test-geneformer fm-geneformer setup-uce setup-transcriptformer embed-inputs test-uce test-transcriptformer embed-uce embed-transcriptformer stage9-gate
+.PHONY: stage9-majority stage9-baselines stage9-launch stage9-timing stage9-forecast donor-sensitivity release-docs repro-check analysis followups-prepare followups-score timing-forecast timing-collect fm-default pilot pilot-tokens setup test lint format typecheck check smoke data splits splits-proposal majority baselines fm score sanity report setup-scgpt test-scgpt setup-geneformer test-geneformer fm-geneformer setup-uce setup-transcriptformer embed-inputs test-uce test-transcriptformer embed-uce embed-transcriptformer stage9-gate stage9d-launch stage9d-status
 
 # The scvi extra (scvi-tools, PyTorch) is needed by baseline B5 only. CI installs without
 # it (`make setup EXTRAS=`) and skips the B5 tests.
@@ -265,3 +265,12 @@ embed-transcriptformer:
 # run records. Exits with status 1 if a limit of docs/PLAN_STAGE9.md section 9 is exceeded.
 stage9-gate:
 	uv run python scripts/stage9_gate_forecast.py
+
+# Sub-stage 9d: every embedding cache filled alone and sealed, then the head runs of blocks
+# B, C and D, then block E (scripts/stage9d_pipeline.sh; configs/stage9d.yaml). Detached under
+# tmux, resumable, log in results/logs/stage9d.log. `stage9d-status` is the progress check.
+stage9d-launch:
+	sh scripts/launch_stage9d.sh
+
+stage9d-status:
+	@UV_PROJECT_ENVIRONMENT=$${UV_PROJECT_ENVIRONMENT:-/root/venvs/main} UV_CACHE_DIR=$${UV_CACHE_DIR:-/root/.cache/uv} uv run --no-sync python scripts/stage9d.py status

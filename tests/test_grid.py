@@ -197,3 +197,46 @@ def test_resuming_refuses_a_complete_run_whose_predictions_changed(
     # Nothing was deleted, and the other run is still skipped on its own.
     assert path.is_file()
     assert grid.run_grid(runs[1:], experiment.results_dir) == (0, 1)
+
+
+def test_the_stage_9d_configs_plan_blocks_b_to_e(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.chdir(REPO_ROOT)
+
+    def plan(name: str) -> list[grid.PlannedRun]:
+        return grid.plan_runs(grid.load_experiment(Path(f"configs/experiment_stage9_{name}.yaml")))
+
+    new = {"d1-donor-f1", "d1-donor-f2", "d1-donor-f3", "d1-donor-f4", "d4-pbmc"}
+    blocks = {
+        "B": plan("existing_knn") + plan("existing_probe"),
+        "C": plan("newmodels_knn") + plan("newmodels_probe"),
+        "D": plan("newmodels_v1_knn") + plan("newmodels_v1_probe"),
+        "E": plan("scgpt_finetune"),
+    }
+    assert {b: len(r) for b, r in blocks.items()} == {"B": 600, "C": 600, "D": 420, "E": 25}
+    ids = [runner.make_run_id(r.config, r.seed) for runs in blocks.values() for r in runs]
+    assert len(set(ids)) == 1645
+    assert {r.config.dataset.name for r in blocks["B"]} == new
+    assert {r.config.dataset.name for r in blocks["E"]} == new
+    assert {r.config.dataset.name for r in blocks["D"]} == {"d1-pancreas", "d2-immune", "d3-ms"}
+    assert {r.config.model.name for r in blocks["B"]} == {
+        "scgpt-knn", "scgpt-probe", "geneformer-knn", "geneformer-probe"
+    }  # fmt: skip
+    # Block E: full data only, scgpt-ft as in v1.0.
+    assert {(r.config.model.name, r.config.k, r.config.split) for r in blocks["E"]} == {
+        ("scgpt-ft", None, "ood")
+    }
+    # The models of blocks B and E are the v1.0 ones, unchanged; block D's are block C's.
+    v1 = [
+        r
+        for name in ("scgpt_knn", "scgpt_probe", "geneformer_knn", "geneformer_probe")
+        for r in grid.plan_runs(grid.load_experiment(Path(f"configs/experiment_{name}.yaml")))
+    ]
+    v1 += grid.plan_runs(grid.load_experiment(Path("configs/experiment_scgpt_finetune.yaml")))
+    old = {r.config.model.name: r.config.model for r in v1}
+    for r in blocks["B"] + blocks["E"]:
+        assert r.config.model == old[r.config.model.name]
+    assert {r.config.model.name: r.config.model for r in blocks["D"]} == {
+        r.config.model.name: r.config.model for r in blocks["C"]
+    }
+    # Block D repeats the v1.0 grid shape: per model 3 datasets x (OOD, IID, 5 few-shot) x 5.
+    assert sum(r.config.split == "iid" for r in blocks["D"]) == 4 * 3 * 5

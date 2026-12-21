@@ -153,3 +153,48 @@ def test_parallel_writers_do_not_lose_rows(tmp_path: Path) -> None:
     cache = EmbeddingCache(tmp_path, "key")
     rows = cache.lookup([f"c{i}" for i in range(24)])
     np.testing.assert_array_equal(rows[:, 0], np.arange(24))
+
+
+def test_a_read_only_process_cannot_write_the_cache(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cache = EmbeddingCache(tmp_path, "key")
+    cache.add(["a"], np.ones((1, 3), dtype=np.float32), {"m": 1})
+    monkeypatch.setenv("SCFM_EMBED_CACHE_READONLY", "1")
+    with pytest.raises(RuntimeError, match="may not write"):
+        cache.add(["b"], np.ones((1, 3), dtype=np.float32), {"m": 1})
+    assert cache.missing(["a", "b"]) == ["b"]
+    np.testing.assert_array_equal(cache.lookup(["a"]), np.ones((1, 3), dtype=np.float32))
+
+
+def test_a_seal_needs_every_cell_and_catches_a_changed_cache(tmp_path: Path) -> None:
+    from scfm_bench.models.frozen.seal import seal, seal_name, verify
+
+    cache = EmbeddingCache(tmp_path / "emb", "key")
+    cache.add(["a", "b"], np.ones((2, 3), dtype=np.float32), {"m": 1})
+    seals = tmp_path / "sealed"
+    name = seal_name("scgpt", "d4-pbmc", 3)
+    assert name == "scgpt__d4-pbmc__seed3"
+    assert seal_name("uce", "d1-pancreas") == "uce__d1-pancreas"
+    with pytest.raises(ValueError, match="1 of 3 cells"):
+        seal(name, cache.directory, ["a", "b", "c"], seals)
+    with pytest.raises(ValueError, match="no seal"):
+        verify(name, seals)
+    record = seal(name, cache.directory, ["a", "b"], seals)
+    assert (record["cells_stored"], record["dim"]) == (2, 3)
+    assert verify(name, seals) == record
+    assert seal(name, cache.directory, ["a"], seals) == record  # sealing again is a no-op
+    cache.add(["c"], np.ones((1, 3), dtype=np.float32), {"m": 1})
+    with pytest.raises(ValueError, match="SHA-256"):
+        verify(name, seals)
+    with pytest.raises(ValueError, match="must not change"):
+        seal(name, cache.directory, ["a", "b", "c"], seals)
+
+
+def test_a_seal_refuses_a_non_finite_embedding(tmp_path: Path) -> None:
+    from scfm_bench.models.frozen.seal import seal
+
+    cache = EmbeddingCache(tmp_path / "emb", "key")
+    cache.add(["a"], np.full((1, 3), np.nan, dtype=np.float32), {"m": 1})
+    with pytest.raises(ValueError, match="non-finite"):
+        seal("x", cache.directory, ["a"], tmp_path / "sealed")

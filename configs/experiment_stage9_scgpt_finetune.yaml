@@ -1,0 +1,15 @@
+# Stage 9, block E, exploratory (docs/PLAN_STAGE9.md section 6): fine-tuned scGPT with
+# configs/models/scgpt_finetune.yaml unchanged, full data only, the four D1-donor folds and
+# D4, five seeds; 25 runs, one at a time on the GPU, after every confirmatory block.
+results_dir: results/runs
+regime: fine_tune
+datasets:
+  - configs/runs/d1-donor-f1.dataset.yaml
+  - configs/runs/d1-donor-f2.dataset.yaml
+  - configs/runs/d1-donor-f3.dataset.yaml
+  - configs/runs/d1-donor-f4.dataset.yaml
+  - configs/runs/d4-pbmc.dataset.yaml
+models:
+  - configs/models/scgpt_finetune.yaml
+seeds: [0, 1, 2, 3, 4]
+splits: [ood]

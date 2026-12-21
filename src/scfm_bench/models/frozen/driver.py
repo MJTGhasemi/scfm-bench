@@ -16,6 +16,7 @@ import numpy as np
 import numpy.typing as npt
 
 from scfm_bench.models.frozen.inputs import EmbedInput
+from scfm_bench.models.frozen.seal import seal, seal_name
 from scfm_bench.models.scgpt.embed_cache import EmbeddingCache
 
 logger = logging.getLogger(__name__)
@@ -66,3 +67,12 @@ def fill_cache(
         with (cache.directory / STEPS_FILE).open("a") as handle:
             handle.write(json.dumps(step) + "\n")
     return step
+
+
+def fill_and_seal(
+    embedder: Embedder, cells: EmbedInput, cache_dir: Path, family: str
+) -> dict[str, Any]:
+    """`fill_cache`, then seal the complete cache (Stage 9d): head runs wait for the seal."""
+    step = fill_cache(embedder, cells, cache_dir)
+    name = seal_name(family, cells.dataset)
+    return {**step, "seal": seal(name, Path(step["cache_dir"]), cells.barcodes)}

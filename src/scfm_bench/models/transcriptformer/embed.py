@@ -33,7 +33,7 @@ from transcriptformer.tokenizer.tokenizer import BatchGeneTokenizer, BatchObsTok
 from transcriptformer.tokenizer.vocab import load_vocabs_and_embeddings
 
 from scfm_bench.config import read_yaml_mapping
-from scfm_bench.models.frozen.driver import fill_cache
+from scfm_bench.models.frozen.driver import fill_and_seal
 from scfm_bench.models.frozen.inputs import EmbedInput
 from scfm_bench.models.geneformer.genes import file_sha256
 from scfm_bench.models.transcriptformer.settings import (
@@ -176,7 +176,8 @@ def main(argv: Sequence[str] | None = None) -> None:
     args = parser.parse_args(argv)
     embedder = from_config(args.model)
     cache_dir = args.cache_dir or embedder.settings.cache_dir
-    print(json.dumps(fill_cache(embedder, EmbedInput.load(args.input), cache_dir), indent=2))
+    cells = EmbedInput.load(args.input)
+    print(json.dumps(fill_and_seal(embedder, cells, cache_dir, "transcriptformer"), indent=2))
 
 
 if __name__ == "__main__":

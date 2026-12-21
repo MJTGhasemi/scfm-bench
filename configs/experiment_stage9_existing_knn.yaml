@@ -1,0 +1,21 @@
+# Stage 9, block B, knn heads of scGPT and Geneformer (docs/PLAN_STAGE9.md section 6):
+# the four D1-donor folds and D4, full data and few-shot, five seeds; 2 x 150 runs. The
+# model files are the v1.0 ones, unchanged. Each model runs in its own environment
+# (`--model`), and only after its embedding caches are sealed (`make stage9d`): the D1
+# caches are the v1.0 ones, the D4 caches are filled in a separate step.
+results_dir: results/runs
+regime: zero_shot_knn
+datasets:
+  - configs/runs/d1-donor-f1.dataset.yaml
+  - configs/runs/d1-donor-f2.dataset.yaml
+  - configs/runs/d1-donor-f3.dataset.yaml
+  - configs/runs/d1-donor-f4.dataset.yaml
+  - configs/runs/d4-pbmc.dataset.yaml
+models:
+  - configs/models/scgpt_knn.yaml
+  - configs/models/geneformer_knn.yaml
+seeds: [0, 1, 2, 3, 4]
+splits: [ood]
+fewshot:
+  split: ood
+  ks: [5, 10, 25, 50, 100]

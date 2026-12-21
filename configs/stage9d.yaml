@@ -1,0 +1,26 @@
+# Sub-stage 9d on the pod (`make stage9d-launch`, scripts/stage9d_pipeline.sh). Checked
+# before every launch of an embedding step or a grid by `scripts/stage9d.py gate`.
+#
+# Disk: `df` shows the whole storage cluster, not this volume. The quota was measured on
+# 2026-12-21 by writing a file until "Disk quota exceeded": 7,168 MiB fitted next to
+# 44,520 MiB in use (docs/DECISIONS.md, Stage 9d). MJ's rule: stop before free space falls
+# below 3 GB; 3 GiB is used here.
+volume: /workspace
+volume_quota_mib: 51688
+min_free_mib: 3072
+# Block E (exploratory) starts only if the spend so far plus its forecast stays under this
+# (MJ, 2026-12-21). The forecast is the plan's point figure (docs/PLAN_STAGE9.md section 9).
+block_e_forecast_hours: 5.5
+block_e_limit_usd: 35.0
+# Grids, in the order the head runs are made. Blocks B to D are confirmatory.
+grids:
+  B: [experiment_stage9_existing_knn, experiment_stage9_existing_probe]
+  C: [experiment_stage9_newmodels_knn, experiment_stage9_newmodels_probe]
+  D: [experiment_stage9_newmodels_v1_knn, experiment_stage9_newmodels_v1_probe]
+  E: [experiment_stage9_scgpt_finetune]
+# Seals every head run waits for (results/cache/sealed/<name>.json): 20.
+seals:
+  transcriptformer: [d1-pancreas, d2-immune, d3-ms, d4-pbmc]
+  uce: [d1-pancreas, d2-immune, d3-ms, d4-pbmc]
+  geneformer: [d1-pancreas, d4-pbmc]
+  scgpt: [d1-pancreas, d4-pbmc]  # one per seed, 0 to 4
