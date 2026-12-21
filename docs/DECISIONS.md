@@ -3601,3 +3601,28 @@ through a method the new models override; the shared cache gained its lock.
 - 9d or 9e: overlap marks for the new models in `report/overlap.py`, from the plan's table.
 - The README's Stage 9 status line still says that no Stage 9 model has been run; it has
   been out of date since 9b.
+
+## 2026-12-21: Stage 9d (environments, grids for blocks B to E, the Stage 9 foundation-model runs)
+
+Sub-stage 9d only, on the same pod as 9c (container start 2026-12-21 17:53:34 UTC, so the
+spend of 9c and 9d is one count). MJ accepted 9c and decided: the TranscriptFormer assay
+mapping stands as logged, and is to be named as a limitation in the write-up; the two
+archives are deleted after a check; the disk is reported before the launch.
+
+### Archives deleted from `/workspace/models` (MJ's decision 2)
+
+Checked before deletion (every member of each archive hashed in the stream and compared with
+the extracted file, size and SHA-256):
+
+| Archive | URL | Bytes | SHA-256 | Members | Extracted copy |
+|---|---|---:|---|---:|---|
+| `tf_sapiens.tar.gz` | `https://czi-transcriptformer.s3.amazonaws.com/weights/tf_sapiens.tar.gz` | 1,819,975,447 | `d108a7a9ee7fdf38e0dcd4e58593e94304cba927df6ec63e82ea74e2b177e529` | 4 files | all 4 equal, in `/workspace/models/tf-sapiens/tf_sapiens/` |
+| `protein_embeddings.tar.gz` | `https://ndownloader.figshare.com/files/42715213` (figshare record 24320806, MD5 6756d7fa8348e0f70b5e5b11e324f023) | 2,735,410,523 | `dc0138b50a3238979e32ccb65caab4e3f99d49146b8bc3b975f79683d9ce9ec9` | 8 files | all 8 equal in `/root/uce_pe/protein_embeddings/` (local disk); the human file also equal in `/workspace/models/uce/` |
+
+- The figshare file ID and the archive's SHA-256 were not in the repository before this
+  entry (9c logged the record and the MD5); the ID is from the figshare API today.
+- **Only the human protein file is on the volume.** It is the one file the benchmark reads
+  (`configs/models/uce_*.yaml`, hash pinned). The other seven species files are on local
+  disk only, which does not survive the pod. They are needed only by the test that runs the
+  authors' script (`tests/test_uce_env.py`); a new pod that wants that test must download
+  the archive again from the URL above.
