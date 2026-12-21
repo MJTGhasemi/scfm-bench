@@ -3336,3 +3336,36 @@ launched with `make stage9-launch`, one run at a time (uncontended timings). Wha
 forecast assumes and did not measure: linear scaling of full-data time with training cells
 across the D1-donor folds, k=100 as the cost of every few-shot budget, and seed 0 as the
 cost of every seed.
+
+### Result of the grid (generated lines are marked)
+
+The grid ran once, from launch to end, without an interruption or a failed run
+(`results/logs/stage9_baselines.log`), from a clean tree, one run at a time. Scored with
+`make score`; `make sanity` and `make check` pass. The lines below are printed by code
+from the run records, the log and `results/summary.parquet`, unedited.
+
+```
+Stage 9 runs complete with predictions matching their hash: 755
+commits: ['7f9f69f']; dirty tree: [False]; runs at a time: [1]
+few-shot runs: 625, of which given validation labels: 0
+wall-clock of the launch, first to last log line: 5.94 h
+v1.0 rows of the summary: 2653 at commit 7f9f69f, 2653 now, exactly equal
+Stage 9 rows: 7248 from 755 runs; summary total 9901 rows from 1916 runs
+            rows  runs
+scope                 
+group       4832   755
+test         755   755
+test_group  1661   755
+sanity within test groups: 330 of 330 rows pass; 1650 of 1650 run-group scores above B0
+sanity on the pooled test sets of the Stage 9 splits: 150 of 150 rows pass
+sanity failures over the whole summary: 0
+```
+
+- **The v1.0 report reads D1 to D3 only.** With the Stage 9 rows in the summary, the
+  generated README and article counted the new runs in their v1.0 run totals, and the
+  release test failed. `report/stage7.py` now restricts the summary to the three v1.0
+  datasets (one filter where the summary is loaded). After it, `make release-docs CHECK=1`
+  passes, `docs/REPORT.md` and `docs/REPORT_TABLES.md` regenerate byte-identical, and the
+  four figures regenerate pixel-identical (their files were left as committed).
+- No score is interpreted here; the comparisons and verdicts belong to 9e, whose analysis
+  code is committed before it runs on these predictions.
