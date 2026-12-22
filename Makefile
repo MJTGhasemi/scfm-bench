@@ -1,4 +1,4 @@
-.PHONY: stage9-report stage9-analysis stage9-majority stage9-baselines stage9-launch stage9-timing stage9-forecast donor-sensitivity release-docs repro-check analysis followups-prepare followups-score timing-forecast timing-collect fm-default pilot pilot-tokens setup test lint format typecheck check smoke data splits splits-proposal majority baselines fm score sanity report setup-scgpt test-scgpt setup-geneformer test-geneformer fm-geneformer setup-uce setup-transcriptformer embed-inputs test-uce test-transcriptformer embed-uce embed-transcriptformer stage9-gate stage9d-launch stage9d-status
+.PHONY: stage9-posthoc stage9-embedding-cost stage9-report stage9-analysis stage9-majority stage9-baselines stage9-launch stage9-timing stage9-forecast donor-sensitivity release-docs repro-check analysis followups-prepare followups-score timing-forecast timing-collect fm-default pilot pilot-tokens setup test lint format typecheck check smoke data splits splits-proposal majority baselines fm score sanity report setup-scgpt test-scgpt setup-geneformer test-geneformer fm-geneformer setup-uce setup-transcriptformer embed-inputs test-uce test-transcriptformer embed-uce embed-transcriptformer stage9-gate stage9d-launch stage9d-status
 
 # The scvi extra (scvi-tools, PyTorch) is needed by baseline B5 only. CI installs without
 # it (`make setup EXTRAS=`) and skips the B5 tests.
@@ -289,3 +289,15 @@ stage9-analysis:
 stage9-report:
 	uv run python -m scfm_bench.report.stage9 $(if $(CHECK),--check)
 
+
+# Post-hoc exploratory additions to Stage 9 (docs/DECISIONS.md, 2026-12-22; not in the plan).
+# `stage9-posthoc`: each probe minus B1 per test technology, from the saved predictions of
+# runs already in the summary (eval/stage9_posthoc.py); needs a clean git tree.
+# `stage9-embedding-cost`: the cost table of the UCE and TranscriptFormer embeddings from
+# results/cache and results/logs/stage9d.log, which are copies of the pod's records and not
+# in git. Both write small tables into results/analysis_stage9/ for `make stage9-report`.
+stage9-posthoc:
+	uv run python -m scfm_bench.eval.stage9_posthoc --config configs/stage9_posthoc.yaml --jobs $(ANALYSIS_JOBS)
+
+stage9-embedding-cost:
+	uv run python -m scfm_bench.analysis.embedding_cost

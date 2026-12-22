@@ -1,0 +1,14 @@
+# Post-hoc exploratory analysis of Stage 9 (`make stage9-posthoc`; docs/DECISIONS.md,
+# 2026-12-22, "post-hoc exploratory analysis: per-technology breakdown"). Not in the plan:
+# the question and this grouping were chosen after the Stage 9 results were seen.
+# Bootstrap settings, runs and the 20-cell rule are those of the Stage 9 analysis.
+analysis: configs/stage9_analysis.yaml
+# Technology -> group, as MJ gave it. A technology that is not listed is "not grouped".
+# Seq-Well is a nanowell method with bead-based chemistry; MJ grouped it with the droplets.
+groups:
+  celseq2: plate
+  smartseq2: plate
+  10x-v3: droplet
+  dropseq: droplet
+  indrops: droplet
+  seqwell: droplet

@@ -4004,3 +4004,105 @@ scGPT carry no mark, as scGPT did in v1.0. The v1.0 marks are unchanged.
   plan) were not computed.
 - The article and the website card are v1.0 documents and do not mention Stage 9.
 
+
+## 2026-12-22: Stage 9, post-hoc exploratory analysis: per-technology breakdown (logged before it is computed)
+
+Asked for by MJ on 2026-12-22, after the Stage 9 report (commit 618ec74) was read. This
+analysis is **post hoc**: it is not in `docs/PLAN_STAGE9.md`, and both its question and
+its grouping of technologies were chosen after the Stage 9 results were seen, including
+the per-technology and per-library scores at full data in section 9 of the report. By the
+plan's own rule (section 8, last sentence) it is reported as post hoc. This entry is
+written and committed before any of its numbers is computed.
+
+### The question (MJ's)
+
+- On D4, does the frozen probes' standing against B1 differ between plate-based test
+  technologies (CEL-seq2, Smart-seq2) and droplet-based ones (10x v3, Drop-seq, inDrops,
+  Seq-Well)?
+- On D1, which test technology drives the deficit?
+
+### What is computed (fixed here)
+
+- **Quantity.** Probe minus B1 (macro-F1, mean over five seeds) for each of the four
+  probes, per test technology, at full data and at each few-shot budget (k = 5, 10, 25,
+  50, 100).
+- **Intervals.** The two-level bootstrap of the Stage 9 analysis, unchanged: seeds and
+  test cells, seeds paired between the probe and B1, both rows on the same resampled
+  cells, 10,000 replicates, generator seed 20261219, 95% percentile intervals, and the
+  20-cell rule for the classes of a per-technology score.
+- **No p-value, no Holm, no decision symbol, no verdict.** No pooled plate-against-droplet
+  number is computed either: MJ asked for the per-technology values, and a pooled contrast
+  would be one more choice made after the results. E1, E2 and E3 and what may be claimed
+  are not touched.
+- **Runs.** Only runs already scored in `results/summary.parquet` (B1 and the four probes
+  on `d1-donor-f1` to `f4` and `d4-pbmc`, OOD, every budget, five seeds). No run is made
+  and nothing is scored again; the summary is not rewritten.
+
+### Readings that are mine (each open to MJ)
+
+- **"Use only rows already in the summary" and "two-level bootstrap intervals".** The
+  summary holds one score per run and technology, with a single-run interval. An interval
+  for a paired difference that resamples seeds and cells cannot be made from those rows;
+  it needs the saved predictions of the same runs. So: the intervals come from the saved
+  predictions of exactly the runs behind the summary's per-technology rows (`group`
+  scope), through the existing code of `eval/stage9.py`, and the code checks that its seed
+  means equal the summary's for every row where the summary has one, and stops if not.
+- **D1 is the D1-donor technology group** (the Stage 9 test set on which E1 was tested;
+  the same 6,278 cells as the v1.0 D1 OOD test set). The headline value per technology is
+  the score of the four folds' stacked predictions, the same views as the per-technology
+  table of the report (section 9). The summary has no row for a stacked score; it has one
+  per fold. So the same quantity is also computed per fold, those seed means are checked
+  against the summary, and the per-fold values are stored. The v1.0 D1 OOD split is not
+  broken down again: scGPT's and Geneformer's v1.0 runs are outside the Stage 9 analysis.
+- **D4 covers all twelve test libraries**, not only the six of the `tech` group: the six
+  other PBMC1 technologies (the ones MJ named), the five other technologies of PBMC2
+  (group `both`: sample and technology change together) and PBMC2 10x v2 (group `donor`,
+  the training technology). They are all in the summary, and leaving the PBMC2 libraries
+  out would be a selection made after the results.
+- **Grouping.** As MJ gave it: plate = CEL-seq2, Smart-seq2; droplet = 10x v3, Drop-seq,
+  inDrops, Seq-Well. I do not extend it: CEL-seq and Fluidigm C1 (D1 only) and 10x v2
+  (the training technology of D4) are shown as "not grouped". The mapping is in
+  `configs/stage9_posthoc.yaml`.
+- **A note on the grouping, for MJ.** Seq-Well captures cells in an array of nanowells,
+  not in droplets (Gierahn et al. 2017); it shares bead-based 3' UMI chemistry with
+  Drop-seq. I keep it under "droplet" as asked and say so in the report. The values are
+  per technology, so a reader can regroup them.
+- **Technologies as test technologies.** D1's test technologies are CEL-seq, CEL-seq2,
+  Fluidigm C1 and Smart-seq2; inDrop is D1's training technology and a test technology
+  only in D4. So the two datasets share CEL-seq2 and Smart-seq2 as test technologies.
+
+### Limits to be stated with the result
+
+- D4's labels were assigned per library and are not harmonised across technologies.
+- The plate and droplet grouping was chosen after the results were seen.
+- D1 and D4 share only CEL-seq2 and Smart-seq2 as test technologies.
+- Also: the plate libraries of D4 are far smaller than the droplet ones and score fewer
+  classes under the 20-cell rule; plate against droplet is confounded there with library
+  size, with the classes scored and, for Smart-seq2, with full-length read counts; many
+  intervals are shown (technologies by probes by budgets) with no adjustment.
+
+### Cost of the UCE and TranscriptFormer embeddings (also asked for by MJ)
+
+The 9e entry said the timings were only on the pod volume. The copy of the pod's results
+now holds them: `steps.jsonl` in each of the eight cache directories under
+`results/cache/uce_emb` and `results/cache/transcriptformer_emb`, the seal files under
+`results/cache/sealed`, and `results/logs/stage9d.log`. So the cost is reported from
+those records and nothing is estimated:
+
+- time and cells from `steps.jsonl` (the embedding step's own clock) and the seal files;
+- wall-clock of the pipeline step that filled each cache from `stage9d.log` (process
+  start, model loading and sealing included), matched to the cache by its seal time;
+- dollars = that wall-clock at the pod's hourly price in `configs/compute.yaml`;
+- whether a head grid ran on the pod during the step, from the same log, because a step
+  that shared the pod was slowed by it and did not use the pod's time alone.
+
+`results/cache` and `results/logs` are not in git, so a small table
+(`results/analysis_stage9/embedding_cost.parquet`) is collected from them and committed;
+the report reads only that table. If a record is missing the collector stops and says
+which; it does not fill a gap.
+
+### Order of work
+
+1. This entry and the code, committed. 2. The computation, from that clean tree.
+3. A marked section of `docs/REPORT_STAGE9.md`, generated from the new tables. The
+existing sections, tables and verdicts of the report are not changed.
