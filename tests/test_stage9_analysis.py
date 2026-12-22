@@ -17,8 +17,12 @@ from scfm_bench.eval import score, stage9
 from scfm_bench.eval import stage9_tables as t9
 from scfm_bench.eval.stage7 import index_runs
 from scfm_bench.eval.summary import to_frame
+from scfm_bench.report import overlap
+from scfm_bench.report import stage9 as report_stage9
+from scfm_bench.report.stage9 import Stage9Report
 
 from .stage9_world import COARSE, INDROP, Where, World, build_world
+from .test_release import HAND_TYPED
 from .test_score import scoring_config
 
 TECH_RATE = {"scgpt-probe": 0.30, "geneformer-probe": 0.28, "uce-probe": 0.34, "tf-probe": 0.26}
@@ -393,3 +397,96 @@ def test_streams_are_distinct_and_stable() -> None:
     assert stage9.stream_of("cells:d4-pbmc/tech") == stage9.stream_of("cells:d4-pbmc/tech")
     names = ["cells:d4-pbmc/tech", "cells:d4-pbmc/donor", "seeds:d4-pbmc", "seeds:d1-donor"]
     assert len({stage9.stream_of(n) for n in names}) == 4
+
+
+# ---- the report generator (report/stage9.py) on the two worlds ------------------------
+
+
+def _report(fixture: Any, tmp_path: Path) -> Stage9Report:
+    world, tables, meta = fixture
+    meta = {
+        **meta,
+        "git_sha": "0123456789abcdef",
+        "summary_check": {"rows_compared": 1234, "largest_difference": 0.0},
+    }
+    stage9.write_outputs(tables, meta, tmp_path / "analysis")
+    config = scoring_config(world.config.runs_dir, test_group_datasets=["d4-pbmc"])
+    wanted = [
+        ("d4-pbmc", "lr", "full", 0),
+        ("d4-pbmc", "uce-probe", "5", 1),
+        ("d4-pbmc", t9.FT, "full", 2),
+        ("d3-ms", "tf-knn", "full", 0),
+        ("d3-ms", "lr", "full", 0),  # a v1.0 run: not a Stage 9 run
+    ]
+    scored = [row for key in wanted for row in score.score_run(world.run_dirs[key], config)]
+    to_frame(scored).to_parquet(tmp_path / "summary.parquet")
+    return Stage9Report(tmp_path / "analysis", tmp_path / "summary.parquet")
+
+
+TEMPLATE = Path("docs/report") / report_stage9.TEMPLATE
+
+
+def test_the_report_template_renders_and_states_the_verdicts_of_the_rules(
+    good: Any, bad: Any, tmp_path: Path
+) -> None:
+    template = TEMPLATE.read_text()
+    held = report_stage9.render(template, _report(good, tmp_path / "good"))
+    failed = report_stage9.render(template, _report(bad, tmp_path / "bad"))
+    for text in (held, failed):
+        assert "{{" not in text
+        assert "nan" not in text.lower().replace("tenant", "")
+    for name in ("E1", "E2", "E3"):
+        assert f"**{name} holds" in held
+        assert f"**{name} does not hold" in failed
+    assert "is made for pancreas and is described as supported in blood" in held
+    assert "no claim about the kind of shift is made" in failed
+    assert "4 of 4 probes are counted" in held
+    assert "1 of 4 probes are counted" in failed
+    # The failing world's D3 row shows the two decisions side by side.
+    assert "| FM better | [+0.000, " in failed
+    assert "commit `0123456`" in held
+
+
+def test_report_facts_count_stage_9_runs_only(good: Any, tmp_path: Path) -> None:
+    facts = _report(good, tmp_path).facts()
+    assert facts["s9_runs_total"] == "4"
+    assert facts["s9_runs_baseline"] == "1"
+    assert facts["s9_runs_frozen_new_sets"] == "1"
+    assert facts["s9_runs_new_models_v1"] == "1"
+    assert facts["s9_runs_ft"] == "1"
+    assert facts["s9_sign_test_min_p"] == "0.125"
+    assert facts["s9_donor_f3"] == INDROP[2]
+    assert facts["s9_cells_d1tech"] == "240"
+    assert facts["s9_c_d1_uce_probe"].startswith("-0.")
+    assert "s9_cp_d1_scgpt_ft" not in facts  # exploratory: no p-value to cite
+
+
+def test_report_blocks_keep_exploratory_rows_free_of_p_values(good: Any, tmp_path: Path) -> None:
+    report = _report(good, tmp_path)
+    for name in ("s9_exploratory", "s9_secondary", "s9_contrast_secondary", "s9_by_donor"):
+        header = report.blocks()[name]().splitlines()[0]
+        assert " p " not in header
+        assert "Holm" not in header
+    assert "Holm p" in report.s9_contrast_d1().splitlines()[0]
+    assert "same sign in all four" in report.s9_contrast_d1().splitlines()[0]
+    assert "same sign in all four" not in report.s9_contrast_d4().splitlines()[0]
+    with pytest.raises(KeyError, match="unknown name"):
+        report_stage9.render("{{s9_no_such_block}}", report)
+
+
+def test_the_stage_9_template_holds_no_hand_typed_result() -> None:
+    assert HAND_TYPED.findall(TEMPLATE.read_text()) == []
+
+
+def test_stage_9_overlap_marks_follow_the_plans_table() -> None:
+    assert overlap.stage9_mark("geneformer-probe", t9.D1_DONOR) == overlap.PRESENT
+    assert overlap.stage9_mark("geneformer-knn", t9.D4_TECH) == overlap.D4_PREPRINT
+    assert overlap.stage9_mark("tf-probe", t9.D1_TECH) == overlap.MURARO
+    assert overlap.stage9_mark("tf-probe", t9.fold_view(2, "tech")) == overlap.MURARO
+    assert overlap.stage9_mark("tf-probe", t9.v1_view("d1-pancreas")) == overlap.MURARO
+    # The inDrop donors are one study (not Muraro), and nothing was found for D2 to D4.
+    for view in (t9.D1_DONOR, t9.fold_view(2, "donor"), t9.D4_TECH, t9.v1_view("d3-ms")):
+        assert overlap.stage9_mark("tf-probe", view) is None
+    for model in ("uce-probe", "uce-knn", "scgpt-probe", "scgpt-ft", "lr"):
+        for view in (t9.D1_TECH, t9.D4_DONOR, t9.v1_view("d1-pancreas")):
+            assert overlap.stage9_mark(model, view) is None

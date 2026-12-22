@@ -1,4 +1,4 @@
-.PHONY: stage9-analysis stage9-majority stage9-baselines stage9-launch stage9-timing stage9-forecast donor-sensitivity release-docs repro-check analysis followups-prepare followups-score timing-forecast timing-collect fm-default pilot pilot-tokens setup test lint format typecheck check smoke data splits splits-proposal majority baselines fm score sanity report setup-scgpt test-scgpt setup-geneformer test-geneformer fm-geneformer setup-uce setup-transcriptformer embed-inputs test-uce test-transcriptformer embed-uce embed-transcriptformer stage9-gate stage9d-launch stage9d-status
+.PHONY: stage9-report stage9-analysis stage9-majority stage9-baselines stage9-launch stage9-timing stage9-forecast donor-sensitivity release-docs repro-check analysis followups-prepare followups-score timing-forecast timing-collect fm-default pilot pilot-tokens setup test lint format typecheck check smoke data splits splits-proposal majority baselines fm score sanity report setup-scgpt test-scgpt setup-geneformer test-geneformer fm-geneformer setup-uce setup-transcriptformer embed-inputs test-uce test-transcriptformer embed-uce embed-transcriptformer stage9-gate stage9d-launch stage9d-status
 
 # The scvi extra (scvi-tools, PyTorch) is needed by baseline B5 only. CI installs without
 # it (`make setup EXTRAS=`) and skips the B5 tests.
@@ -282,3 +282,10 @@ stage9d-status:
 # including the verdicts on E1 to E3 in meta.json.
 stage9-analysis:
 	uv run python -m scfm_bench.eval.stage9 --config configs/stage9_analysis.yaml --jobs $(ANALYSIS_JOBS)
+
+# docs/REPORT_STAGE9.md from results/analysis_stage9/ and the summary (report/stage9.py); it
+# runs no analysis. `make stage9-report CHECK=1` writes nothing and fails if it is out of
+# date. The README's Stage 9 section is written by `make release-docs`.
+stage9-report:
+	uv run python -m scfm_bench.report.stage9 $(if $(CHECK),--check)
+

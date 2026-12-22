@@ -44,3 +44,31 @@ def flag(table: pd.DataFrame) -> pd.DataFrame:
         labels.append(str(model) if flagged else f"{model} [{mark}]")
     out["model"] = labels
     return out
+
+
+# ---- Stage 9 (docs/PLAN_STAGE9.md, section 5b, "Overlap marks") ----------------------------
+# By study, not by cell. UCE: none of the source studies is in its training list, and for
+# scGPT none was found (D4 included), so their rows carry no mark, as in v1.0.
+D4_PREPRINT = (
+    "the preprint of the source study is listed in the pretraining corpus table "
+    "(three rows, contents not identified)"
+)
+MURARO = "one of the source studies (Muraro, CEL-seq2) is in the pretraining corpus (unlabelled)"
+STAGE9_MARK_TEXTS = (PRESENT, D4_PREPRINT, MURARO)
+
+
+def stage9_mark(model: str, view: str) -> str | None:
+    """The overlap mark of a model on a Stage 9 test-set view (`eval/stage9.py`), if any."""
+    d1_technologies = view.startswith(("d1-pancreas/", "d1-donor/tech")) or (
+        view.startswith("d1-donor/f") and view.endswith("/tech")
+    )
+    if model.startswith("geneformer"):
+        if view.startswith("d4-pbmc"):
+            return D4_PREPRINT
+        if view.startswith(("d1-donor", "d1-pancreas", "d3-ms")):
+            return PRESENT
+        if view.startswith("d2-immune"):
+            return NOT_FOUND
+    if model.startswith("tf-") and d1_technologies:
+        return MURARO
+    return None

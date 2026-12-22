@@ -70,10 +70,12 @@ class Report:
         self.dir = analysis
         self.t = {p.stem: pd.read_parquet(p) for p in sorted(analysis.glob("*.parquet"))}
         self.meta = json.loads((analysis / "meta.json").read_text())
-        # The v1.0 report and release documents describe D1 to D3 only. The summary also
-        # holds the Stage 9 rows (other dataset names), which must not enter them.
+        # The v1.0 report and release documents describe D1 to D3 and the v1.0 models only.
+        # The summary also holds the Stage 9 rows (other dataset names, and UCE and
+        # TranscriptFormer on D1 to D3), which must not enter them.
         full = pd.read_parquet(summary)
-        self.summary = full[full["dataset"].isin(DATASETS)].reset_index(drop=True)
+        v1 = full["dataset"].isin(DATASETS) & full["model"].isin((*BASELINES, *FM_ALL))
+        self.summary = full[v1].reset_index(drop=True)
         self.timing = pd.read_parquet(timing) if timing.is_file() else None
         self.figures_dir = figures_dir
         self.h1 = verdicts.h1(self.t["h1"])
