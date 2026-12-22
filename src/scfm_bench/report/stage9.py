@@ -143,6 +143,12 @@ class Stage9Report:
             out[f"s9_{e}_below_zero"] = str(v[name]["below_zero"])
             out[f"s9_{e}_significant"] = str(v[name]["significant_below_zero"])
             out[f"s9_{e}_probes"] = str(v[name]["probes"])
+        tested = self.t["contrast"]
+        tested = tested[tested["role"] == "confirmatory"]
+        for family, key in FAMILY_KEYS.items():
+            mine = tested[tested["family"] == family]
+            above = (mine["contrast"] > 0) & (mine["contrast_p_holm"] <= m["alpha"])
+            out[f"s9_{key}_above_zero_significant"] = str(int(above.sum()))
         for fold, donor in m["fold_donors"].items():
             out[f"s9_donor_f{fold}"] = donor
         c = self.t["contrast"]
@@ -461,16 +467,70 @@ class Stage9Report:
         """The README's result lines: the three verdicts and the claim, from the rules."""
         v = self.verdicts
         lines = [
-            f"- **E1 {_holds(v['E1']['holds'])}.** {v['E1']['counted']} of "
-            f"{v['E1']['probes']} probes are counted on D1-donor; at least "
+            f"- **E1 {_holds(v['E1']['holds'])}.** Probes counted on D1-donor: "
+            f"{v['E1']['counted']} of {v['E1']['probes']}; at least "
             f"{v['E1']['needed']} were needed.",
-            f"- **E2 {_holds(v['E2']['holds'])}.** {v['E2']['counted']} of "
-            f"{v['E2']['probes']} probes are counted on D4.",
+            f"- **E2 {_holds(v['E2']['holds'])}.** Probes counted on D4: "
+            f"{v['E2']['counted']} of {v['E2']['probes']}.",
             f"- **E3 {_holds(v['E3']['holds'])}.** Technology side: "
             f"{_holds(v['E3']['technology_side_holds'])}. D3 side: "
             f"{_holds(v['E3']['d3_side_holds'])}.",
             f"- **What may be claimed.** {v['claim']}",
         ]
+        return "\n".join(lines)
+
+    def s9_reading(self) -> str:
+        """What the plan said each outcome would mean (section 7), chosen by the verdicts."""
+        v = self.verdicts
+        lines = []
+        if not v["E1"]["holds"]:
+            lines.append(
+                "- E1 fails. The plan's reading: the probes' deficit on pancreas is not "
+                "specific to technology shift."
+            )
+        elif v["E2"]["holds"]:
+            lines.append(
+                "- E1 and E2 hold. The plan's reading: kind of shift is the better "
+                "explanation in these two tissues."
+            )
+        else:
+            lines.append(
+                "- E1 holds and E2 fails. The plan's reading: the v1.0 pancreas result looks "
+                "tissue- or dataset-specific. Probes counted on blood: "
+                f"{v['E2']['counted']} of {v['E2']['probes']}, against "
+                f"{v['E1']['counted']} of {v['E1']['probes']} on pancreas."
+            )
+        n = self.t["new_models"]
+        full = n[n["k"] == t9.FULL]
+        tech = full[full["view"].isin([t9.v1_view("d1-pancreas"), t9.D4_TECH])]
+        better = tech[tech["decision_cells"] == t9.FM_BETTER]
+        if len(better):
+            where = "; ".join(f"{r.model} on {VIEW_NAMES[r['view']]}" for _, r in better.iterrows())
+            other = tech[tech["decision_cells"] != t9.FM_BETTER]
+            rest = "; ".join(
+                f"{r.model} on {VIEW_NAMES[r['view']]} ({r.decision_cells})"
+                for _, r in other.iterrows()
+            )
+            lines.append(
+                "- E3 fails on the technology side. The plan's reading: a newer frozen model "
+                f'closes the gap that scGPT and Geneformer left. "FM better" at full data: '
+                f"{where}. Not so: {rest}."
+            )
+        elif v["E3"]["holds"]:
+            lines.append(
+                "- E3 holds: the two newer probes repeat the v1.0 pattern (not ahead of B1 "
+                "under technology shift, ahead of it on D3)."
+            )
+        if not v["E3"]["d3_side_holds"]:
+            lines.append(
+                '- E3 fails on D3: not both new probes are "FM better" there over cells and '
+                "over donors."
+            )
+        elif not v["E3"]["holds"]:
+            lines.append(
+                '- The D3 side of E3 holds: both new probes are "FM better" than B1 on D3 at '
+                "full data, over cells and over donors."
+            )
         return "\n".join(lines)
 
     def blocks(self) -> dict[str, Callable[[], str]]:

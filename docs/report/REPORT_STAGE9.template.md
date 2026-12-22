@@ -41,6 +41,10 @@ The rules below decided the verdicts; no rule was changed after the results were
 
 **What may be claimed (the plan's rule, "Where the claim rests"):** {{s9_claim}}
 
+What each outcome means was also written into the plan beforehand:
+
+{{s9_reading}}
+
 ## 3. Runs, test sets and method
 
 - **Runs.** {{s9_runs_total}} Stage 9 runs are scored: {{s9_runs_baseline}} baseline runs
@@ -91,9 +95,9 @@ counted C is below zero in all four held-out donors.
 
 {{s9_contrast_d1}}
 
-**E1 {{s9_e1_verdict}}:** {{s9_e1_counted}} of {{s9_e1_probes}} probes are counted. The
-contrast is below zero for {{s9_e1_below_zero}} and significantly below zero for
-{{s9_e1_significant}}.
+**E1 {{s9_e1_verdict}}.** Probes counted: {{s9_e1_counted}} of {{s9_e1_probes}}. The
+contrast is below zero for {{s9_e1_below_zero}} of them, significantly below zero for
+{{s9_e1_significant}} and significantly above zero for {{s9_d1_above_zero_significant}}.
 
 Per held-out donor, at full data (cell-level intervals within the fold):
 
@@ -106,9 +110,11 @@ requirement.
 
 {{s9_contrast_d4}}
 
-**E2 {{s9_e2_verdict}}:** {{s9_e2_counted}} of {{s9_e2_probes}} probes are counted. The
-contrast is below zero for {{s9_e2_below_zero}} and significantly below zero for
-{{s9_e2_significant}}.
+**E2 {{s9_e2_verdict}}.** Probes counted: {{s9_e2_counted}} of {{s9_e2_probes}}. The
+contrast is below zero for {{s9_e2_below_zero}} of them, significantly below zero for
+{{s9_e2_significant}} and significantly above zero for {{s9_d4_above_zero_significant}}.
+With whole technologies as the resampled unit, read the interval column of the table: it
+is approximate with six libraries and no decision uses it.
 
 E2 is support only, for two reasons fixed before any run: D4's labels were assigned per
 library and are not harmonised across technologies, and its `donor` group is one sample.

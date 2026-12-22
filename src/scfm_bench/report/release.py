@@ -43,6 +43,7 @@ from scfm_bench.report.stage7 import (
     f3,
     signed,
 )
+from scfm_bench.report.stage9 import Stage9Report
 
 logger = logging.getLogger(__name__)
 
@@ -69,8 +70,11 @@ class Release(Report):
         figures_dir: Path,
         repro: Path,
         manifest: Path,
+        stage9: Path | None = None,
     ) -> None:
         super().__init__(analysis, summary, timing, figures_dir)
+        # The README's Stage 9 section (results/analysis_stage9/, beside the v1.0 tables).
+        self.stage9 = Stage9Report(stage9 or analysis.parent / "analysis_stage9", summary)
         self.manifest = json.loads(manifest.read_text())["datasets"]
         self.repro = json.loads(repro.read_text()) if repro.is_file() else None
 
@@ -86,6 +90,7 @@ class Release(Report):
         out.update(self._data_facts())
         out.update(self._donor_facts())
         out.update(self._repro_facts())
+        out.update(self.stage9.facts())
         return out
 
     def _score_facts(self) -> dict[str, str]:
@@ -318,6 +323,7 @@ class Release(Report):
         blocks = self.blocks()
         for name in ("cost_pivot", "repro_table", "repro_steps"):
             blocks[name] = getattr(self, name)
+        blocks.update(self.stage9.blocks())
         return blocks
 
 

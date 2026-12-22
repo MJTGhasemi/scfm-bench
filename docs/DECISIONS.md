@@ -3885,3 +3885,122 @@ code was run on synthetic run directories and on random arrays only.
   them. Part 2 has to restrict the v1.0 report to the v1.0 models as well, and show that
   the v1.0 documents regenerate unchanged.
 
+## 2026-12-22: Stage 9e, part 2 (scoring, the analysis run once, the write-up)
+
+MJ confirmed the push of part 1 (commit 7ea1e43) and asked for part 2. Order of work:
+score, check, commit the summary together with the report generator (6144d4b), run the
+analysis once from that clean tree, generate the documents.
+
+### Scoring and checks (printed by code, unedited)
+
+```
+before: 9901 rows, 1916 runs; now: 22621 rows, 3561 runs
+every earlier row unchanged: exactly equal, 9901 rows
+added: 12720 rows from 1645 runs
+             rows  runs
+scope
+group        8320  1345
+ood_classes    60    60
+test         1645  1645
+test_group   2695  1225
+dirty: [False] commits: ['b921032']
+few-shot runs: 1300
+sanity exit 0 (make sanity: "sanity checks passed")
+Stage 9 foundation-model scores (run x scope): 4280 ; at or below B0: 0
+highest macro-F1 among them: 0.9809 ; lowest: 0.1879
+```
+
+- "Unchanged" is `pandas.testing.assert_frame_equal` with exact comparison between the
+  summary as committed before scoring and the same runs' rows after it.
+- `make sanity` covers the baselines. The line on foundation-model scores is an extra
+  check of mine: every Stage 9 foundation-model run is above the majority class on its
+  pooled test set and on each of its test groups.
+- The v1.0 documents after scoring: `release --check` passes; `docs/REPORT.md` and
+  `docs/REPORT_TABLES.md` regenerate byte-identical; the four figures pixel-identical.
+  This needed the filter announced in part 1: `report/stage7.py` now reads the v1.0
+  models only, as well as the v1.0 datasets.
+
+### The analysis (run once; `results/analysis_stage9/meta.json`, unedited extract)
+
+```
+{
+  "verdicts": {
+    "E1": {
+      "holds": true,
+      "probes": 4,
+      "counted": 4,
+      "needed": 3,
+      "below_zero": 4,
+      "significant_below_zero": 4
+    },
+    "E2": {
+      "holds": false,
+      "probes": 4,
+      "counted": 1,
+      "needed": 3,
+      "below_zero": 2,
+      "significant_below_zero": 1
+    },
+    "E3": {
+      "holds": false,
+      "technology_side_holds": false,
+      "technology_side_fm_better": 1,
+      "technology_side_tests": 4,
+      "d3_side_holds": true,
+      "d3_fm_better_cells": 2,
+      "d3_fm_better_donors": 2,
+      "d3_tests": 2
+    },
+    "claim": "E1 holds and E2 does not: the claim about the kind of shift is made for pancreas only, and the supporting test did not agree."
+  },
+  "summary_check": {
+    "rows_compared": 1362,
+    "largest_difference": 2.220446049250313e-16
+  },
+  "git_sha": "6144d4bee0a4543745c94e06733aef75a108a312",
+  "rows": 2936,
+  "unit_runs": 1602
+}
+```
+
+- **E1 holds. E2 does not hold. E3 does not hold** (its technology side fails, its D3 side
+  holds). By the plan's rule the claim about the kind of shift is made for pancreas only,
+  and the report says that the supporting test did not agree.
+- The analysis ran from commit 6144d4b with a clean tree, 82 tasks, about 84 seconds on
+  12 processes. It was not run a second time. 1,362 of its seed means were compared with
+  the summary; the largest difference is rounding error.
+- No rule was changed, no row dropped and no analysis added after the results were seen.
+  The readings logged in part 1 (per-fold signs with the 20-cell rule, the 12-test family
+  for E3) were used as logged.
+
+### Written after the results were seen (presentation only; nothing computed anew)
+
+- The report generator and its template were committed before the analysis ran (6144d4b).
+  After it: the sentence "n of 4 probes are counted" was reworded; a count of contrasts
+  significantly above zero was added beside the count below zero (from the same table);
+  and a block `s9_reading` was added that prints the plan's own "if it fails" sentences
+  for the outcome that occurred, with the rows concerned.
+- A first draft of that block said that on blood the contrast "is not below zero for most
+  probes". That was wrong (it is below zero for two of four) and was removed before any
+  commit; the block now prints the counts.
+- `.gitignore` lets `results/analysis_stage9/` into git, like `results/analysis/`, so the
+  generated documents can be checked in CI.
+
+### Overlap marks in the Stage 9 tables (9c follow-up)
+
+From the plan's table: Geneformer is marked on D1-donor and D3 (source studies present)
+and on D4 (the preprint is listed in its corpus table, contents not identified);
+TranscriptFormer is marked on the D1 technology test cells (Muraro, CEL-seq2). UCE and
+scGPT carry no mark, as scGPT did in v1.0. The v1.0 marks are unchanged.
+
+### Not done
+
+- **Fresh-clone check with D4** (9a follow-up): `scripts/repro_check.py` was not rerun
+  and still describes the `v1.0` tag, as the README says. Stage 9 has no fresh-clone
+  check.
+- **Cost of the new models** is not in the report. GPU time of the embeddings is in
+  `steps.jsonl` of each cache directory on the pod volume, not in the run records.
+- Per-class tables and comparisons between foundation models (exploratory options of the
+  plan) were not computed.
+- The article and the website card are v1.0 documents and do not mention Stage 9.
+

@@ -440,8 +440,12 @@ def test_the_report_template_renders_and_states_the_verdicts_of_the_rules(
         assert f"**{name} does not hold" in failed
     assert "is made for pancreas and is described as supported in blood" in held
     assert "no claim about the kind of shift is made" in failed
-    assert "4 of 4 probes are counted" in held
-    assert "1 of 4 probes are counted" in failed
+    assert "Probes counted: 4 of 4" in held
+    assert "Probes counted: 1 of 4" in failed
+    assert "kind of shift is the better explanation" in held
+    assert "not specific to technology shift" in failed
+    assert "E3 fails on the technology side" in failed
+    assert "E3 fails on D3" in failed
     # The failing world's D3 row shows the two decisions side by side.
     assert "| FM better | [+0.000, " in failed
     assert "commit `0123456`" in held
@@ -490,3 +494,14 @@ def test_stage_9_overlap_marks_follow_the_plans_table() -> None:
     for model in ("uce-probe", "uce-knn", "scgpt-probe", "scgpt-ft", "lr"):
         for view in (t9.D1_TECH, t9.D4_DONOR, t9.v1_view("d1-pancreas")):
             assert overlap.stage9_mark(model, view) is None
+
+
+def test_the_committed_stage_9_report_is_what_the_generator_writes() -> None:
+    """docs/REPORT_STAGE9.md matches its template and the committed analysis tables."""
+    report = Stage9Report(Path("results/analysis_stage9"), Path("results/summary.parquet"))
+    text = report_stage9.render(TEMPLATE.read_text(), report)
+    assert report_stage9.OUTPUT.read_text() == text, "run make stage9-report"
+    verdicts = report.verdicts
+    for name in ("E1", "E2", "E3"):
+        word = "holds" if verdicts[name]["holds"] else "does not hold"
+        assert f"**{name} {word}" in text

@@ -217,15 +217,16 @@ These choices were not pre-registered. Each is logged with its date and reason i
 - **Cost.** One timed run per model and dataset. Logistic regression's time was not
   recorded per setting.
 
-## Stage 9 (extension, in progress): is it the tissue or the kind of shift?
+## Stage 9 (extension): is it the tissue or the kind of shift?
 
 Everything above is v1.0 and is not changed by this extension. In v1.0 each dataset had a
 different tissue and a different kind of held-out condition, so the two could not be told
 apart (first limitation above). Stage 9 separates them and adds newer foundation models
 as frozen embedders. The plan is [docs/PLAN_STAGE9.md](docs/PLAN_STAGE9.md).
 
-**Status: data and splits only. No Stage 9 model has been run and there is no Stage 9
-result.**
+**Status: complete.** The full Stage 9 report, with every table, the method and the
+limitations, is [docs/REPORT_STAGE9.md](docs/REPORT_STAGE9.md). The results are at the
+end of this section, after the predictions they are judged against.
 
 Two new test designs, each scoring several test groups on one fitted model
 ([docs/splits.md](docs/splits.md)):
@@ -275,6 +276,42 @@ and its donor group is a single sample. So:
 
 If the UCE fallback (section 5b) is used, "the UCE probe" in E1 to E3 is the 4-layer
 model's probe, and every table says so.
+
+The fallback was not used: the 33-layer UCE model fitted, and every UCE row is that model.
+
+### Stage 9 results
+
+{{s9_runs_total}} runs were scored. The verdicts follow from the rules above; no rule was
+changed after the results were seen.
+
+{{s9_readme_summary}}
+
+What each outcome means was written into the plan beforehand:
+
+{{s9_reading}}
+
+The shift contrast C is (probe minus logistic regression on the technology group) minus
+(the same on the donor group); below zero means technology shift costs the probe more.
+Intervals are {{s9_confidence_pct}}, from {{s9_n_resamples}} bootstrap replicates.
+
+Pancreas (D1-donor), full data:
+
+{{s9_contrast_d1}}
+
+Blood (D4), full data:
+
+{{s9_contrast_d4}}
+
+The two new probes against logistic regression, full data (E3):
+
+{{s9_e3_table}}
+
+{{s9_notation}}
+
+Limits that matter most for reading these: four pancreas donors and two blood samples;
+D4's labels were assigned per library and are not harmonised across technologies;
+pretraining overlap differs per model; frozen embeddings only, one checkpoint per model.
+The report lists the rest.
 
 ## Reproduce
 

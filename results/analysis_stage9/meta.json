@@ -1,0 +1,56 @@
+{
+  "n_resamples": 10000,
+  "seed": 20261219,
+  "confidence": 0.95,
+  "alpha": 0.05,
+  "secondary_min_test_cells_per_class": 20,
+  "coarse_labels": {
+    "Cytotoxic T cell": "cytotoxic T or NK",
+    "Natural killer cell": "cytotoxic T or NK",
+    "CD14+ monocyte": "monocyte or dendritic",
+    "CD16+ monocyte": "monocyte or dendritic",
+    "Dendritic cell": "monocyte or dendritic"
+  },
+  "fold_donors": {
+    "1": "inDrop1",
+    "2": "inDrop2",
+    "3": "inDrop3",
+    "4": "inDrop4"
+  },
+  "rows": 2936,
+  "unit_runs": 1602,
+  "verdicts": {
+    "E1": {
+      "holds": true,
+      "probes": 4,
+      "counted": 4,
+      "needed": 3,
+      "below_zero": 4,
+      "significant_below_zero": 4
+    },
+    "E2": {
+      "holds": false,
+      "probes": 4,
+      "counted": 1,
+      "needed": 3,
+      "below_zero": 2,
+      "significant_below_zero": 1
+    },
+    "E3": {
+      "holds": false,
+      "technology_side_holds": false,
+      "technology_side_fm_better": 1,
+      "technology_side_tests": 4,
+      "d3_side_holds": true,
+      "d3_fm_better_cells": 2,
+      "d3_fm_better_donors": 2,
+      "d3_tests": 2
+    },
+    "claim": "E1 holds and E2 does not: the claim about the kind of shift is made for pancreas only, and the supporting test did not agree."
+  },
+  "summary_check": {
+    "rows_compared": 1362,
+    "largest_difference": 2.220446049250313e-16
+  },
+  "git_sha": "6144d4bee0a4543745c94e06733aef75a108a312"
+}

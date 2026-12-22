@@ -30,6 +30,7 @@ envs/geneformer/*.log
 # Stage 7 analysis tables (small parquet and JSON) that docs/REPORT.md is generated from, and
 # the timing pass's records.
 !results/analysis/
+!results/analysis_stage9/
 !results/timing/
 results/timing/*
 !results/timing/timings.parquet
