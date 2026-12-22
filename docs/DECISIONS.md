@@ -3753,3 +3753,135 @@ on the pod. Counts and times come from the run records, the seal records and
 - **For the write-up (9e and later).** The TranscriptFormer assay mapping stands as
   logged and must be named as a limitation. Block E is exploratory.
 - **Not done here:** scoring, tables and any reading of the predictions (9e).
+
+## 2026-12-22: Stage 9e, part 1 (analysis code and tests, before any foundation-model result is scored)
+
+MJ asked for sub-stage 9e in two parts. This entry is part 1: the analysis is written and
+tested on synthetic predictions, and committed. At this commit `results/summary.parquet`
+holds the v1.0 rows and the 755 Stage 9 baseline runs of 9b only; none of the 1,645 runs
+of 9d has been scored, and no prediction file of 9d has been opened by any code. The new
+code was run on synthetic run directories and on random arrays only.
+
+### What was written
+
+- `eval/views.py`: test-set views. A view's resample units are cells; a unit may carry
+  several predictions. Macro-F1 comes from the confusion matrix summed over all
+  predictions of the view.
+- `eval/stage9.py`: builds the views from the run records, the frozen `test_groups.csv`
+  files and `obs` (all through `eval/score.py`), computes the rows, writes the tables to
+  `results/analysis_stage9/`. `make stage9-analysis`.
+- `eval/stage9_tables.py`: the comparisons, as pure functions of the rows.
+- `analysis/stage9_verdicts.py`: E1, E2, E3 and what the write-up may claim.
+- `configs/stage9_analysis.yaml`: 10,000 replicates, generator seed 20261219, the
+  20-cell rule, the coarse-label merge.
+
+### How each rule of the plan is implemented
+
+- **D1-donor, donor shift (headline):** one pooled view. Each inDrop cell is a unit with
+  one prediction per seed, made by the fold that held its donor out.
+- **D1-donor, technology shift (headline):** one stacked view. Each technology test cell
+  is a unit with four predictions, one per fold; a drawn cell brings all four (plan,
+  section 4, addition 1).
+- **Bootstrap:** the Stage 7 two-level bootstrap (`eval/hierarchical.py`: the same seed
+  draw, cell draw, percentile interval, p-value and Holm functions). Each view has its own
+  cell stream and each family of runs (D1-donor, D4, each v1.0 dataset) one seed stream;
+  a stream is the first four bytes of the SHA-256 of its name. All rows of a view share
+  the cell draws, and the two groups of a contrast share the seed draws and nothing else.
+  A test checks that a simple view gives the Stage 7 replicates exactly.
+- **Shift contrast:** C = (M minus B1 on the technology view) minus (M minus B1 on the
+  donor view). On D1-donor these are the stacked and the pooled view; on D4 the `tech` and
+  the `donor` group.
+- **E1:** the four probes at full data on D1-donor, Holm over the four. A probe is
+  counted if its adjusted p is at most 0.05, C is below zero, and C is below zero in each
+  of the four folds. E1 holds with at least three counted.
+- **E2:** the same on D4, without a donor requirement (its donor group is one sample).
+- **E3:** the two new probes minus B1 at the six budgets, Holm over the 12 tests of a
+  test set. Technology side: neither is "FM better" at full data on the v1.0 D1 OOD test
+  set or on D4 `tech`. D3 side: both are "FM better" at full data with cells as the unit
+  and with the 12 test donors as the unit (the donor-level tests have their own Holm over
+  12). Both sides must hold.
+- **Primary comparisons on each new test group:** four probes by six budgets, Holm over
+  the 24 tests of a group. On the two D1-donor groups a decision other than "no
+  difference shown" also needs the same sign in all four folds. The D4 `both` group gets
+  the same table, marked secondary.
+- **D3:** the donor-level decision is the reported one (`decision`); the cell-level one
+  stays in the table (`decision_cells`).
+- **Technology-level intervals:** the technology views again with whole technologies
+  (D1-donor: 4) or libraries (D4 `tech`: 6) as the resampled unit. Intervals only.
+- **Secondary, intervals and no p-value:** the kNN rows against B1; every
+  foundation-model row against the strongest baseline of its view and budget (chosen on
+  the test set, descriptive); the contrast at the few-shot budgets and for the kNN rows;
+  per-fold, per-technology and per-library scores.
+- **Exploratory, intervals and no p-value, in no family:** fine-tuned scGPT (block E)
+  against B1 on each new test group and its contrast on both families; the coarse-label
+  sensitivity on D4. A test checks that these rows carry no p-value.
+- **The code refuses** to run from a tree with uncommitted changes, stops if a run of the
+  design is missing or doubled (no row is dropped), and checks its seed means against
+  `results/summary.parquet` wherever both score the same cells and classes (D4 groups
+  and libraries, v1.0 OOD test sets).
+
+### Readings of the plan that are mine (each open to MJ; fixed here before any result)
+
+1. **"The same sign in all four held-out donors" is taken per fold**, with the fold's
+   own two test groups: fold f's models on the donor f cells and on the technology cells.
+   For E1 "the same sign" means below zero, the sign E1 predicts. A value of exactly zero
+   has no sign and fails the requirement.
+2. **Per-fold scores use the 20-cell rule** (plan, section 3a: "Per-fold and
+   per-technology scores are secondary and use only classes with at least 20 test
+   cells"). So the per-donor values of the same-sign rule average over the classes with
+   at least 20 cells in that fold's group. The scorer's `test_group` rows of the
+   `d1-donor-f*` runs (9b) average over every class with support instead. The two differ
+   where a class has 1 to 19 cells in a held-out donor (acinar in inDrop2 and inDrop4).
+   The scorer and the summary are not changed; the report's per-fold numbers come from
+   the analysis tables. If MJ prefers the scorer's rule for the per-donor signs, it is
+   one number in `configs/stage9_analysis.yaml`, to be changed before part 2.
+3. **E3 on D4 `tech` uses the 12-test family of the two new probes**, as E3 is worded.
+   The same two comparisons are also in the 24-test table of that group (four probes), so
+   they have two adjusted p-values; the report must say which table a decision comes from.
+4. **The same-sign rule is also applied to the 24 primary comparisons on each D1-donor
+   group**, because section 4 says "a confirmatory decision additionally requires the same
+   sign in all four donors" without limiting it to E1. `decision_cells` keeps the
+   decision without it.
+5. **Coarse labels:** "dendritic cells" is the label `Dendritic cell`; `Plasmacytoid
+   dendritic cell` stays a class of its own. Computed for the four probes at full data.
+6. **v1.0 test sets are bootstrapped again** for the new models and the baselines, with
+   the Stage 9 seed. Their point estimates must equal the summary's; their intervals are
+   not those of the v1.0 report, which is not touched.
+7. **Not computed:** per-class tables, cost against quality and comparisons between
+   foundation models (all "exploratory" in section 8). If any is added later it is
+   exploratory by the plan and is logged with its date.
+
+### Tests (synthetic predictions, known answers)
+
+- `tests/test_views.py`: pooled, stacked and cluster views against scikit-learn on the
+  expanded arrays, replicate by replicate; a hand-computed stacked case.
+- `tests/test_stage9_tables.py`: rows with chosen effects. Family sizes (24, 12, 4), Holm
+  within each, the same-sign rule, the donor-level decision on D3, and each way E1, E2 and
+  E3 can fail.
+- `tests/test_stage9_analysis.py`: two worlds of 2,790 synthetic run directories each
+  (`tests/stage9_world.py`), built with the real split builder and read through the real
+  scorer functions. In the first E1, E2 and E3 hold by construction. In the second each
+  fails for a reason the test checks: E1 because two probes equal B1 and a third is below
+  zero overall but above zero in one held-out donor; E2 because one probe's contrast is
+  significantly above zero and two equal B1; E3 because a new probe is better than B1 on
+  both technology test sets, and another is better on D3 over cells but not over donors.
+- **Each important check was confirmed to fail on broken code:** 17 deliberate breaks of
+  the analysis (contrast sign, the count of three, the same-sign requirement, Holm in each
+  family, the donor-level decision, the 20-cell rule, pooled against stacked, a p-value on
+  an exploratory row, and others), one at a time. The first pass caught 13 of 14; the
+  miss (unadjusted p in the E1 count) and two more Holm cases found after it got tests of
+  their own, and all 17 are now caught.
+
+### Follow-ups for part 2 (after MJ confirms the push)
+
+- `make score`, `make sanity`, confirm every earlier row of the summary is unchanged,
+  then `make stage9-analysis` once.
+- `docs/REPORT_STAGE9.md` and the README's Stage 9 section, generated from results; the
+  B2 few-shot footnote for the `d1-donor-f*` rows (9b follow-up); overlap marks for the
+  new models (9c follow-up); the TranscriptFormer assay mapping as a limitation (9d).
+- `scripts/repro_check.py` and the D4 files (9a follow-up) before the write-up is final.
+- Scoring will add `uce-*` and `tf-*` rows on D1 to D3 to the summary. `report/stage7.py`
+  filters the summary by dataset only (9b), so the v1.0 README and article would count
+  them. Part 2 has to restrict the v1.0 report to the v1.0 models as well, and show that
+  the v1.0 documents regenerate unchanged.
+

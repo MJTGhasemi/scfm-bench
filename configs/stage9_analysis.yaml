@@ -1,0 +1,22 @@
+# The Stage 9 analysis (`make stage9-analysis`; docs/PLAN_STAGE9.md sections 4, 7 and 8).
+# Paths are relative to the repo root. Confidence level (95%), alpha (0.05) and the
+# decision rules are those of Stage 7 and are constants of eval/stage9_tables.py.
+runs_dir: results/runs
+out_dir: results/analysis_stage9
+summary_path: results/summary.parquet
+# Two-level bootstrap over seeds and test cells; the plan's generator seed for Stage 9.
+n_resamples: 10000
+seed: 20261219
+# Per-fold, per-technology and per-library scores (secondary) average over the classes with
+# at least this many test cells there (plan section 3a; the v1.0 rule). The per-donor
+# values of the same-sign rule are per-fold scores, so they use it too.
+secondary_min_test_cells_per_class: 20
+# Exploratory coarse-label sensitivity on D4 (plan section 8): cytotoxic T and NK merged;
+# CD14+ monocytes, CD16+ monocytes and dendritic cells merged. Plasmacytoid dendritic
+# cells are a label of their own in D4 and are not merged.
+coarse_labels:
+  Cytotoxic T cell: cytotoxic T or NK
+  Natural killer cell: cytotoxic T or NK
+  CD14+ monocyte: monocyte or dendritic
+  CD16+ monocyte: monocyte or dendritic
+  Dendritic cell: monocyte or dendritic

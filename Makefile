@@ -1,4 +1,4 @@
-.PHONY: stage9-majority stage9-baselines stage9-launch stage9-timing stage9-forecast donor-sensitivity release-docs repro-check analysis followups-prepare followups-score timing-forecast timing-collect fm-default pilot pilot-tokens setup test lint format typecheck check smoke data splits splits-proposal majority baselines fm score sanity report setup-scgpt test-scgpt setup-geneformer test-geneformer fm-geneformer setup-uce setup-transcriptformer embed-inputs test-uce test-transcriptformer embed-uce embed-transcriptformer stage9-gate stage9d-launch stage9d-status
+.PHONY: stage9-analysis stage9-majority stage9-baselines stage9-launch stage9-timing stage9-forecast donor-sensitivity release-docs repro-check analysis followups-prepare followups-score timing-forecast timing-collect fm-default pilot pilot-tokens setup test lint format typecheck check smoke data splits splits-proposal majority baselines fm score sanity report setup-scgpt test-scgpt setup-geneformer test-geneformer fm-geneformer setup-uce setup-transcriptformer embed-inputs test-uce test-transcriptformer embed-uce embed-transcriptformer stage9-gate stage9d-launch stage9d-status
 
 # The scvi extra (scvi-tools, PyTorch) is needed by baseline B5 only. CI installs without
 # it (`make setup EXTRAS=`) and skips the B5 tests.
@@ -274,3 +274,11 @@ stage9d-launch:
 
 stage9d-status:
 	@UV_PROJECT_ENVIRONMENT=$${UV_PROJECT_ENVIRONMENT:-/root/venvs/main} UV_CACHE_DIR=$${UV_CACHE_DIR:-/root/.cache/uv} uv run --no-sync python scripts/stage9d.py status
+
+# Sub-stage 9e: the Stage 9 analysis from saved predictions (eval/stage9.py; rules in
+# docs/PLAN_STAGE9.md sections 4, 7 and 8; settings in configs/stage9_analysis.yaml). Needs
+# `make score` first (seed means are checked against results/summary.parquet) and a clean
+# git tree: it refuses to run from uncommitted code. Writes results/analysis_stage9/,
+# including the verdicts on E1 to E3 in meta.json.
+stage9-analysis:
+	uv run python -m scfm_bench.eval.stage9 --config configs/stage9_analysis.yaml --jobs $(ANALYSIS_JOBS)
