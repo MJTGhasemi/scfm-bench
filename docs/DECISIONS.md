@@ -3713,3 +3713,43 @@ typed `Any`, which passes mypy with and without torch. From now on the torch-fre
 (`make setup EXTRAS=`, `make lint`, `make typecheck`, `make test`, `make smoke`) runs in a
 throwaway clone before every commit; it passed on the state of this commit (torch absent
 from that environment, checked), and `make check` passed in the full environment.
+
+### Outcome of the 9d grid (2026-12-22)
+
+Nothing below is a result: no Stage 9 foundation-model prediction was scored or inspected
+on the pod. Counts and times come from the run records, the seal records and
+`results/logs/stage9d.log`.
+
+- **Runs.** All 1,645 are complete: block B 600, block C 600, block D 420, block E 25.
+  Every run record carries commit b921032 and a clean tree. No step failed and no step log
+  holds a traceback. Twenty embedding caches are sealed, and all twenty pass
+  `seal verify` after the grid.
+- **Geneformer D1.** The v1.0 cache on the volume already held every D1 cell, so that
+  step embedded nothing and sealed the cache as it stood. A recomputation from an empty
+  cache had reproduced a v1.0 prediction file exactly before the launch (see above).
+- **Disk: my estimate was wrong.** I forecast about 1.6 GiB of predictions. Run
+  directories measure about 1.1 to 1.4 MiB for a kNN run and 2 to 4.4 MiB for a probe
+  run, so the confirmatory blocks needed about twice that, and free space would have
+  fallen under MJ's 3 GB line during the Geneformer probe grid. I placed a hold
+  (`results/STOP_SPEND`, with a note that it was not a spend stop) once the Geneformer kNN
+  grid had started; the gate stopped the pipeline before the next step at 01:24 UTC with
+  960 runs complete and 3,234 MiB free.
+- **MJ's decision (2026-12-21 evening, Toronto):** delete `envs/scgpt/.venv` from the
+  volume (unused on this pod; rebuildable from `envs/scgpt/uv.lock` and
+  `/workspace/wheels`), remove the hold and relaunch; no further hold unless spend reaches
+  a stop limit or a run fails. Free space after the deletion: 13,878 MiB. Relaunch at
+  03:04 UTC from the same commit: the seven finished grids each executed 0 runs and
+  reported theirs complete (960 in all); no finished prediction was rewritten.
+- **Times against the forecast.** scGPT heads were much slower than the scratch
+  measurement (kNN grid 6,831 s, probe grid 6,159 s, eight at a time, while the GPU stream
+  also used the CPU). Block E took 33,419 s (9.3 h) against the plan's 5.5 h. The
+  confirmatory blocks finished at 04:19 UTC on 22 December, block E at 13:38 UTC; the
+  pause for the disk decision lasted 1 h 40 min.
+- **Spend.** $17.78 at 19.75 h uptime when the pipeline finished, under the $40 launch
+  stop and the $45 hard stop. Block E's gate passed at $9.41 spent plus the 5.5 h
+  forecast, $14.36, under $35. The pod was left running.
+- **Spend guard log.** Restarting the guard before the launch truncated
+  `/root/logs/spend_guard.log`; its lines from 9c are lost.
+- **For the write-up (9e and later).** The TranscriptFormer assay mapping stands as
+  logged and must be named as a limitation. Block E is exploratory.
+- **Not done here:** scoring, tables and any reading of the predictions (9e).
