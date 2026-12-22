@@ -1,0 +1,26 @@
+{
+  "post_hoc": true,
+  "n_resamples": 10000,
+  "seed": 20261219,
+  "confidence": 0.95,
+  "groups": {
+    "celseq2": "plate",
+    "smartseq2": "plate",
+    "10x-v3": "droplet",
+    "dropseq": "droplet",
+    "indrops": "droplet",
+    "seqwell": "droplet"
+  },
+  "views": 32,
+  "differences": 768,
+  "nonfinite": 0,
+  "stage9_check": {
+    "rows_compared": 480,
+    "largest_difference": 0.0
+  },
+  "summary_check": {
+    "values_compared": 1344,
+    "largest_difference": 2.220446049250313e-16
+  },
+  "git_sha": "7ab35e93a1e87b1d26f25f595c838a70203521e5"
+}

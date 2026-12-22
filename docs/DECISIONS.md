@@ -4106,3 +4106,61 @@ which; it does not fill a gap.
 1. This entry and the code, committed. 2. The computation, from that clean tree.
 3. A marked section of `docs/REPORT_STAGE9.md`, generated from the new tables. The
 existing sections, tables and verdicts of the report are not changed.
+
+### Outcome (written after the computation; generated lines are marked)
+
+- **Two commits.** 7ab35e9 holds the entry above, the config, `eval/stage9_posthoc.py`,
+  `analysis/embedding_cost.py` and their tests; it was made before anything was computed,
+  and the post-hoc analysis ran once, from that clean tree. The commit after it holds the
+  two tables, the report blocks and the regenerated report. MJ asked for one commit; I
+  split it so that git shows the log entry and the code ahead of the numbers.
+- **`results/analysis_stage9/posthoc_meta.json`, unedited:**
+
+```
+{
+  "post_hoc": true,
+  "n_resamples": 10000,
+  "seed": 20261219,
+  "confidence": 0.95,
+  "groups": {
+    "celseq2": "plate",
+    "smartseq2": "plate",
+    "10x-v3": "droplet",
+    "dropseq": "droplet",
+    "indrops": "droplet",
+    "seqwell": "droplet"
+  },
+  "views": 32,
+  "differences": 768,
+  "nonfinite": 0,
+  "stage9_check": {
+    "rows_compared": 480,
+    "largest_difference": 0.0
+  },
+  "summary_check": {
+    "values_compared": 1344,
+    "largest_difference": 2.220446049250313e-16
+  },
+  "git_sha": "7ab35e93a1e87b1d26f25f595c838a70203521e5"
+}
+```
+
+- **Checks.** Every score that the Stage 9 analysis also holds (the stacked technologies
+  of D1-donor and the twelve D4 libraries, B1 and the four probes, six budgets) has the
+  same seed mean and interval bounds here. Every per-fold and per-library seed mean equals
+  the mean of the summary's `group` rows; the largest difference is rounding error.
+- **Report.** `docs/REPORT_STAGE9.md` gained section 12 (the breakdown, marked post hoc,
+  with its limits) and section 13 (the embedding cost). `git diff` on the report shows
+  added lines only: no earlier line, table or verdict changed. The README is unchanged;
+  its Stage 9 section says the rules were not changed after the results were seen, which
+  still holds.
+- **No reading is logged here.** The tables carry intervals and no verdict, as asked.
+- **Embedding cost.** All eight caches had complete records (cells in the step files
+  equal the cells sealed), so nothing was estimated. The four UCE steps ran while scGPT
+  head grids ran on the same pod; the four TranscriptFormer steps ran alone. The report
+  says so per row. This supersedes "Cost of the new models is not in the report" in the
+  9e entry.
+- **Not done.** The v1.0 D1 OOD split per technology; a pooled plate-against-droplet
+  contrast; per-class tables per technology; the same breakdown for the kNN rows, the
+  other baselines or fine-tuned scGPT. The article, the website card and the README do
+  not mention this section.

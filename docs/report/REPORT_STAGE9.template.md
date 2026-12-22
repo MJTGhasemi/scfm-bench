@@ -225,6 +225,105 @@ no test family, and no verdict uses them.
   datasets, not a general law. D3 has no technology-shift counterpart and stays outside
   the comparison.
 
+## 12. Post-hoc exploratory analysis: per technology (added after the results were seen)
+
+**This section is post hoc.** It is not in the plan. MJ asked for it on 2026-12-22, after
+the results above had been read, including the per-technology scores of section 9. Its
+question and its grouping of technologies were chosen with those results in view. It has
+intervals, no p-value and no decision, belongs to no test family, and changes no verdict
+and nothing that may be claimed (section 2). It was logged in `docs/DECISIONS.md`
+("post-hoc exploratory analysis: per-technology breakdown") before it was computed.
+
+The question: on D4, does the frozen probes' standing against B1 differ between
+plate-based test technologies (CEL-seq2, Smart-seq2) and droplet-based ones (10x v3,
+Drop-seq, inDrops, Seq-Well)? And on D1, which test technology drives the deficit?
+
+What was computed: each probe minus B1 per test technology, at full data and at each
+few-shot budget, with the two-level bootstrap of section 3 ({{s9_n_resamples}}
+replicates, generator seed {{s9_seed}}, {{s9_confidence_pct}} intervals; seeds paired,
+the probe and B1 on the same resampled cells). No pooled plate-against-droplet number was
+computed. Only runs already scored in `results/summary.parquet` were used; none was made
+or scored again.
+
+- **D1** is the technology group of D1-donor (four folds stacked, as in section 9).
+- **D4** has twelve test libraries: the six other technologies of the training sample
+  (`tech`), five of the other sample (`both`: sample and technology change together) and
+  10x v2 of the other sample (`donor`: the training technology).
+- **Group** is MJ's grouping. Technologies outside it are "not grouped". Seq-Well
+  captures cells in an array of small wells, not in droplets; it shares bead-based
+  chemistry with Drop-seq and stands under "droplet" as asked.
+- A score averages over the classes with at least {{s9_min_cells}} test cells in that
+  technology, so the classes differ between technologies.
+
+The test technologies:
+
+{{s9_posthoc_technologies}}
+
+D1-donor, technology group: probe minus B1 per technology, with intervals.
+
+{{s9_posthoc_d1}}
+
+The same per fold at full data (each fold's models on the same cells; point values):
+
+{{s9_posthoc_d1_folds}}
+
+D4: probe minus B1 per library, with intervals.
+
+{{s9_posthoc_d4}}
+
+Limits of this section:
+
+- **Post hoc.** The question, the grouping into plate and droplet, and the choice to
+  compare each probe with B1 per technology at every budget all came after the results.
+  An interval here is not a test of a prediction.
+- **D4 labels are not harmonised across technologies.** The authors labelled each library
+  on its own, and some cell types are missing from whole libraries. A difference between
+  two libraries can come from their labels and not from the technology, and it need not
+  be neutral between B1 and a probe.
+- **Plate and droplet differ in more than the platform in D4.** The plate libraries hold
+  {{s9_ph_plate_cells}} cells and score {{s9_ph_plate_classes}} classes; the droplet
+  libraries hold {{s9_ph_droplet_cells}} cells and score {{s9_ph_droplet_classes}}. Two
+  technologies form the plate group, one of them (Smart-seq2) with full-length read
+  counts instead of UMI counts. Library size, the classes scored and the count type
+  change together with the group.
+- **D1 and D4 share only CEL-seq2 and Smart-seq2 as test technologies.** D1 has no
+  droplet-based test technology (inDrop is its training technology), so the plate against
+  droplet question can be asked in D4 only, and nothing here separates technology from
+  tissue or dataset. Training is droplet-based in both datasets (inDrop, 10x v2).
+- **Many intervals, no adjustment.** {{s9_ph_differences}} differences were computed on
+  {{s9_ph_views}} views (the per-fold ones included). Among so many intervals some
+  would exclude zero by chance alone.
+- Values marked {{s9_det_mark}} have intervals from resampling test cells only: B1 and the probe each
+  made identical predictions in all five seeds.
+
+Checks: the scores behind these differences are those of the Stage 9 analysis
+({{s9_ph_stage9_rows}} rows compared, seed means and interval bounds equal) and of the
+summary ({{s9_ph_summary_values}} seed means compared with its per-technology rows,
+equal). Computed once, from commit `{{s9_ph_git_sha}}`.
+
+## 13. Cost of the UCE and TranscriptFormer embeddings
+
+Head runs of these two models read a cache of embeddings, so their run records hold no
+GPU time for the embedding itself. The figures below come from the records copied from
+the pod: the step file of each cache and its seal file, and the pipeline log. Nothing is
+estimated.
+
+{{s9_embedding_cost}}
+
+- **Embedding time** is the embedding step's own clock: the embedding loop and its cache
+  writes. **Pipeline step** is the wall-clock of the pipeline step that filled and sealed
+  the cache, with process start, model loading and sealing.
+- **USD** is the pipeline step at the pod's price of {{s9_cost_hourly_usd}} USD per hour
+  (one RTX 4090; `configs/compute.yaml`). In all: {{s9_cost_hours_uce}} hours and
+  {{s9_cost_usd_uce}} USD for UCE, {{s9_cost_hours_transcriptformer}} hours and
+  {{s9_cost_usd_transcriptformer}} USD for TranscriptFormer.
+- **Shared pod.** Where a head grid ran on the pod during a step (last column), the step
+  did not have the machine to itself: its speed was measured under that load, and its
+  dollars are the pod's price for that time, not a price the step would have had alone.
+- Each cache was computed once and reused by every head run and every seed. The figures
+  cover the embedding only: not the environments, downloads, fidelity checks and smoke of
+  sub-stage 9c, and not the head runs.
+
 ## Appendix: all primary comparisons
 
 {{s9_primary_long}}

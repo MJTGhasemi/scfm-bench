@@ -24,6 +24,7 @@ from scfm_bench.report.stage9 import Stage9Report
 from .stage9_world import COARSE, INDROP, Where, World, build_world
 from .test_release import HAND_TYPED
 from .test_score import scoring_config
+from .test_stage9_posthoc import write_cost, write_posthoc
 
 TECH_RATE = {"scgpt-probe": 0.30, "geneformer-probe": 0.28, "uce-probe": 0.34, "tf-probe": 0.26}
 
@@ -410,6 +411,8 @@ def _report(fixture: Any, tmp_path: Path) -> Stage9Report:
         "summary_check": {"rows_compared": 1234, "largest_difference": 0.0},
     }
     stage9.write_outputs(tables, meta, tmp_path / "analysis")
+    write_posthoc(world, tmp_path / "analysis")
+    write_cost(tmp_path / "pod", tmp_path / "analysis")
     config = scoring_config(world.config.runs_dir, test_group_datasets=["d4-pbmc"])
     wanted = [
         ("d4-pbmc", "lr", "full", 0),
@@ -449,6 +452,9 @@ def test_the_report_template_renders_and_states_the_verdicts_of_the_rules(
     # The failing world's D3 row shows the two decisions side by side.
     assert "| FM better | [+0.000, " in failed
     assert "commit `0123456`" in held
+    # The additions made after the results were seen are marked and carry no verdict.
+    assert "**This section is post hoc.**" in held
+    assert "from commit `fedcba9`" in held
 
 
 def test_report_facts_count_stage_9_runs_only(good: Any, tmp_path: Path) -> None:
@@ -467,10 +473,17 @@ def test_report_facts_count_stage_9_runs_only(good: Any, tmp_path: Path) -> None
 
 def test_report_blocks_keep_exploratory_rows_free_of_p_values(good: Any, tmp_path: Path) -> None:
     report = _report(good, tmp_path)
+    posthoc = ("s9_posthoc_technologies", "s9_posthoc_d1", "s9_posthoc_d1_folds", "s9_posthoc_d4")
     for name in ("s9_exploratory", "s9_secondary", "s9_contrast_secondary", "s9_by_donor"):
         header = report.blocks()[name]().splitlines()[0]
         assert " p " not in header
         assert "Holm" not in header
+    for name in posthoc:
+        block = report.blocks()[name]()
+        assert " p " not in block.splitlines()[0]
+        assert "Holm" not in block
+        assert "▲" not in block  # post hoc: no decision symbol
+        assert "▼" not in block
     assert "Holm p" in report.s9_contrast_d1().splitlines()[0]
     assert "same sign in all four" in report.s9_contrast_d1().splitlines()[0]
     assert "same sign in all four" not in report.s9_contrast_d4().splitlines()[0]

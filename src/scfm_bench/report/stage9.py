@@ -26,9 +26,11 @@ from pathlib import Path
 
 import pandas as pd
 
+from scfm_bench.eval import stage9_posthoc
 from scfm_bench.eval import stage9_tables as t9
 from scfm_bench.report import overlap
 from scfm_bench.report.stage7 import DET, PLACEHOLDER, SEMI, _md, ci, f3, signed
+from scfm_bench.report.stage9_posthoc import PosthocBlocks
 
 logger = logging.getLogger(__name__)
 
@@ -77,13 +79,14 @@ def _holds(flag: object) -> str:
     return "holds" if bool(flag) else "does not hold"
 
 
-class Stage9Report:
+class Stage9Report(PosthocBlocks):
     """Blocks and facts of the Stage 9 write-up, from the analysis tables."""
 
     def __init__(self, analysis: Path, summary: Path) -> None:
         self.t = {p.stem: pd.read_parquet(p) for p in sorted(analysis.glob("*.parquet"))}
         self.meta = json.loads((analysis / "meta.json").read_text())
         self.verdicts = self.meta["verdicts"]
+        self.posthoc = json.loads((analysis / stage9_posthoc.META).read_text())
         full = pd.read_parquet(summary)
         stage9 = full["dataset"].isin(STAGE9_DATASETS) | full["model"].isin(NEW_MODELS)
         self.summary = full[stage9].reset_index(drop=True)
@@ -174,7 +177,7 @@ class Stage9Report:
             out[f"s9_classes_{key}"] = str(classes[view])
         # With four donors a two-sided sign test cannot go below this p (plan, section 4).
         out["s9_sign_test_min_p"] = str(2 * 0.5 ** len(t9.FOLDS))
-        return out
+        return {**out, **self.posthoc_facts()}
 
     # ---- blocks -----------------------------------------------------------------------
     def s9_notation(self) -> str:

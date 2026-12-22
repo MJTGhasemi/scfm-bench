@@ -487,6 +487,216 @@ no test family, and no verdict uses them.
   datasets, not a general law. D3 has no technology-shift counterpart and stays outside
   the comparison.
 
+## 12. Post-hoc exploratory analysis: per technology (added after the results were seen)
+
+**This section is post hoc.** It is not in the plan. MJ asked for it on 2026-12-22, after
+the results above had been read, including the per-technology scores of section 9. Its
+question and its grouping of technologies were chosen with those results in view. It has
+intervals, no p-value and no decision, belongs to no test family, and changes no verdict
+and nothing that may be claimed (section 2). It was logged in `docs/DECISIONS.md`
+("post-hoc exploratory analysis: per-technology breakdown") before it was computed.
+
+The question: on D4, does the frozen probes' standing against B1 differ between
+plate-based test technologies (CEL-seq2, Smart-seq2) and droplet-based ones (10x v3,
+Drop-seq, inDrops, Seq-Well)? And on D1, which test technology drives the deficit?
+
+What was computed: each probe minus B1 per test technology, at full data and at each
+few-shot budget, with the two-level bootstrap of section 3 (10,000
+replicates, generator seed 20261219, 95% intervals; seeds paired,
+the probe and B1 on the same resampled cells). No pooled plate-against-droplet number was
+computed. Only runs already scored in `results/summary.parquet` were used; none was made
+or scored again.
+
+- **D1** is the technology group of D1-donor (four folds stacked, as in section 9).
+- **D4** has twelve test libraries: the six other technologies of the training sample
+  (`tech`), five of the other sample (`both`: sample and technology change together) and
+  10x v2 of the other sample (`donor`: the training technology).
+- **Group** is MJ's grouping. Technologies outside it are "not grouped". Seq-Well
+  captures cells in an array of small wells, not in droplets; it shares bead-based
+  chemistry with Drop-seq and stands under "droplet" as asked.
+- A score averages over the classes with at least 20 test cells in that
+  technology, so the classes differ between technologies.
+
+The test technologies:
+
+| test set | sample | technology | group | cells | classes scored | B1 macro-F1, full data | probe minus B1, full data: lowest to highest of the four probes |
+|---|---|---|---|---|---|---|---|
+| D1-donor, technology group | - | celseq2 | plate | 2,271 | 8 | 0.894 | -0.331 to -0.193 |
+| D1-donor, technology group | - | smartseq2 | plate | 2,377 | 8 | 0.902 | -0.405 to -0.206 |
+| D1-donor, technology group | - | celseq | not grouped | 1,001 | 5 | 0.861 | -0.188 to -0.064 |
+| D1-donor, technology group | - | fluidigmc1 | not grouped | 629 | 5 | 0.926 | -0.777 to -0.564 |
+| D4 `tech` | pbmc1 | celseq2 | plate | 253 | 4 | 0.664 | -0.107 to +0.116 |
+| D4 `tech` | pbmc1 | smartseq2 | plate | 253 | 4 | 0.851 | -0.754 to +0.061 |
+| D4 `tech` | pbmc1 | 10x-v3 | droplet | 3,222 | 8 | 0.848 | -0.067 to +0.063 |
+| D4 `tech` | pbmc1 | dropseq | droplet | 3,222 | 9 | 0.652 | +0.055 to +0.208 |
+| D4 `tech` | pbmc1 | indrops | droplet | 3,222 | 6 | 0.811 | -0.377 to +0.005 |
+| D4 `tech` | pbmc1 | seqwell | droplet | 3,176 | 7 | 0.744 | -0.043 to +0.055 |
+| D4 `both` | pbmc2 | celseq2 | plate | 273 | 4 | 0.681 | -0.068 to +0.158 |
+| D4 `both` | pbmc2 | smartseq2 | plate | 273 | 5 | 0.697 | -0.623 to +0.071 |
+| D4 `both` | pbmc2 | dropseq | droplet | 3,362 | 6 | 0.698 | +0.050 to +0.132 |
+| D4 `both` | pbmc2 | indrops | droplet | 3,362 | 9 | 0.693 | +0.019 to +0.131 |
+| D4 `both` | pbmc2 | seqwell | droplet | 551 | 4 | 0.762 | -0.125 to +0.107 |
+| D4 `donor` | pbmc2 | 10x-v2 | not grouped | 3,362 | 9 | 0.872 | +0.016 to +0.043 |
+
+D1-donor, technology group: probe minus B1 per technology, with intervals.
+
+| technology | group | probe | k=5 | k=10 | k=25 | k=50 | k=100 | k=full |
+|---|---|---|---|---|---|---|---|---|
+| celseq2 | plate | scgpt-probe | -0.301 [-0.334, -0.267] | -0.328 [-0.349, -0.303] | -0.298 [-0.331, -0.265] | -0.306 [-0.341, -0.265] | -0.285 [-0.320, -0.252] | -0.231 [-0.247, -0.213] |
+| celseq2 | plate | geneformer-probe§ | -0.417 [-0.467, -0.369] | -0.389 [-0.439, -0.335] | -0.325 [-0.386, -0.269] | -0.309 [-0.368, -0.255] | -0.296 [-0.335, -0.261] | -0.331 [-0.358, -0.309] |
+| celseq2 | plate | uce-probe | -0.147 [-0.175, -0.110] | -0.184 [-0.203, -0.164] | -0.192 [-0.216, -0.163] | -0.184 [-0.205, -0.164] | -0.186 [-0.209, -0.161] | -0.231 [-0.243, -0.220] |
+| celseq2 | plate | tf-probe† | -0.196 [-0.231, -0.158] | -0.240 [-0.259, -0.221] | -0.237 [-0.251, -0.225] | -0.233 [-0.248, -0.219] | -0.214 [-0.226, -0.201] | -0.193 [-0.204, -0.181] |
+| smartseq2 | plate | scgpt-probe | -0.322 [-0.350, -0.298] | -0.325 [-0.342, -0.310] | -0.297 [-0.326, -0.267] | -0.269 [-0.305, -0.233] | -0.256 [-0.290, -0.224] | -0.238 [-0.259, -0.216] |
+| smartseq2 | plate | geneformer-probe§ | -0.537 [-0.576, -0.499] | -0.507 [-0.555, -0.460] | -0.463 [-0.506, -0.420] | -0.457 [-0.512, -0.410] | -0.423 [-0.473, -0.378] | -0.405 [-0.438, -0.371] |
+| smartseq2 | plate | uce-probe | -0.157 [-0.171, -0.142] | -0.192 [-0.205, -0.179] | -0.191 [-0.208, -0.175] | -0.187 [-0.201, -0.172] | -0.192 [-0.210, -0.175] | -0.206 [-0.219, -0.194] |
+| smartseq2 | plate | tf-probe† | -0.417 [-0.449, -0.387] | -0.346 [-0.370, -0.321] | -0.287 [-0.305, -0.268] | -0.281 [-0.305, -0.259] | -0.276 [-0.289, -0.260] | -0.252 [-0.266, -0.238] |
+| celseq | not grouped | scgpt-probe | -0.277 [-0.308, -0.246] | -0.297 [-0.335, -0.256] | -0.259 [-0.287, -0.230] | -0.262 [-0.297, -0.231] | -0.245 [-0.275, -0.217] | -0.188 [-0.211, -0.168] |
+| celseq | not grouped | geneformer-probe§ | -0.142 [-0.159, -0.126] | -0.141 [-0.170, -0.114] | -0.104 [-0.125, -0.085] | -0.111 [-0.137, -0.089] | -0.098 [-0.120, -0.077] | -0.064 [-0.082, -0.046] |
+| celseq | not grouped | uce-probe | -0.143 [-0.172, -0.112] | -0.174 [-0.198, -0.151] | -0.176 [-0.202, -0.151] | -0.179 [-0.203, -0.157] | -0.167 [-0.190, -0.145] | -0.164 [-0.185, -0.143] |
+| celseq | not grouped | tf-probe† | -0.253 [-0.326, -0.174] | -0.225 [-0.284, -0.167] | -0.221 [-0.270, -0.166] | -0.191 [-0.228, -0.155] | -0.172 [-0.204, -0.141] | -0.123 [-0.147, -0.099] |
+| fluidigmc1 | not grouped | scgpt-probe | -0.475 [-0.534, -0.410] | -0.613 [-0.664, -0.560] | -0.586 [-0.630, -0.545] | -0.649 [-0.713, -0.587] | -0.691 [-0.741, -0.634] | -0.697 [-0.732, -0.661] |
+| fluidigmc1 | not grouped | geneformer-probe§ | -0.542 [-0.595, -0.489] | -0.653 [-0.702, -0.596] | -0.675 [-0.734, -0.610] | -0.687 [-0.736, -0.640] | -0.643 [-0.713, -0.566] | -0.564 [-0.598, -0.528] |
+| fluidigmc1 | not grouped | uce-probe | -0.582 [-0.646, -0.517] | -0.651 [-0.717, -0.580] | -0.686 [-0.757, -0.620] | -0.710 [-0.756, -0.661] | -0.688 [-0.728, -0.645] | -0.777 [-0.818, -0.732] |
+| fluidigmc1 | not grouped | tf-probe† | -0.744 [-0.814, -0.662] | -0.782 [-0.841, -0.729] | -0.796 [-0.838, -0.751] | -0.777 [-0.818, -0.732] | -0.774 [-0.820, -0.726] | -0.748 [-0.780, -0.709] |
+
+The same per fold at full data (each fold's models on the same cells; point values):
+
+| technology | probe | probe minus B1 per fold (folds 1 to 4) |
+|---|---|---|
+| celseq2 | scgpt-probe | -0.210, -0.234, -0.219, -0.280 |
+| celseq2 | geneformer-probe§ | -0.249, -0.391, -0.563, -0.130 |
+| celseq2 | uce-probe | -0.295, -0.192, -0.238, -0.203 |
+| celseq2 | tf-probe† | -0.145, -0.193, -0.222, -0.198 |
+| smartseq2 | scgpt-probe | -0.243, -0.229, -0.218, -0.278 |
+| smartseq2 | geneformer-probe§ | -0.364, -0.354, -0.584, -0.397 |
+| smartseq2 | uce-probe | -0.250, -0.180, -0.241, -0.162 |
+| smartseq2 | tf-probe† | -0.324, -0.259, -0.248, -0.196 |
+| celseq | scgpt-probe | -0.144, -0.176, -0.232, -0.199 |
+| celseq | geneformer-probe§ | +0.065, -0.056, -0.232, +0.001 |
+| celseq | uce-probe | -0.099, -0.186, -0.218, -0.145 |
+| celseq | tf-probe† | -0.002, -0.164, -0.323, -0.080 |
+| fluidigmc1 | scgpt-probe | -0.696, -0.701, -0.688, -0.724 |
+| fluidigmc1 | geneformer-probe§ | -0.531, -0.570, -0.865, -0.391 |
+| fluidigmc1 | uce-probe | -0.820, -0.731, -0.760, -0.748 |
+| fluidigmc1 | tf-probe† | -0.794, -0.788, -0.806, -0.845 |
+
+D4: probe minus B1 per library, with intervals.
+
+| test group | sample | technology | group | probe | k=5 | k=10 | k=25 | k=50 | k=100 | k=full |
+|---|---|---|---|---|---|---|---|---|---|---|
+| tech | pbmc1 | celseq2 | plate | scgpt-probe | +0.192 [+0.080, +0.300] | +0.183 [+0.088, +0.288] | +0.127 [+0.054, +0.195] | +0.105 [+0.032, +0.178] | +0.114 [+0.041, +0.186] | -0.102 [-0.188, -0.027] |
+| tech | pbmc1 | celseq2 | plate | geneformer-probe‖ | -0.002 [-0.103, +0.114] | +0.014 [-0.066, +0.099] | +0.019 [-0.058, +0.092] | -0.019 [-0.084, +0.051] | +0.005 [-0.058, +0.072] | -0.107 [-0.165, -0.051]‡ |
+| tech | pbmc1 | celseq2 | plate | uce-probe | +0.097 [-0.030, +0.214] | +0.143 [+0.057, +0.231] | +0.170 [+0.101, +0.245] | +0.114 [+0.033, +0.194] | +0.136 [+0.059, +0.216] | +0.116 [+0.066, +0.169]‡ |
+| tech | pbmc1 | celseq2 | plate | tf-probe | +0.171 [+0.082, +0.275] | +0.108 [-0.008, +0.219] | +0.087 [+0.019, +0.162] | +0.083 [+0.001, +0.171] | +0.143 [+0.063, +0.219] | +0.017 [-0.062, +0.094]‡ |
+| tech | pbmc1 | smartseq2 | plate | scgpt-probe | +0.153 [+0.051, +0.244] | +0.052 [-0.052, +0.172] | -0.025 [-0.077, +0.031] | -0.036 [-0.123, +0.057] | -0.090 [-0.134, -0.042] | -0.257 [-0.348, -0.183] |
+| tech | pbmc1 | smartseq2 | plate | geneformer-probe‖ | -0.348 [-0.458, -0.223] | -0.466 [-0.590, -0.339] | -0.488 [-0.626, -0.297] | -0.630 [-0.687, -0.570] | -0.653 [-0.698, -0.606] | -0.754 [-0.791, -0.711]‡ |
+| tech | pbmc1 | smartseq2 | plate | uce-probe | +0.356 [+0.301, +0.417] | +0.256 [+0.184, +0.332] | +0.202 [+0.148, +0.260] | +0.169 [+0.115, +0.230] | +0.144 [+0.102, +0.188] | +0.061 [+0.025, +0.101]‡ |
+| tech | pbmc1 | smartseq2 | plate | tf-probe | +0.384 [+0.303, +0.466] | +0.215 [+0.120, +0.311] | +0.176 [+0.113, +0.240] | +0.152 [+0.095, +0.216] | +0.126 [+0.086, +0.170] | -0.009 [-0.051, +0.037]‡ |
+| tech | pbmc1 | 10x-v3 | droplet | scgpt-probe | +0.169 [+0.091, +0.223] | +0.095 [+0.046, +0.145] | +0.041 [+0.026, +0.058] | +0.040 [+0.014, +0.064] | +0.036 [+0.015, +0.053] | -0.067 [-0.083, -0.051] |
+| tech | pbmc1 | 10x-v3 | droplet | geneformer-probe‖ | +0.149 [+0.108, +0.190] | +0.093 [+0.069, +0.117] | +0.051 [+0.030, +0.077] | +0.068 [+0.050, +0.084] | +0.074 [+0.057, +0.092] | +0.018 [+0.006, +0.030]‡ |
+| tech | pbmc1 | 10x-v3 | droplet | uce-probe | +0.272 [+0.241, +0.305] | +0.191 [+0.165, +0.217] | +0.130 [+0.103, +0.157] | +0.134 [+0.117, +0.153] | +0.135 [+0.112, +0.159] | +0.063 [+0.049, +0.078]‡ |
+| tech | pbmc1 | 10x-v3 | droplet | tf-probe | +0.303 [+0.258, +0.345] | +0.193 [+0.162, +0.223] | +0.129 [+0.111, +0.148] | +0.129 [+0.108, +0.150] | +0.131 [+0.108, +0.153] | +0.048 [+0.035, +0.061]‡ |
+| tech | pbmc1 | dropseq | droplet | scgpt-probe | +0.354 [+0.264, +0.446] | +0.273 [+0.186, +0.335] | +0.182 [+0.137, +0.227] | +0.148 [+0.104, +0.187] | +0.156 [+0.123, +0.187] | +0.168 [+0.136, +0.203] |
+| tech | pbmc1 | dropseq | droplet | geneformer-probe‖ | +0.234 [+0.147, +0.324] | +0.176 [+0.121, +0.228] | +0.133 [+0.097, +0.167] | +0.114 [+0.082, +0.147] | +0.129 [+0.099, +0.164] | +0.163 [+0.133, +0.196]‡ |
+| tech | pbmc1 | dropseq | droplet | uce-probe | +0.379 [+0.341, +0.419] | +0.309 [+0.269, +0.346] | +0.224 [+0.200, +0.249] | +0.167 [+0.142, +0.194] | +0.176 [+0.149, +0.204] | +0.208 [+0.178, +0.241]‡ |
+| tech | pbmc1 | dropseq | droplet | tf-probe | +0.116 [+0.040, +0.196] | +0.085 [+0.020, +0.143] | +0.040 [+0.005, +0.072] | +0.034 [+0.006, +0.060] | +0.051 [+0.023, +0.081] | +0.055 [+0.023, +0.089]‡ |
+| tech | pbmc1 | indrops | droplet | scgpt-probe | +0.382 [+0.302, +0.447] | +0.239 [+0.191, +0.278] | +0.116 [+0.079, +0.154] | +0.089 [+0.042, +0.133] | +0.031 [+0.001, +0.059] | -0.068 [-0.087, -0.049] |
+| tech | pbmc1 | indrops | droplet | geneformer-probe‖ | +0.182 [+0.104, +0.258] | +0.143 [+0.093, +0.189] | +0.049 [-0.001, +0.096] | +0.046 [+0.021, +0.072] | +0.038 [+0.017, +0.062] | -0.067 [-0.089, -0.046]‡ |
+| tech | pbmc1 | indrops | droplet | uce-probe | +0.394 [+0.358, +0.423] | +0.297 [+0.260, +0.329] | +0.187 [+0.157, +0.224] | +0.138 [+0.115, +0.162] | +0.100 [+0.079, +0.121] | +0.005 [-0.014, +0.023]‡ |
+| tech | pbmc1 | indrops | droplet | tf-probe | -0.147 [-0.203, -0.090] | -0.269 [-0.333, -0.214] | -0.362 [-0.393, -0.333] | -0.370 [-0.415, -0.330] | -0.348 [-0.369, -0.327] | -0.377 [-0.400, -0.353]‡ |
+| tech | pbmc1 | seqwell | droplet | scgpt-probe | +0.305 [+0.210, +0.405] | +0.250 [+0.156, +0.331] | +0.119 [+0.089, +0.152] | +0.084 [+0.046, +0.131] | +0.038 [+0.007, +0.069] | -0.013 [-0.048, +0.022] |
+| tech | pbmc1 | seqwell | droplet | geneformer-probe‖ | +0.249 [+0.143, +0.354] | +0.220 [+0.165, +0.270] | +0.091 [+0.061, +0.123] | +0.050 [+0.026, +0.075] | +0.008 [-0.020, +0.038] | -0.009 [-0.035, +0.018]‡ |
+| tech | pbmc1 | seqwell | droplet | uce-probe | +0.350 [+0.292, +0.408] | +0.304 [+0.265, +0.341] | +0.164 [+0.136, +0.193] | +0.129 [+0.099, +0.159] | +0.082 [+0.053, +0.113] | +0.055 [+0.027, +0.084]‡ |
+| tech | pbmc1 | seqwell | droplet | tf-probe | +0.186 [+0.113, +0.260] | +0.145 [+0.084, +0.200] | +0.031 [+0.002, +0.060] | +0.004 [-0.022, +0.031] | -0.033 [-0.058, -0.005] | -0.043 [-0.064, -0.018]‡ |
+| both | pbmc2 | celseq2 | plate | scgpt-probe | +0.201 [+0.135, +0.268] | +0.181 [+0.089, +0.268] | +0.204 [+0.128, +0.277] | +0.178 [+0.119, +0.238] | +0.211 [+0.154, +0.270] | +0.018 [-0.059, +0.090] |
+| both | pbmc2 | celseq2 | plate | geneformer-probe‖ | -0.131 [-0.197, -0.057] | -0.045 [-0.115, +0.024] | +0.003 [-0.069, +0.078] | -0.046 [-0.094, +0.000] | +0.006 [-0.029, +0.042] | -0.068 [-0.110, -0.026]‡ |
+| both | pbmc2 | celseq2 | plate | uce-probe | +0.141 [+0.043, +0.248] | +0.117 [-0.012, +0.242] | +0.161 [+0.073, +0.249] | +0.090 [+0.035, +0.147] | +0.147 [+0.091, +0.203] | +0.086 [+0.023, +0.144]‡ |
+| both | pbmc2 | celseq2 | plate | tf-probe | +0.186 [+0.095, +0.268] | +0.096 [-0.003, +0.183] | +0.125 [+0.015, +0.221] | +0.115 [+0.042, +0.201] | +0.151 [+0.078, +0.229] | +0.158 [+0.093, +0.220]‡ |
+| both | pbmc2 | smartseq2 | plate | scgpt-probe | +0.059 [-0.045, +0.156] | -0.105 [-0.206, -0.014] | +0.002 [-0.063, +0.076] | -0.027 [-0.095, +0.044] | -0.031 [-0.083, +0.026] | -0.183 [-0.287, -0.089] |
+| both | pbmc2 | smartseq2 | plate | geneformer-probe‖ | -0.416 [-0.490, -0.338] | -0.477 [-0.605, -0.337] | -0.411 [-0.542, -0.268] | -0.520 [-0.572, -0.462] | -0.542 [-0.605, -0.470] | -0.623 [-0.675, -0.562]‡ |
+| both | pbmc2 | smartseq2 | plate | uce-probe | +0.236 [+0.161, +0.318] | +0.152 [+0.075, +0.233] | +0.152 [+0.088, +0.222] | +0.124 [+0.047, +0.201] | +0.107 [+0.054, +0.162] | +0.071 [+0.021, +0.125]‡ |
+| both | pbmc2 | smartseq2 | plate | tf-probe | +0.220 [+0.103, +0.334] | +0.124 [-0.001, +0.250] | +0.184 [+0.109, +0.265] | +0.170 [+0.088, +0.255] | +0.178 [+0.125, +0.234] | +0.066 [+0.004, +0.131]‡ |
+| both | pbmc2 | dropseq | droplet | scgpt-probe | +0.297 [+0.212, +0.378] | +0.223 [+0.150, +0.292] | +0.173 [+0.139, +0.206] | +0.128 [+0.085, +0.166] | +0.127 [+0.096, +0.156] | +0.091 [+0.057, +0.121] |
+| both | pbmc2 | dropseq | droplet | geneformer-probe‖ | +0.215 [+0.106, +0.324] | +0.154 [+0.093, +0.216] | +0.122 [+0.079, +0.162] | +0.067 [+0.037, +0.098] | +0.065 [+0.040, +0.091] | +0.050 [+0.027, +0.073]‡ |
+| both | pbmc2 | dropseq | droplet | uce-probe | +0.284 [+0.236, +0.325] | +0.189 [+0.157, +0.221] | +0.158 [+0.117, +0.194] | +0.100 [+0.064, +0.136] | +0.099 [+0.071, +0.124] | +0.099 [+0.073, +0.124]‡ |
+| both | pbmc2 | dropseq | droplet | tf-probe | +0.239 [+0.184, +0.289] | +0.204 [+0.147, +0.263] | +0.184 [+0.147, +0.221] | +0.132 [+0.095, +0.166] | +0.141 [+0.115, +0.167] | +0.132 [+0.106, +0.158]‡ |
+| both | pbmc2 | indrops | droplet | scgpt-probe | +0.340 [+0.282, +0.402] | +0.276 [+0.218, +0.321] | +0.178 [+0.157, +0.200] | +0.163 [+0.142, +0.184] | +0.154 [+0.125, +0.182] | +0.111 [+0.084, +0.139] |
+| both | pbmc2 | indrops | droplet | geneformer-probe‖ | +0.263 [+0.160, +0.360] | +0.226 [+0.186, +0.261] | +0.141 [+0.112, +0.169] | +0.138 [+0.111, +0.165] | +0.134 [+0.109, +0.160] | +0.116 [+0.088, +0.146]‡ |
+| both | pbmc2 | indrops | droplet | uce-probe | +0.371 [+0.306, +0.438] | +0.319 [+0.286, +0.350] | +0.215 [+0.182, +0.246] | +0.183 [+0.154, +0.211] | +0.173 [+0.147, +0.200] | +0.131 [+0.105, +0.160]‡ |
+| both | pbmc2 | indrops | droplet | tf-probe | +0.071 [-0.011, +0.153] | +0.084 [+0.022, +0.135] | +0.024 [-0.006, +0.052] | +0.033 [+0.010, +0.056] | +0.039 [+0.007, +0.074] | +0.019 [-0.008, +0.047]‡ |
+| both | pbmc2 | seqwell | droplet | scgpt-probe | +0.397 [+0.216, +0.560] | +0.361 [+0.259, +0.450] | +0.225 [+0.128, +0.302] | +0.117 [-0.041, +0.236] | +0.118 [+0.038, +0.190] | +0.026 [-0.015, +0.068] |
+| both | pbmc2 | seqwell | droplet | geneformer-probe‖ | +0.250 [+0.121, +0.374] | +0.244 [+0.112, +0.371] | +0.202 [+0.096, +0.278] | +0.160 [+0.088, +0.222] | +0.156 [+0.120, +0.193] | -0.020 [-0.066, +0.026]‡ |
+| both | pbmc2 | seqwell | droplet | uce-probe | +0.462 [+0.403, +0.531] | +0.388 [+0.336, +0.443] | +0.273 [+0.227, +0.317] | +0.169 [+0.111, +0.221] | +0.173 [+0.135, +0.212] | +0.107 [+0.070, +0.146]‡ |
+| both | pbmc2 | seqwell | droplet | tf-probe | +0.001 [-0.092, +0.088] | -0.054 [-0.150, +0.029] | -0.093 [-0.150, -0.034] | -0.147 [-0.207, -0.087] | -0.102 [-0.149, -0.056] | -0.125 [-0.172, -0.079]‡ |
+| donor | pbmc2 | 10x-v2 | not grouped | scgpt-probe | +0.324 [+0.263, +0.389] | +0.266 [+0.206, +0.318] | +0.148 [+0.128, +0.169] | +0.106 [+0.087, +0.124] | +0.092 [+0.079, +0.106] | +0.020 [+0.005, +0.035] |
+| donor | pbmc2 | 10x-v2 | not grouped | geneformer-probe‖ | +0.281 [+0.210, +0.352] | +0.246 [+0.196, +0.290] | +0.145 [+0.117, +0.172] | +0.095 [+0.067, +0.122] | +0.078 [+0.056, +0.098] | +0.016 [-0.000, +0.032]‡ |
+| donor | pbmc2 | 10x-v2 | not grouped | uce-probe | +0.343 [+0.279, +0.419] | +0.291 [+0.248, +0.332] | +0.182 [+0.158, +0.208] | +0.129 [+0.107, +0.149] | +0.108 [+0.092, +0.125] | +0.043 [+0.028, +0.058]‡ |
+| donor | pbmc2 | 10x-v2 | not grouped | tf-probe | +0.324 [+0.239, +0.413] | +0.259 [+0.204, +0.310] | +0.152 [+0.126, +0.182] | +0.095 [+0.065, +0.124] | +0.089 [+0.068, +0.112] | +0.028 [+0.012, +0.043]‡ |
+
+Limits of this section:
+
+- **Post hoc.** The question, the grouping into plate and droplet, and the choice to
+  compare each probe with B1 per technology at every budget all came after the results.
+  An interval here is not a test of a prediction.
+- **D4 labels are not harmonised across technologies.** The authors labelled each library
+  on its own, and some cell types are missing from whole libraries. A difference between
+  two libraries can come from their labels and not from the technology, and it need not
+  be neutral between B1 and a probe.
+- **Plate and droplet differ in more than the platform in D4.** The plate libraries hold
+  253 to 273 cells and score 4 to 5 classes; the droplet
+  libraries hold 551 to 3,362 cells and score 4 to 9. Two
+  technologies form the plate group, one of them (Smart-seq2) with full-length read
+  counts instead of UMI counts. Library size, the classes scored and the count type
+  change together with the group.
+- **D1 and D4 share only CEL-seq2 and Smart-seq2 as test technologies.** D1 has no
+  droplet-based test technology (inDrop is its training technology), so the plate against
+  droplet question can be asked in D4 only, and nothing here separates technology from
+  tissue or dataset. Training is droplet-based in both datasets (inDrop, 10x v2).
+- **Many intervals, no adjustment.** 768 differences were computed on
+  32 views (the per-fold ones included). Among so many intervals some
+  would exclude zero by chance alone.
+- Values marked ‡ have intervals from resampling test cells only: B1 and the probe each
+  made identical predictions in all five seeds.
+
+Checks: the scores behind these differences are those of the Stage 9 analysis
+(480 rows compared, seed means and interval bounds equal) and of the
+summary (1,344 seed means compared with its per-technology rows,
+equal). Computed once, from commit `7ab35e9`.
+
+## 13. Cost of the UCE and TranscriptFormer embeddings
+
+Head runs of these two models read a cache of embeddings, so their run records hold no
+GPU time for the embedding itself. The figures below come from the records copied from
+the pod: the step file of each cache and its seal file, and the pipeline log. Nothing is
+estimated.
+
+| model | dataset | cells | embedding size | embedding time, s | cells per second | minutes per 10,000 cells | pipeline step, s | USD | head grid on the pod during the step |
+|---|---|---|---|---|---|---|---|---|---|
+| UCE | d1-pancreas | 14,784 | 1280 | 865 | 17.1 | 9.8 | 876 | 0.22 | yes |
+| UCE | d2-immune | 32,484 | 1280 | 1,852 | 17.5 | 9.5 | 1,864 | 0.47 | yes |
+| UCE | d3-ms | 48,912 | 1280 | 2,781 | 17.6 | 9.5 | 2,796 | 0.70 | yes |
+| UCE | d4-pbmc | 30,975 | 1280 | 1,757 | 17.6 | 9.5 | 1,764 | 0.44 | yes |
+| UCE | all four | 127,155 | 1280 | 7,255 | 17.5 | 9.5 | 7,300 | 1.82 | - |
+| TranscriptFormer | d1-pancreas | 14,784 | 2048 | 271 | 54.5 | 3.1 | 286 | 0.07 | no |
+| TranscriptFormer | d2-immune | 32,484 | 2048 | 630 | 51.6 | 3.2 | 646 | 0.16 | no |
+| TranscriptFormer | d3-ms | 48,912 | 2048 | 1,247 | 39.2 | 4.3 | 1,262 | 0.32 | no |
+| TranscriptFormer | d4-pbmc | 30,975 | 2048 | 756 | 41.0 | 4.1 | 775 | 0.19 | no |
+| TranscriptFormer | all four | 127,155 | 2048 | 2,904 | 43.8 | 3.8 | 2,969 | 0.74 | - |
+
+- **Embedding time** is the embedding step's own clock: the embedding loop and its cache
+  writes. **Pipeline step** is the wall-clock of the pipeline step that filled and sealed
+  the cache, with process start, model loading and sealing.
+- **USD** is the pipeline step at the pod's price of 0.90 USD per hour
+  (one RTX 4090; `configs/compute.yaml`). In all: 2.03 hours and
+  1.82 USD for UCE, 0.82 hours and
+  0.74 USD for TranscriptFormer.
+- **Shared pod.** Where a head grid ran on the pod during a step (last column), the step
+  did not have the machine to itself: its speed was measured under that load, and its
+  dollars are the pod's price for that time, not a price the step would have had alone.
+- Each cache was computed once and reused by every head run and every seed. The figures
+  cover the embedding only: not the environments, downloads, fidelity checks and smoke of
+  sub-stage 9c, and not the head runs.
+
 ## Appendix: all primary comparisons
 
 | test set | k | probe | probe minus B1 [95% CI] | Holm p (24 tests) | decision over cells | same sign in all four donors | decision |
